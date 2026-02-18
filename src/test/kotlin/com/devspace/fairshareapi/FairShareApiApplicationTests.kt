@@ -26,10 +26,10 @@ class FairShareApiApplicationTests {
 
     @Test
     fun `database connection is valid`() {
-        val connection = dataSource.connection
-        assertNotNull(connection, "Database connection should not be null")
-        assertTrue(connection.isValid(2), "Database connection should be valid")
-        connection.close()
+        dataSource.connection.use { connection ->
+            assertNotNull(connection, "Database connection should not be null")
+            assertTrue(connection.isValid(2), "Database connection should be valid")
+        }
     }
 
     @Test
@@ -38,7 +38,7 @@ class FairShareApiApplicationTests {
             """
             SELECT COUNT(*) 
             FROM information_schema.tables 
-            WHERE table_name = 'flyway_schema_history'
+            WHERE UPPER(table_name) = 'FLYWAY_SCHEMA_HISTORY'
             """.trimIndent()
         )
         assertTrue(tableExists!! > 0, "Flyway schema history table should exist")
