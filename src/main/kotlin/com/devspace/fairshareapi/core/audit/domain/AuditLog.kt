@@ -1,6 +1,5 @@
 package com.devspace.fairshareapi.core.audit.domain
 
-import com.devspace.fairshareapi.features.notifications.domain.ResourceType
 import com.fasterxml.jackson.databind.JsonNode
 import jakarta.persistence.*
 import org.hibernate.annotations.JdbcTypeCode
@@ -35,7 +34,7 @@ class AuditLog(
 
     @Column(nullable = false, updatable = false)
     @Enumerated(EnumType.STRING)
-    var resourceType: ResourceType,
+    var resourceType: AuditResourceType,
 
     @Column(nullable = false, updatable = false)
     var resourceId: UUID,
