@@ -1,6 +1,7 @@
 package com.devspace.fairshareapi.features.expenses.domain
 
 import jakarta.persistence.*
+import org.hibernate.annotations.SQLRestriction
 import org.springframework.data.annotation.CreatedDate
 import org.springframework.data.annotation.LastModifiedDate
 import org.springframework.data.jpa.domain.support.AuditingEntityListener
@@ -11,6 +12,7 @@ import java.util.*
 
 @Entity
 @Table(name = "expenses")
+@SQLRestriction("deleted_at IS NULL")
 @EntityListeners(AuditingEntityListener::class)
 class Expense(
     @Id
