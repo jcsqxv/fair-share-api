@@ -31,7 +31,7 @@ class Settlement(
 
     @Column(nullable = false)
     @Enumerated(EnumType.STRING)
-    var status: SettlementStatus,
+    var status: SettlementStatus = SettlementStatus.PENDING,
 
     @Column(nullable = false)
     var proofType: String,
