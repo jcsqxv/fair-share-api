@@ -33,7 +33,7 @@ class Invitation(
 
     @Column(nullable = false)
     @Enumerated(EnumType.STRING)
-    var status: InvitationStatus,
+    var status: InvitationStatus = InvitationStatus.PENDING,
 
     @CreatedDate
     @Column(nullable = false, updatable = false)
