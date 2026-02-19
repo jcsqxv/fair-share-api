@@ -1,0 +1,17 @@
+package com.devspace.fairshareapi.features.notifications.domain
+
+enum class NotificationType {
+    GROUP_INVITATION,
+    MEMBER_JOINED,
+    MEMBER_LEFT,
+    EXPENSE_ADDED,
+    EXPENSE_EDITED,
+    EXPENSE_DELETED,
+    SETTLEMENT_INITIATED,
+    SETTLEMENT_CONFIRMED,
+    SETTLEMENT_DISPUTED,
+    SETTLEMENT_CANCELLED,
+    BALANCE_REMINDER,
+    GROUP_ARCHIVED,
+    GROUP_REACTIVATED
+}
