@@ -34,7 +34,8 @@ class Settlement(
     var status: SettlementStatus = SettlementStatus.PENDING,
 
     @Column(nullable = false)
-    var proofType: String,
+    @Enumerated(EnumType.STRING)
+    var proofType: ProofType,
 
     var proofImageUrl: String? = null,
 
