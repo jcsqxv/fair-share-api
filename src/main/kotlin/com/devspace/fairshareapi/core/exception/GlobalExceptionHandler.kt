@@ -1,0 +1,39 @@
+package com.devspace.fairshareapi.core.exception
+
+import org.slf4j.LoggerFactory
+import org.springframework.http.HttpStatus
+import org.springframework.http.ResponseEntity
+import org.springframework.web.bind.MethodArgumentNotValidException
+import org.springframework.web.bind.annotation.ExceptionHandler
+import org.springframework.web.bind.annotation.RestControllerAdvice
+
+@RestControllerAdvice
+class GlobalExceptionHandler {
+
+    private val logger = LoggerFactory.getLogger(this::class.java)
+
+    @ExceptionHandler(MethodArgumentNotValidException::class)
+    fun handleValidationException(ex: MethodArgumentNotValidException): ResponseEntity<ErrorResponse> {
+        val details = ex.bindingResult.fieldErrors.map {
+            ErrorDetail(field = it.field, message = it.defaultMessage ?: "Invalid value")
+        }
+        return ResponseEntity.badRequest().body(
+            ErrorResponse(ErrorBody(code = "VALIDATION_ERROR", message = "Validation failed", details = details))
+        )
+    }
+
+    @ExceptionHandler(InvalidTokenException::class)
+    fun handleInvalidTokenException(ex: InvalidTokenException): ResponseEntity<ErrorResponse> {
+        return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(
+            ErrorResponse(ErrorBody(code = "UNAUTHORIZED", message = ex.message ?: "Invalid token"))
+        )
+    }
+
+    @ExceptionHandler(Exception::class)
+    fun handleGenericException(ex: Exception): ResponseEntity<ErrorResponse> {
+        logger.error("Unhandled exception: ${ex.message}", ex)
+        return ResponseEntity.internalServerError().body(
+            ErrorResponse(ErrorBody(code = "INTERNAL_SERVER_ERROR", message = "An unexpected error occurred"))
+        )
+    }
+}
