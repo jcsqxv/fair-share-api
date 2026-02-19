@@ -1,11 +1,14 @@
 package com.devspace.fairshareapi.features.auth.domain
 
 import jakarta.persistence.*
+import org.springframework.data.annotation.CreatedDate
+import org.springframework.data.jpa.domain.support.AuditingEntityListener
 import java.time.Instant
 import java.util.*
 
 @Entity
 @Table(name = "oauth_accounts")
+@EntityListeners(AuditingEntityListener::class)
 class OAuthAccount(
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)
@@ -23,7 +26,8 @@ class OAuthAccount(
 
     var email: String? = null,
 
-    @Column(nullable = false)
-    var linkedAt: Instant = Instant.now()
+    @CreatedDate
+    @Column(nullable = false, updatable = false)
+    var linkedAt: Instant? = null
 
 )
