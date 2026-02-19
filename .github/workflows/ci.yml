@@ -2,8 +2,13 @@ name: CI
 
 on:
   push:
-    branches: ["**"]
+    branches-ignore:
+      - main
+      - develop
   pull_request:
+    branches:
+      - main
+      - develop
 
 permissions:
   contents: read
@@ -29,5 +34,13 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
 
-      - name: Build
-        run: ./gradlew clean build --no-daemon
+      - name: Configure Testcontainers reuse
+        run: echo "testcontainers.reuse.enable=true" >> ~/.testcontainers.properties
+
+      - name: Compile
+        if: github.event_name == 'push'
+        run: ./gradlew classes --no-daemon
+
+      - name: Build and Test
+        if: github.event_name == 'pull_request'
+        run: ./gradlew build --no-daemon
