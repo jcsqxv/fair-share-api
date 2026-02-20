@@ -1,5 +1,8 @@
 val awsSdkVersion = "2.41.31"
 val testContainersVersion = "1.20.4"
+val mockitoKotlinVersion = "6.2.3"
+val jjwtVersion = "0.12.6"
+val jacksonBomVersion = "3.0.2"
 
 plugins {
     kotlin("jvm") version "2.3.0"
@@ -35,7 +38,8 @@ dependencies {
 
     // --- Kotlin Integrations ---
     implementation("org.jetbrains.kotlin:kotlin-reflect")
-    implementation("com.fasterxml.jackson.module:jackson-module-kotlin")
+    implementation(platform("tools.jackson:jackson-bom:$jacksonBomVersion"))
+    implementation("tools.jackson.module:jackson-module-kotlin")
 
     // --- Database ---
     implementation("org.springframework.boot:spring-boot-starter-flyway")
@@ -47,14 +51,15 @@ dependencies {
     implementation("software.amazon.awssdk:s3")
 
     // --- JWT ---
-    implementation("io.jsonwebtoken:jjwt-api:0.12.6")
-    runtimeOnly("io.jsonwebtoken:jjwt-impl:0.12.6")
-    runtimeOnly("io.jsonwebtoken:jjwt-jackson:0.12.6")
+    implementation("io.jsonwebtoken:jjwt-api:$jjwtVersion")
+    runtimeOnly("io.jsonwebtoken:jjwt-impl:$jjwtVersion")
+    runtimeOnly("io.jsonwebtoken:jjwt-jackson:$jjwtVersion")
 
     // --- Testing ---
     testImplementation("org.springframework.boot:spring-boot-starter-test")
     testImplementation("org.springframework.boot:spring-boot-starter-webmvc-test")
     testImplementation("org.jetbrains.kotlin:kotlin-test-junit5")
+    testImplementation("org.mockito.kotlin:mockito-kotlin:$mockitoKotlinVersion")
     testImplementation("org.springframework.security:spring-security-test")
     testImplementation("org.springframework.boot:spring-boot-testcontainers")
     testImplementation(platform("org.testcontainers:testcontainers-bom:$testContainersVersion"))
