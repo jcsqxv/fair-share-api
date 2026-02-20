@@ -1,5 +1,6 @@
 val awsSdkVersion = "2.41.31"
 val testContainersVersion = "1.20.4"
+val mockitoKotlinVersion = "6.2.3"
 
 plugins {
     kotlin("jvm") version "2.3.0"
@@ -55,6 +56,7 @@ dependencies {
     testImplementation("org.springframework.boot:spring-boot-starter-test")
     testImplementation("org.springframework.boot:spring-boot-starter-webmvc-test")
     testImplementation("org.jetbrains.kotlin:kotlin-test-junit5")
+    testImplementation("org.mockito.kotlin:mockito-kotlin:$mockitoKotlinVersion")
     testImplementation("org.springframework.security:spring-security-test")
     testImplementation("org.springframework.boot:spring-boot-testcontainers")
     testImplementation(platform("org.testcontainers:testcontainers-bom:$testContainersVersion"))
