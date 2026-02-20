@@ -47,7 +47,7 @@ class StorageConfig(
             .build()
     }
 
-    private fun createCredentials(): AwsBasicCredentials? = AwsBasicCredentials.create(
+    private fun createCredentials(): AwsBasicCredentials = AwsBasicCredentials.create(
         s3AccessKey,
         s3SecretKey
     )
