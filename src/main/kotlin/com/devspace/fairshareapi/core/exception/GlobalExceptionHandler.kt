@@ -57,6 +57,13 @@ class GlobalExceptionHandler {
         )
     }
 
+    @ExceptionHandler(ServiceUnavailableException::class)
+    fun handleServiceUnavailableException(ex: ServiceUnavailableException): ResponseEntity<ErrorResponse> {
+        return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).body(
+            ErrorResponse(ErrorBody(code = ex.code, message = ex.message ?: "Service unavailable"))
+        )
+    }
+
     @ExceptionHandler(
         Exception::class,
         StorageException::class
