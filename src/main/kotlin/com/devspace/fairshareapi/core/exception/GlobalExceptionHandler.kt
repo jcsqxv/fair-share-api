@@ -43,7 +43,24 @@ class GlobalExceptionHandler {
         )
     }
 
-    @ExceptionHandler(Exception::class)
+    @ExceptionHandler(FileTooLargeException::class)
+    fun handleFileTooLargeException(ex: FileTooLargeException): ResponseEntity<ErrorResponse> {
+        return ResponseEntity.status(HttpStatus.CONTENT_TOO_LARGE).body(
+            ErrorResponse(ErrorBody(code = ex.code, message = ex.message ?: "File too large"))
+        )
+    }
+
+    @ExceptionHandler(UnsupportedFileTypeException::class)
+    fun handleUnsupportedFileTypeException(ex: UnsupportedFileTypeException): ResponseEntity<ErrorResponse> {
+        return ResponseEntity.status(HttpStatus.UNSUPPORTED_MEDIA_TYPE).body(
+            ErrorResponse(ErrorBody(code = ex.code, message = ex.message ?: "Unsupported media type"))
+        )
+    }
+
+    @ExceptionHandler(
+        Exception::class,
+        StorageException::class
+    )
     fun handleGenericException(ex: Exception): ResponseEntity<ErrorResponse> {
         logger.error("Unhandled exception: ${ex.message}", ex)
         return ResponseEntity.internalServerError().body(
