@@ -29,6 +29,20 @@ class GlobalExceptionHandler {
         )
     }
 
+    @ExceptionHandler(EntityNotFoundException::class)
+    fun handleEntityNotFoundException(ex: EntityNotFoundException): ResponseEntity<ErrorResponse> {
+        return ResponseEntity.status(HttpStatus.NOT_FOUND).body(
+            ErrorResponse(ErrorBody(code = ex.code, message = ex.message ?: "Resource not found"))
+        )
+    }
+
+    @ExceptionHandler(BusinessRuleException::class)
+    fun handleBadRequestExceptions(ex: BadRequestException): ResponseEntity<ErrorResponse> {
+        return ResponseEntity.badRequest().body(
+            ErrorResponse(ErrorBody(code = ex.code, message = ex.message ?: "Bad Request"))
+        )
+    }
+
     @ExceptionHandler(Exception::class)
     fun handleGenericException(ex: Exception): ResponseEntity<ErrorResponse> {
         logger.error("Unhandled exception: ${ex.message}", ex)
