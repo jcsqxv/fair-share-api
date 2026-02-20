@@ -15,7 +15,7 @@ interface RefreshTokenRepository : JpaRepository<RefreshToken, UUID> {
         """
         UPDATE RefreshToken rt
         SET rt.revokedAt = :now
-        WHERE rt.jti = :jti
+        WHERE rt.jti = :jti AND rt.revokedAt IS NULL
     """
     )
     fun revokeByJti(jti: UUID, now: Instant): Int
@@ -25,7 +25,7 @@ interface RefreshTokenRepository : JpaRepository<RefreshToken, UUID> {
         """
             UPDATE RefreshToken rt
             SET rt.revokedAt = :now
-            WHERE rt.userId = :userId
+            WHERE rt.userId = :userId AND rt.revokedAt IS NULL
         """
     )
     fun revokeAllByUserId(userId: UUID, now: Instant): Int
