@@ -36,7 +36,8 @@ class JwtAuthenticationFilter(
             val userId = jwtTokenProvider.extractUserId(token)
             val authenticationToken = UsernamePasswordAuthenticationToken(
                 userId,
-                null
+                null,
+                emptyList()
             )
             authenticationToken.details = WebAuthenticationDetailsSource().buildDetails(request)
             SecurityContextHolder.getContext().authentication = authenticationToken
