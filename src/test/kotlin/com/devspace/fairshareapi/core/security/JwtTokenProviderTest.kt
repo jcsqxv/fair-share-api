@@ -15,7 +15,7 @@ class JwtTokenProviderTest {
     @BeforeEach
     fun setup() {
         jwtTokenProvider = JwtTokenProvider(
-            jwtSecret = "testSecretKeyThatIsLongEnoughForHs256Algorithm",
+            jwtSecret = "test-secret-key-that-is-long-enough-for-hs-256-algorithm",
             jwtAccessTokenTTL = 15,
             jwtRefreshTokenTTL = 30
         )
@@ -46,11 +46,12 @@ class JwtTokenProviderTest {
     @Test
     fun `validateToken returns false for expired token`() {
         val expiredJwtProvider = JwtTokenProvider(
-            jwtSecret = "testSecretKeyThatIsLongEnoughForHs256Algorithm",
+            jwtSecret = "test-secret-key-that-is-long-enough-for-hs-256-algorithm",
             jwtAccessTokenTTL = 0,
             jwtRefreshTokenTTL = 30
         )
         val tokenPair = expiredJwtProvider.generateTokenPair(UUID.randomUUID(), "test@example.com")
+        Thread.sleep(50)
 
         val result = jwtTokenProvider.validateToken(tokenPair.accessToken)
 

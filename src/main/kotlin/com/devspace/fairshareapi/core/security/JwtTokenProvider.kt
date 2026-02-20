@@ -3,13 +3,11 @@ package com.devspace.fairshareapi.core.security
 import io.jsonwebtoken.Claims
 import io.jsonwebtoken.JwtException
 import io.jsonwebtoken.Jwts
-import io.jsonwebtoken.io.Decoders
 import io.jsonwebtoken.security.Keys
 import org.slf4j.LoggerFactory
 import org.springframework.beans.factory.annotation.Value
 import org.springframework.stereotype.Component
-import java.util.Date
-import java.util.UUID
+import java.util.*
 import java.util.concurrent.TimeUnit
 import javax.crypto.SecretKey
 
@@ -29,8 +27,7 @@ class JwtTokenProvider(
     private val logger = LoggerFactory.getLogger(this::class.java)
 
     private fun getSigningKey(): SecretKey {
-        val keyBytes = Decoders.BASE64.decode(jwtSecret)
-        return Keys.hmacShaKeyFor(keyBytes)
+        return Keys.hmacShaKeyFor(jwtSecret.toByteArray())
     }
 
     fun generateAccessToken(userId: UUID, email: String): String {
