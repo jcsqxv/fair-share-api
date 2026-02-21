@@ -32,10 +32,13 @@ class ExchangeRateCacheService(
         if (response == null)
             throw ServiceUnavailableException(message = "Provider service not available")
 
+        val rate = response.rates[targetCurrency]
+            ?: throw ServiceUnavailableException(message = "Provider returned no rate for $targetCurrency")
+
         return ExchangeRateResponse(
             baseCurrency = response.base,
             targetCurrency = targetCurrency,
-            rate = response.rates[targetCurrency]!!,
+            rate = rate,
             stale = false
         )
     }

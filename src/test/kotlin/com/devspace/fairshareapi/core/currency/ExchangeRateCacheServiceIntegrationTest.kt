@@ -77,4 +77,27 @@ class ExchangeRateCacheServiceIntegrationTest : BaseIntegrationTest() {
             exchangeRateCacheService.getCachedConversionRate("USD", "EUR")
         }
     }
+
+    @Test
+    fun `getCachedConversionRate throws ServiceUnavailableException when rates map does not contain target currency`() {
+        val requestSpec: RestClient.RequestHeadersUriSpec<*> = mock()
+        val responseSpec: RestClient.ResponseSpec = mock()
+
+        whenever(restClient.get()).thenReturn(requestSpec)
+        whenever(requestSpec.uri(any<String>())).thenReturn(requestSpec)
+        whenever(requestSpec.retrieve()).thenReturn(responseSpec)
+        whenever(responseSpec.hint(any(), any())).thenReturn(responseSpec)
+        whenever(responseSpec.body<ExchangeRateCacheService.ProviderAPIResponse>())
+            .thenReturn(
+                ExchangeRateCacheService.ProviderAPIResponse(
+                    base = "USD",
+                    date = "2026-01-01",
+                    rates = emptyMap()
+                )
+            )
+
+        assertThrows<ServiceUnavailableException> {
+            exchangeRateCacheService.getCachedConversionRate("USD", "GHS")
+        }
+    }
 }
