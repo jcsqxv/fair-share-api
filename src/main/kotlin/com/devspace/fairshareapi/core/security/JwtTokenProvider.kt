@@ -95,7 +95,7 @@ class JwtTokenProvider(
     }
 
     fun extractTokenType(token: String): String {
-        return extractClaims(token).get("type", String::class.java)
+        return extractClaims(token).get("type", String::class.java) ?: ""
     }
 
     fun isTokenExpired(token: String): Boolean {
