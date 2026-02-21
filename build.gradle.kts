@@ -3,6 +3,7 @@ val testContainersVersion = "1.20.4"
 val mockitoKotlinVersion = "6.2.3"
 val jjwtVersion = "0.12.6"
 val jacksonBomVersion = "3.0.2"
+val caffeineVersion = "3.2.3"
 
 plugins {
     kotlin("jvm") version "2.3.0"
@@ -35,6 +36,7 @@ dependencies {
     implementation("org.springframework.boot:spring-boot-starter-websocket")
     implementation("org.springframework.boot:spring-boot-starter-data-jpa")
     implementation("org.springframework.boot:spring-boot-starter-actuator")
+    implementation("org.springframework.boot:spring-boot-starter-cache")
 
     // --- Kotlin Integrations ---
     implementation("org.jetbrains.kotlin:kotlin-reflect")
@@ -54,6 +56,9 @@ dependencies {
     implementation("io.jsonwebtoken:jjwt-api:$jjwtVersion")
     runtimeOnly("io.jsonwebtoken:jjwt-impl:$jjwtVersion")
     runtimeOnly("io.jsonwebtoken:jjwt-jackson:$jjwtVersion")
+
+    // --- Caffeine ---
+    implementation("com.github.ben-manes.caffeine:caffeine:$caffeineVersion")
 
     // --- Testing ---
     testImplementation("org.springframework.boot:spring-boot-starter-test")
