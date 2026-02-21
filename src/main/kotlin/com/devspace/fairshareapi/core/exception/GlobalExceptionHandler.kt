@@ -36,6 +36,13 @@ class GlobalExceptionHandler {
         )
     }
 
+    @ExceptionHandler(EntityExistsException::class)
+    fun handleEntityExistsException(ex: EntityExistsException): ResponseEntity<ErrorResponse> {
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(
+            ErrorResponse(ErrorBody(code = ex.code, message = ex.message ?: "Resource already exists"))
+        )
+    }
+
     @ExceptionHandler(BusinessRuleException::class)
     fun handleBadRequestExceptions(ex: BadRequestException): ResponseEntity<ErrorResponse> {
         return ResponseEntity.badRequest().body(
