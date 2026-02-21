@@ -4,6 +4,7 @@ import jakarta.servlet.FilterChain
 import jakarta.servlet.http.HttpServletRequest
 import jakarta.servlet.http.HttpServletResponse
 import org.springframework.http.HttpHeaders
+import org.springframework.http.HttpStatus
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken
 import org.springframework.security.core.context.SecurityContextHolder
 import org.springframework.security.web.authentication.WebAuthenticationDetailsSource
@@ -20,6 +21,21 @@ class JwtAuthenticationFilter(
         return authorization?.takeIf { it.startsWith("Bearer ") }?.removePrefix("Bearer ")
     }
 
+    private fun validateTokenType(token: String, response: HttpServletResponse): Boolean {
+        val tokenType = jwtTokenProvider.extractTokenType(token)
+        return if (tokenType != "ACCESS") {
+            SecurityUtils.writeAuthExceptionResponse(
+                status = HttpStatus.UNAUTHORIZED,
+                response = response,
+                code = "UNAUTHORIZED",
+                message = "Insufficient authentication"
+            )
+            false
+        } else {
+            true
+        }
+    }
+
     override fun doFilterInternal(
         request: HttpServletRequest,
         response: HttpServletResponse,
@@ -32,6 +48,9 @@ class JwtAuthenticationFilter(
             val validToken = jwtTokenProvider.validateToken(token)
             if (!validToken) {
                 return filterChain.doFilter(request, response)
+            }
+            if (!validateTokenType(token, response)) {
+                return
             }
             val userId = jwtTokenProvider.extractUserId(token)
             val authenticationToken = UsernamePasswordAuthenticationToken(

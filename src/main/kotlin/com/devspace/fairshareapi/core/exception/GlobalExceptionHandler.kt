@@ -22,10 +22,13 @@ class GlobalExceptionHandler {
         )
     }
 
-    @ExceptionHandler(InvalidTokenException::class)
-    fun handleInvalidTokenException(ex: InvalidTokenException): ResponseEntity<ErrorResponse> {
+    @ExceptionHandler(
+        InvalidTokenException::class,
+        InvalidCredentialsException::class
+    )
+    fun handleUnauthorizedException(ex: RuntimeException): ResponseEntity<ErrorResponse> {
         return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(
-            ErrorResponse(ErrorBody(code = "UNAUTHORIZED", message = ex.message ?: "Invalid token"))
+            ErrorResponse(ErrorBody(code = "UNAUTHORIZED", message = ex.message ?: "Unauthorized action"))
         )
     }
 
@@ -33,6 +36,13 @@ class GlobalExceptionHandler {
     fun handleEntityNotFoundException(ex: EntityNotFoundException): ResponseEntity<ErrorResponse> {
         return ResponseEntity.status(HttpStatus.NOT_FOUND).body(
             ErrorResponse(ErrorBody(code = ex.code, message = ex.message ?: "Resource not found"))
+        )
+    }
+
+    @ExceptionHandler(EntityExistsException::class)
+    fun handleEntityExistsException(ex: EntityExistsException): ResponseEntity<ErrorResponse> {
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(
+            ErrorResponse(ErrorBody(code = ex.code, message = ex.message ?: "Resource already exists"))
         )
     }
 

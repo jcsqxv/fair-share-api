@@ -31,7 +31,8 @@ class JwtTokenProviderTest {
         assertNotNull(tokenPair.accessToken)
         assertNotNull(tokenPair.refreshToken)
         assertNotNull(tokenPair.jti)
-        assertTrue(tokenPair.expiresIn > 0)
+        assertTrue(tokenPair.accessExpiresIn > 0)
+        assertTrue(tokenPair.refreshExpiresIn > 0)
     }
 
     @Test
@@ -95,6 +96,24 @@ class JwtTokenProviderTest {
         val extractedJti = jwtTokenProvider.extractJti(tokenPair.refreshToken)
 
         assertEquals(tokenPair.jti, extractedJti)
+    }
+
+    @Test
+    fun `extractTokenType returns correct token type from access token`() {
+        val tokenPair = jwtTokenProvider.generateTokenPair(UUID.randomUUID(), "test@example.com")
+
+        val extractedTokenType = jwtTokenProvider.extractTokenType(tokenPair.accessToken)
+
+        assertEquals("ACCESS", extractedTokenType)
+    }
+
+    @Test
+    fun `extractTokenType returns correct token type from refresh token`() {
+        val tokenPair = jwtTokenProvider.generateTokenPair(UUID.randomUUID(), "test@example.com")
+
+        val extractedTokenType = jwtTokenProvider.extractTokenType(tokenPair.refreshToken)
+
+        assertEquals("REFRESH", extractedTokenType)
     }
 
     @Test

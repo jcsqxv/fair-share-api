@@ -35,6 +35,7 @@ class JwtTokenProvider(
         return Jwts.builder()
             .subject(userId.toString())
             .claim("email", email)
+            .claim("type", "ACCESS")
             .issuedAt(Date(timestamp))
             .expiration(Date(timestamp + TimeUnit.MINUTES.toMillis(jwtAccessTokenTTL)))
             .signWith(getSigningKey(), Jwts.SIG.HS256)
@@ -47,6 +48,7 @@ class JwtTokenProvider(
         val token = Jwts.builder()
             .subject(userId.toString())
             .id(jti.toString())
+            .claim("type", "REFRESH")
             .issuedAt(Date(timestamp))
             .expiration(Date(timestamp + TimeUnit.DAYS.toMillis(jwtRefreshTokenTTL)))
             .signWith(getSigningKey(), Jwts.SIG.HS256)
@@ -61,7 +63,8 @@ class JwtTokenProvider(
             accessToken = accessToken,
             refreshToken = refreshToken,
             jti = jti,
-            expiresIn = TimeUnit.MINUTES.toSeconds(jwtAccessTokenTTL)
+            accessExpiresIn = TimeUnit.MINUTES.toSeconds(jwtAccessTokenTTL),
+            refreshExpiresIn = TimeUnit.DAYS.toSeconds(jwtRefreshTokenTTL)
         )
     }
 
@@ -89,6 +92,10 @@ class JwtTokenProvider(
 
     fun extractJti(token: String): UUID {
         return UUID.fromString(extractClaims(token).id)
+    }
+
+    fun extractTokenType(token: String): String {
+        return extractClaims(token).get("type", String::class.java) ?: ""
     }
 
     fun isTokenExpired(token: String): Boolean {
