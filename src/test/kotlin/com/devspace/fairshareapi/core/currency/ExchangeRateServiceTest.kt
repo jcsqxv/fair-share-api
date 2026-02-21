@@ -1,0 +1,89 @@
+package com.devspace.fairshareapi.core.currency
+
+import com.devspace.fairshareapi.core.currency.service.ExchangeRateCacheService
+import com.devspace.fairshareapi.core.currency.service.ExchangeRateService
+import com.devspace.fairshareapi.core.exception.ServiceUnavailableException
+import org.assertj.core.api.Assertions.assertThat
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertThrows
+import org.mockito.kotlin.any
+import org.mockito.kotlin.mock
+import org.mockito.kotlin.whenever
+import org.springframework.cache.Cache
+import org.springframework.cache.CacheManager
+import java.math.BigDecimal
+
+class ExchangeRateServiceTest {
+
+    private val exchangeRateCacheService: ExchangeRateCacheService = mock()
+    private val cacheManager: CacheManager = mock()
+    private val cache: Cache = mock()
+
+    private lateinit var service: ExchangeRateService
+
+    @BeforeEach
+    fun setup() {
+        service = ExchangeRateService(exchangeRateCacheService, cacheManager)
+    }
+
+    @Test
+    fun `getConversionRate returns cached rate on success`() {
+        val expected = ExchangeRateResponse(
+            baseCurrency = "USD",
+            targetCurrency = "GHS",
+            rate = BigDecimal("12.50"),
+            stale = false
+        )
+        whenever(exchangeRateCacheService.getCachedConversionRate("USD", "GHS")).thenReturn(expected)
+
+        val result = service.getConversionRate("USD", "GHS")
+
+        assertThat(result.baseCurrency).isEqualTo("USD")
+        assertThat(result.targetCurrency).isEqualTo("GHS")
+        assertThat(result.rate).isEqualTo(BigDecimal("12.50"))
+        assertThat(result.stale).isFalse()
+    }
+
+    @Test
+    fun `getConversionRate returns stale cached rate when provider fails`() {
+        val staleResponse = ExchangeRateResponse(
+            baseCurrency = "USD",
+            targetCurrency = "GHS",
+            rate = BigDecimal("12.50"),
+            stale = false
+        )
+        whenever(exchangeRateCacheService.getCachedConversionRate("USD", "GHS"))
+            .thenThrow(ServiceUnavailableException(message = "Provider unavailable"))
+        whenever(cacheManager.getCache("exchangeRates")).thenReturn(cache)
+        whenever(cache.get("USD_GHS", ExchangeRateResponse::class.java)).thenReturn(staleResponse)
+
+        val result = service.getConversionRate("USD", "GHS")
+
+        assertThat(result.stale).isTrue()
+        assertThat(result.rate).isEqualTo(BigDecimal("12.50"))
+    }
+
+    @Test
+    fun `getConversionRate rethrows exception when provider fails and no cached value exists`() {
+        val exception = ServiceUnavailableException(message = "Provider unavailable")
+        whenever(exchangeRateCacheService.getCachedConversionRate("USD", "GHS")).thenThrow(exception)
+        whenever(cacheManager.getCache("exchangeRates")).thenReturn(cache)
+        whenever(cache.get("USD_GHS", ExchangeRateResponse::class.java)).thenReturn(null)
+
+        assertThrows<ServiceUnavailableException> {
+            service.getConversionRate("USD", "GHS")
+        }
+    }
+
+    @Test
+    fun `getConversionRate rethrows exception when cache returns null manager`() {
+        whenever(exchangeRateCacheService.getCachedConversionRate(any(), any()))
+            .thenThrow(ServiceUnavailableException(message = "Provider unavailable"))
+        whenever(cacheManager.getCache("exchangeRates")).thenReturn(null)
+
+        assertThrows<ServiceUnavailableException> {
+            service.getConversionRate("USD", "GHS")
+        }
+    }
+}
