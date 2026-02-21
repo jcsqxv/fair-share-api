@@ -18,7 +18,7 @@ class UserService(
 
     @Transactional(readOnly = true)
     fun findByEmail(email: String): User {
-        return userRepository.findByEmail(email) ?: throw UserNotFoundException()
+        return userRepository.findByEmail(email.lowercase().trim()) ?: throw UserNotFoundException()
     }
 
     @Transactional
@@ -27,15 +27,15 @@ class UserService(
         val passwordHash = encodePassword(password)
         return userRepository.save(
             User(
-                email = email,
-                displayName = displayName,
+                email = email.lowercase().trim(),
+                displayName = displayName.trim(),
                 passwordHash = passwordHash
             )
         )
     }
 
     private fun checkEmailUniqueness(email: String) {
-        val emailUsages = userRepository.getEmailUsageCount(email)
+        val emailUsages = userRepository.getEmailUsageCount(email.lowercase().trim())
         if (emailUsages > 0) throw UserAlreadyExistsException()
     }
 

@@ -29,7 +29,7 @@ class AuthService(
     @Transactional
     fun register(request: RegisterRequest): AuthResponse {
         val user = userService.createUser(
-            request.email.lowercase().trim(),
+            request.email,
             request.password,
             request.displayName
         )
@@ -40,7 +40,7 @@ class AuthService(
     fun login(request: LoginRequest): AuthResponse {
         val user: User
         try {
-            user = userService.findByEmail(request.email.lowercase().trim())
+            user = userService.findByEmail(request.email)
         } catch (ex: UserNotFoundException) {
             logger.debug("Login attempt failed for unknown email")
             throw InvalidCredentialsException()
