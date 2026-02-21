@@ -17,6 +17,6 @@ interface UserRepository : JpaRepository<User, UUID> {
     WHERE u.email = :email OR oa.email = :email
     """, nativeQuery = true
     )
-    fun getEmailUsageCount(@Param("email") email: String): Int
+    fun getEmailUsageCount(@Param("email") email: String): Long
 
 }

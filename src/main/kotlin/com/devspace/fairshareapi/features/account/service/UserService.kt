@@ -36,7 +36,7 @@ class UserService(
 
     private fun checkEmailUniqueness(email: String) {
         val emailUsages = userRepository.getEmailUsageCount(email)
-        if (emailUsages != 0) throw UserAlreadyExistsException()
+        if (emailUsages > 0) throw UserAlreadyExistsException()
     }
 
     private fun encodePassword(rawPassword: String): String {
