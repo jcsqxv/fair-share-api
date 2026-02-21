@@ -4,6 +4,7 @@ val mockitoKotlinVersion = "6.2.3"
 val jjwtVersion = "0.12.6"
 val jacksonBomVersion = "3.0.2"
 val caffeineVersion = "3.2.3"
+val shedLockVersion = "6.6.1"
 
 plugins {
     kotlin("jvm") version "2.3.0"
@@ -60,6 +61,10 @@ dependencies {
     // --- Caffeine ---
     implementation("com.github.ben-manes.caffeine:caffeine:$caffeineVersion")
 
+    // --- ShedLock ---
+    implementation("net.javacrumbs.shedlock:shedlock-spring:$shedLockVersion")
+    implementation("net.javacrumbs.shedlock:shedlock-provider-jdbc-template:$shedLockVersion")
+
     // --- Testing ---
     testImplementation("org.springframework.boot:spring-boot-starter-test")
     testImplementation("org.springframework.boot:spring-boot-starter-webmvc-test")
@@ -71,6 +76,7 @@ dependencies {
     testImplementation("org.testcontainers:postgresql")
     testImplementation("org.testcontainers:localstack")
     testImplementation("org.testcontainers:junit-jupiter")
+    testImplementation("net.javacrumbs.shedlock:shedlock-test-support:$shedLockVersion")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
 }
 
