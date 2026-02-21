@@ -26,7 +26,7 @@ class AuthService(
     @Transactional
     fun register(request: RegisterRequest): AuthResponse {
         val user = userService.createUser(
-            request.email,
+            request.email.lowercase().trim(),
             request.password,
             request.displayName
         )
@@ -35,7 +35,7 @@ class AuthService(
 
     @Transactional
     fun login(request: LoginRequest): AuthResponse {
-        val user = userService.findByEmail(request.email)
+        val user = userService.findByEmail(request.email.lowercase().trim())
         validatePassword(request.password, user.passwordHash)
         return generateAndSaveAuthTokens(user)
     }
