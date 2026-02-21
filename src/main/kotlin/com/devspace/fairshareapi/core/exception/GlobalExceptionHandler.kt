@@ -22,10 +22,13 @@ class GlobalExceptionHandler {
         )
     }
 
-    @ExceptionHandler(InvalidTokenException::class)
-    fun handleInvalidTokenException(ex: InvalidTokenException): ResponseEntity<ErrorResponse> {
+    @ExceptionHandler(
+        InvalidTokenException::class,
+        InvalidCredentialsException::class
+    )
+    fun handleUnauthorizedException(ex: RuntimeException): ResponseEntity<ErrorResponse> {
         return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(
-            ErrorResponse(ErrorBody(code = "UNAUTHORIZED", message = ex.message ?: "Invalid token"))
+            ErrorResponse(ErrorBody(code = "UNAUTHORIZED", message = ex.message ?: "Unauthorized action"))
         )
     }
 
