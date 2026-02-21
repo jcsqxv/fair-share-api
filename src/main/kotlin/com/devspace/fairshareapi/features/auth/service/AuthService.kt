@@ -1,6 +1,7 @@
 package com.devspace.fairshareapi.features.auth.service
 
 import com.devspace.fairshareapi.core.exception.InvalidCredentialsException
+import com.devspace.fairshareapi.core.exception.UserNotFoundException
 import com.devspace.fairshareapi.core.security.JwtTokenProvider
 import com.devspace.fairshareapi.core.security.TokenPair
 import com.devspace.fairshareapi.features.account.domain.User
@@ -9,6 +10,7 @@ import com.devspace.fairshareapi.features.account.service.UserService
 import com.devspace.fairshareapi.features.auth.dto.AuthResponse
 import com.devspace.fairshareapi.features.auth.dto.LoginRequest
 import com.devspace.fairshareapi.features.auth.dto.RegisterRequest
+import org.slf4j.LoggerFactory
 import org.springframework.security.crypto.password.PasswordEncoder
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
@@ -22,6 +24,7 @@ class AuthService(
     private val jwtTokenProvider: JwtTokenProvider,
     private val refreshTokenService: RefreshTokenService
 ) {
+    private val logger = LoggerFactory.getLogger(this::class.java)
 
     @Transactional
     fun register(request: RegisterRequest): AuthResponse {
@@ -35,7 +38,13 @@ class AuthService(
 
     @Transactional
     fun login(request: LoginRequest): AuthResponse {
-        val user = userService.findByEmail(request.email.lowercase().trim())
+        val user: User
+        try {
+            user = userService.findByEmail(request.email.lowercase().trim())
+        } catch (ex: UserNotFoundException) {
+            logger.debug("Login attempt failed for unknown email")
+            throw InvalidCredentialsException()
+        }
         validatePassword(request.password, user.passwordHash)
         return generateAndSaveAuthTokens(user)
     }
@@ -62,6 +71,6 @@ class AuthService(
 
     private fun validatePassword(rawPassword: String, passwordHash: String?) {
         if (!passwordEncoder.matches(rawPassword, passwordHash))
-            throw InvalidCredentialsException("Invalid credentials")
+            throw InvalidCredentialsException()
     }
 }
