@@ -31,7 +31,8 @@ class JwtTokenProviderTest {
         assertNotNull(tokenPair.accessToken)
         assertNotNull(tokenPair.refreshToken)
         assertNotNull(tokenPair.jti)
-        assertTrue(tokenPair.expiresIn > 0)
+        assertTrue(tokenPair.accessExpiresIn > 0)
+        assertTrue(tokenPair.refreshExpiresIn > 0)
     }
 
     @Test

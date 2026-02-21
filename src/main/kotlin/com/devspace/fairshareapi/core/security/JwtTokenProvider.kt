@@ -63,7 +63,8 @@ class JwtTokenProvider(
             accessToken = accessToken,
             refreshToken = refreshToken,
             jti = jti,
-            expiresIn = TimeUnit.MINUTES.toSeconds(jwtAccessTokenTTL)
+            accessExpiresIn = TimeUnit.MINUTES.toSeconds(jwtAccessTokenTTL),
+            refreshExpiresIn = TimeUnit.DAYS.toSeconds(jwtRefreshTokenTTL)
         )
     }
 

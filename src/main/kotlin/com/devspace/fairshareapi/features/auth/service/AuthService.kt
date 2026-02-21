@@ -55,7 +55,7 @@ class AuthService(
             user.id!!,
             tokenPair.jti,
             tokenPair.refreshToken,
-            Instant.now().plus(tokenPair.expiresIn, ChronoUnit.SECONDS)
+            Instant.now().plus(tokenPair.refreshExpiresIn, ChronoUnit.SECONDS)
         )
         return createAuthResponse(user, tokenPair)
     }
@@ -64,7 +64,7 @@ class AuthService(
         return AuthResponse(
             accessToken = tokenPair.accessToken,
             refreshToken = tokenPair.refreshToken,
-            expiresIn = tokenPair.expiresIn,
+            expiresIn = tokenPair.accessExpiresIn,
             user = user.toSummaryDTO(),
         )
     }

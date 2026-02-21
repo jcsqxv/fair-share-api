@@ -114,6 +114,7 @@ class AuthServiceTest {
         accessToken = "access-token",
         refreshToken = "refresh-token",
         jti = UUID.randomUUID(),
-        expiresIn = 900L
+        accessExpiresIn = 900L,
+        refreshExpiresIn = 1800L
     )
 }
