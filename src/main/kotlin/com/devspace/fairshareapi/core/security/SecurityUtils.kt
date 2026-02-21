@@ -19,9 +19,9 @@ class SecurityUtils {
                 """
                 {
                     "error": {
-                                "code": "$code",
-                                "message": "$message",
-                                "details": []
+                        "code": "$code",
+                        "message": "$message",
+                        "details": []
                     }
                 }
                 """.trimIndent()
