@@ -19,12 +19,13 @@ class ExchangeRateServiceTest {
     private val exchangeRateCacheService: ExchangeRateCacheService = mock()
     private val cacheManager: CacheManager = mock()
     private val cache: Cache = mock()
+    private val currencyProperties: CurrencyProperties = mock()
 
     private lateinit var service: ExchangeRateService
 
     @BeforeEach
     fun setup() {
-        service = ExchangeRateService(exchangeRateCacheService, cacheManager)
+        service = ExchangeRateService(exchangeRateCacheService, cacheManager, currencyProperties)
     }
 
     @Test
@@ -86,4 +87,28 @@ class ExchangeRateServiceTest {
             service.getConversionRate("USD", "GHS")
         }
     }
+
+    @Test
+    fun `getSupportedCurrencies returns list from properties`() {
+        val currencies = listOf(
+            Currency(code = "USD", name = "US Dollar", country = "United States"),
+            Currency(code = "GHS", name = "Ghanaian Cedi", country = "Ghana")
+        )
+        whenever(currencyProperties.supported).thenReturn(currencies)
+
+        val result = service.getSupportedCurrencies()
+
+        assertThat(result).hasSize(2)
+        assertThat(result.map { it.code }).containsExactly("USD", "GHS")
+    }
+
+    @Test
+    fun `getSupportedCurrencies returns empty list when no currencies configured`() {
+        whenever(currencyProperties.supported).thenReturn(emptyList())
+
+        val result = service.getSupportedCurrencies()
+
+        assertThat(result).isEmpty()
+    }
+
 }
