@@ -8,6 +8,6 @@ class ExpenseAlreadyExistsException : EntityExistsException("EXPENSE_ALREADY_EXI
 
 class SettlementAlreadyExistsException : EntityExistsException("SETTLEMENT_ALREADY_EXISTS", "Settlement already exists")
 
-class MemberAlreadyExistsException : EntityExistsException("MEMBER_ALREADY_EXISTS", "Group already exists")
+class MemberAlreadyExistsException : EntityExistsException("MEMBER_ALREADY_EXISTS", "Group member already exists")
 
 class UserAlreadyExistsException : EntityExistsException("USER_ALREADY_EXISTS", "User already exists")
