@@ -102,7 +102,7 @@ class AuthServiceTest {
 
     private fun buildUser(
         id: UUID = UUID.randomUUID(),
-        passwordHash: String? = BCryptPasswordEncoder().encode("Password1")
+        passwordHash: String? = passwordEncoder.encode("Password1")
     ) = User(
         id = id,
         email = "test@example.com",
