@@ -5,6 +5,7 @@ import net.javacrumbs.shedlock.spring.annotation.SchedulerLock
 import org.slf4j.LoggerFactory
 import org.springframework.scheduling.annotation.Scheduled
 import org.springframework.stereotype.Component
+import org.springframework.transaction.annotation.Transactional
 import java.time.Instant
 
 @Component
@@ -15,6 +16,7 @@ class InvitationExpiryJob(
 
     @Scheduled(cron = $$"${app.scheduler.invitation-expiry.cron}")
     @SchedulerLock(name = "invitationExpiryJob", lockAtMostFor = "PT55M")
+    @Transactional
     fun expireInvitations() {
         val now = Instant.now()
         try {
