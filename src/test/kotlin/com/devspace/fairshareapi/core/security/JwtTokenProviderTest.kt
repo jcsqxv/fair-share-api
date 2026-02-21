@@ -98,6 +98,24 @@ class JwtTokenProviderTest {
     }
 
     @Test
+    fun `extractTokenType returns correct token type from access token`() {
+        val tokenPair = jwtTokenProvider.generateTokenPair(UUID.randomUUID(), "test@example.com")
+
+        val extractedTokenType = jwtTokenProvider.extractTokenType(tokenPair.accessToken)
+
+        assertEquals("ACCESS", extractedTokenType)
+    }
+
+    @Test
+    fun `extractTokenType returns correct token type from refresh token`() {
+        val tokenPair = jwtTokenProvider.generateTokenPair(UUID.randomUUID(), "test@example.com")
+
+        val extractedTokenType = jwtTokenProvider.extractTokenType(tokenPair.refreshToken)
+
+        assertEquals("REFRESH", extractedTokenType)
+    }
+
+    @Test
     fun `isTokenExpired returns false for valid token`() {
         val tokenPair = jwtTokenProvider.generateTokenPair(UUID.randomUUID(), "test@example.com")
 
