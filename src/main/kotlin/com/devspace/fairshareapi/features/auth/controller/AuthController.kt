@@ -1,8 +1,6 @@
 package com.devspace.fairshareapi.features.auth.controller
 
-import com.devspace.fairshareapi.features.auth.dto.AuthResponse
-import com.devspace.fairshareapi.features.auth.dto.LoginRequest
-import com.devspace.fairshareapi.features.auth.dto.RegisterRequest
+import com.devspace.fairshareapi.features.auth.dto.*
 import com.devspace.fairshareapi.features.auth.service.AuthService
 import jakarta.validation.Valid
 import org.springframework.http.HttpStatus
@@ -24,4 +22,16 @@ class AuthController(
     fun login(@Valid @RequestBody request: LoginRequest): AuthResponse {
         return authService.login(request)
     }
+
+    @PostMapping("/refresh")
+    fun refresh(@Valid @RequestBody request: RefreshRequest): AuthResponse {
+        return authService.refresh(request)
+    }
+
+    @PostMapping("/logout")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    fun logout(@Valid @RequestBody request: LogoutRequest) {
+        authService.logout(request)
+    }
+
 }

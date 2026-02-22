@@ -51,6 +51,7 @@ class RefreshTokenService(
     @Transactional
     fun revoke(jti: UUID) {
         val revokedTokens = refreshTokenRepository.revokeByJti(jti, Instant.now())
+        if (revokedTokens == 0) throw InvalidTokenException("Refresh token already revoked")
         logger.debug("Revoked tokens: $revokedTokens")
     }
 
