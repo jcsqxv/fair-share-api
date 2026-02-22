@@ -24,7 +24,7 @@ class JwtAuthenticationFilter(
     private fun validateTokenType(token: String, response: HttpServletResponse): Boolean {
         val tokenType = jwtTokenProvider.extractTokenType(token)
         return if (tokenType != "ACCESS") {
-            SecurityUtils.writeAuthExceptionResponse(
+            JsonResponseWriter.writeError(
                 status = HttpStatus.UNAUTHORIZED,
                 response = response,
                 code = "UNAUTHORIZED",

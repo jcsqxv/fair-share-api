@@ -14,7 +14,7 @@ class JwtAuthenticationEntryPoint : AuthenticationEntryPoint {
         response: HttpServletResponse,
         authException: AuthenticationException
     ) {
-        SecurityUtils.writeAuthExceptionResponse(
+        JsonResponseWriter.writeError(
             status = HttpStatus.UNAUTHORIZED,
             response = response,
             code = "UNAUTHORIZED",

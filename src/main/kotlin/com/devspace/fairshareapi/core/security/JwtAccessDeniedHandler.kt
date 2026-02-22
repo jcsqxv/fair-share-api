@@ -14,7 +14,7 @@ class JwtAccessDeniedHandler : AccessDeniedHandler {
         response: HttpServletResponse,
         accessDeniedException: AccessDeniedException
     ) {
-        SecurityUtils.writeAuthExceptionResponse(
+        JsonResponseWriter.writeError(
             status = HttpStatus.FORBIDDEN,
             response = response,
             code = "ACCESS_DENIED",
