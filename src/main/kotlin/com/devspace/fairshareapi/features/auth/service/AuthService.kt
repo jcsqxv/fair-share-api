@@ -5,7 +5,7 @@ import com.devspace.fairshareapi.core.exception.InvalidTokenException
 import com.devspace.fairshareapi.core.security.JwtTokenProvider
 import com.devspace.fairshareapi.core.security.TokenPair
 import com.devspace.fairshareapi.features.account.domain.User
-import com.devspace.fairshareapi.features.account.dto.toSummaryDTO
+import com.devspace.fairshareapi.features.account.dto.UserSummaryDTO
 import com.devspace.fairshareapi.features.account.service.UserService
 import com.devspace.fairshareapi.features.auth.dto.*
 import org.slf4j.LoggerFactory
@@ -96,7 +96,7 @@ class AuthService(
             accessToken = tokenPair.accessToken,
             refreshToken = tokenPair.refreshToken,
             expiresIn = tokenPair.accessExpiresIn,
-            user = user.toSummaryDTO(),
+            user = UserSummaryDTO(user),
         )
     }
 

@@ -2,7 +2,7 @@ package com.devspace.fairshareapi.core.security.oauth
 
 import com.devspace.fairshareapi.core.security.JwtTokenProvider
 import com.devspace.fairshareapi.core.security.SecurityUtils
-import com.devspace.fairshareapi.features.account.dto.toSummaryDTO
+import com.devspace.fairshareapi.features.account.dto.UserSummaryDTO
 import com.devspace.fairshareapi.features.auth.dto.AuthResponse
 import com.devspace.fairshareapi.features.auth.dto.GoogleOAuth2UserInfo
 import com.devspace.fairshareapi.features.auth.service.OAuth2UserService
@@ -46,7 +46,7 @@ class OAuth2AuthenticationSuccessHandler(
             accessToken = tokenPair.accessToken,
             refreshToken = tokenPair.refreshToken,
             expiresIn = tokenPair.accessExpiresIn,
-            user = oAuthUser.toSummaryDTO(),
+            user = UserSummaryDTO(oAuthUser),
         )
         SecurityUtils.writeSuccessResponse(HttpStatus.OK, response, objectMapper.writeValueAsString(authResponse))
     }

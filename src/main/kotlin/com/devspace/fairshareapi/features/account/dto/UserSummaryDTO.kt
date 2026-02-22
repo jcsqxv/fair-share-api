@@ -7,13 +7,10 @@ data class UserSummaryDTO(
     val id: UUID,
     val displayName: String,
     val avatarUrl: String?
-)
-
-fun User.toSummaryDTO(): UserSummaryDTO {
-    return UserSummaryDTO(
-        id = this.id!!,
-        displayName = this.displayName,
-        avatarUrl = this.avatarUrl
+) {
+    constructor(user: User) : this(
+        id = user.id!!,
+        displayName = user.displayName,
+        avatarUrl = user.avatarUrl
     )
 }
-
