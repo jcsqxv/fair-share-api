@@ -1,7 +1,11 @@
 package com.devspace.fairshareapi.features.account.service
 
+import com.devspace.fairshareapi.core.exception.UnauthorizedException
 import com.devspace.fairshareapi.core.exception.UserAlreadyExistsException
+import com.devspace.fairshareapi.core.exception.UserNotFoundException
+import com.devspace.fairshareapi.core.security.SecurityUtils
 import com.devspace.fairshareapi.features.account.domain.User
+import com.devspace.fairshareapi.features.account.dto.UserDetailDTO
 import com.devspace.fairshareapi.features.account.repository.UserRepository
 import org.slf4j.LoggerFactory
 import org.springframework.security.crypto.password.PasswordEncoder
@@ -49,6 +53,14 @@ class UserService(
                 avatarUrl = avatarUrl
             )
         )
+    }
+
+    @Transactional(readOnly = true)
+    fun getAccountDetails(): UserDetailDTO {
+        val authenticatedUserId = SecurityUtils.getAuthenticatedUserId() ?: throw UnauthorizedException()
+        val user = userRepository.findById(authenticatedUserId).orElseThrow(::UserNotFoundException)
+        val providers = userRepository.getOAuthProvidersByUserId(authenticatedUserId)
+        return UserDetailDTO(user, providers)
     }
 
     private fun checkEmailUniqueness(email: String) {

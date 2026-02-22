@@ -19,4 +19,12 @@ interface UserRepository : JpaRepository<User, UUID> {
     )
     fun getEmailUsageCount(@Param("email") email: String): Long
 
+    @Query(
+        """
+        SELECT oa.provider
+        FROM oauth_accounts oa
+        WHERE oa.user_id = :userId
+    """, nativeQuery = true
+    )
+    fun getOAuthProvidersByUserId(@Param("userId") userId: UUID): Set<String>?
 }
