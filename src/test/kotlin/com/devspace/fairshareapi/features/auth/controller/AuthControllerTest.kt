@@ -2,6 +2,7 @@ package com.devspace.fairshareapi.features.auth.controller
 
 import com.devspace.fairshareapi.core.exception.GlobalExceptionHandler
 import com.devspace.fairshareapi.core.exception.InvalidCredentialsException
+import com.devspace.fairshareapi.core.exception.InvalidTokenException
 import com.devspace.fairshareapi.core.exception.UserAlreadyExistsException
 import com.devspace.fairshareapi.core.security.JwtAuthenticationFilter
 import com.devspace.fairshareapi.features.account.dto.UserSummaryDTO
@@ -119,6 +120,45 @@ class AuthControllerTest {
         }.andExpect {
             status { isUnauthorized() }
             jsonPath("$.error.code") { value("UNAUTHORIZED") }
+        }
+    }
+
+    @Test
+    fun `refresh returns 200 with auth response`() {
+        whenever(authService.refresh(any())).thenReturn(buildAuthResponse())
+
+        mockMvc.post("/api/v1/auth/refresh") {
+            contentType = MediaType.APPLICATION_JSON
+            content = """{"refreshToken":"refresh-token"}"""
+        }.andExpect {
+            status { isOk() }
+            jsonPath("$.accessToken") { value("access-token") }
+            jsonPath("$.refreshToken") { value("refresh-token") }
+        }
+    }
+
+    @Test
+    fun `refresh returns 401 for invalid refresh token`() {
+        whenever(authService.refresh(any())).thenThrow(InvalidTokenException("Invalid token"))
+
+        mockMvc.post("/api/v1/auth/refresh") {
+            contentType = MediaType.APPLICATION_JSON
+            content = """{"refreshToken":"refresh-token"}"""
+        }.andExpect {
+            status { isUnauthorized() }
+            jsonPath("$.error.code") { value("UNAUTHORIZED") }
+        }
+    }
+
+    @Test
+    fun `logout returns 204 with no content`() {
+        whenever(authService.logout(any())).then { }
+
+        mockMvc.post("/api/v1/auth/logout") {
+            contentType = MediaType.APPLICATION_JSON
+            content = """{"refreshToken":"refresh-token"}"""
+        }.andExpect {
+            status { isNoContent() }
         }
     }
 
