@@ -26,6 +26,11 @@ class UserService(
 ) {
     private val logger = LoggerFactory.getLogger(this::class.java)
 
+    fun getAuthenticatedUser(): User {
+        val authenticatedUserId = currentUserProvider.getAuthenticatedUserId() ?: throw UnauthorizedException()
+        return userRepository.findById(authenticatedUserId).orElseThrow(::UserNotFoundException)
+    }
+
     @Transactional(readOnly = true)
     fun findByEmail(email: String): User? {
         return userRepository.findByEmail(email.lowercase().trim())
@@ -118,11 +123,6 @@ class UserService(
 
     private fun encodePassword(rawPassword: String): String {
         return passwordEncoder.encode(rawPassword)!!
-    }
-
-    private fun getAuthenticatedUser(): User {
-        val authenticatedUserId = currentUserProvider.getAuthenticatedUserId() ?: throw UnauthorizedException()
-        return userRepository.findById(authenticatedUserId).orElseThrow(::UserNotFoundException)
     }
 
     private fun isOAuthOnlyAccount(user: User): Boolean {
