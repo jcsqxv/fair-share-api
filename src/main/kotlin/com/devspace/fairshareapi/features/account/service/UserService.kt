@@ -8,6 +8,7 @@ import org.slf4j.LoggerFactory
 import org.springframework.security.crypto.password.PasswordEncoder
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
+import java.util.*
 
 @Service
 class UserService(
@@ -21,6 +22,11 @@ class UserService(
         return userRepository.findByEmail(email.lowercase().trim()) ?: throw UserNotFoundException()
     }
 
+    @Transactional(readOnly = true)
+    fun findById(userId: UUID): User {
+        return userRepository.findById(userId).orElseThrow { throw UserNotFoundException() }
+    }
+
     @Transactional
     fun createUser(email: String, password: String, displayName: String): User {
         checkEmailUniqueness(email)
@@ -30,6 +36,18 @@ class UserService(
                 email = email.lowercase().trim(),
                 displayName = displayName.trim(),
                 passwordHash = passwordHash
+            )
+        )
+    }
+
+    @Transactional
+    fun createOAuthUser(email: String, displayName: String?, avatarUrl: String?): User {
+        checkEmailUniqueness(email)
+        return userRepository.save(
+            User(
+                email = email.lowercase().trim(),
+                displayName = displayName ?: email.substringBefore("@"),
+                avatarUrl = avatarUrl
             )
         )
     }

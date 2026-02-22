@@ -46,6 +46,26 @@ class UserServiceTest {
     }
 
     @Test
+    fun `findById returns user when found`() {
+        val user = buildUser()
+        whenever(userRepository.findById(user.id!!)).thenReturn(Optional.of(user))
+
+        val result = service.findById(user.id!!)
+
+        assertThat(result.id).isEqualTo(user.id)
+    }
+
+    @Test
+    fun `findById throws UserNotFoundException when not found`() {
+        val userId = UUID.randomUUID()
+        whenever(userRepository.findById(userId)).thenReturn(Optional.empty())
+
+        assertThrows<UserNotFoundException> {
+            service.findById(userId)
+        }
+    }
+
+    @Test
     fun `createUser saves and returns user when email is unique`() {
         whenever(userRepository.getEmailUsageCount("new@example.com")).thenReturn(0)
         whenever(userRepository.save(any<User>())).thenAnswer { it.arguments[0] as User }
@@ -65,6 +85,20 @@ class UserServiceTest {
         assertThrows<UserAlreadyExistsException> {
             service.createUser("taken@example.com", "Password1", "Test User")
         }
+    }
+
+    @Test
+    fun `createOAuthUser saves and returns user when email is unique`() {
+        whenever(userRepository.getEmailUsageCount("new@example.com")).thenReturn(0)
+        whenever(userRepository.save(any<User>())).thenAnswer { it.arguments[0] as User }
+
+        val result = service.createOAuthUser("New@Example.com", "MyUser", "http://avatar.jpg")
+
+        assertThat(result.email).isEqualTo("new@example.com")
+        assertThat(result.displayName).isEqualTo("MyUser")
+        assertThat(result.passwordHash).isNull() // should be null
+        assertThat(result.avatarUrl).isEqualTo("http://avatar.jpg")
+        verify(userRepository).save(any())
     }
 
     private fun buildUser() = User(
