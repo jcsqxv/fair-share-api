@@ -31,7 +31,7 @@ class AuthController(
     @PostMapping("/logout")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     fun logout(@Valid @RequestBody request: LogoutRequest) {
-        return authService.logout(request)
+        authService.logout(request)
     }
 
 }
