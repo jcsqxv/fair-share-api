@@ -1,10 +1,7 @@
 package com.devspace.fairshareapi.features.account.service
 
 import com.devspace.fairshareapi.core.currency.service.ExchangeRateService
-import com.devspace.fairshareapi.core.exception.BusinessRuleException
-import com.devspace.fairshareapi.core.exception.UnauthorizedException
-import com.devspace.fairshareapi.core.exception.UserAlreadyExistsException
-import com.devspace.fairshareapi.core.exception.UserNotFoundException
+import com.devspace.fairshareapi.core.exception.*
 import com.devspace.fairshareapi.core.security.CurrentUserProvider
 import com.devspace.fairshareapi.features.account.domain.User
 import com.devspace.fairshareapi.features.account.dto.ChangePasswordRequest
@@ -140,7 +137,7 @@ class UserService(
 
     private fun validatePassword(rawPassword: String, passwordHash: String?) {
         if (!passwordEncoder.matches(rawPassword, passwordHash))
-            throw BusinessRuleException("Current password does not match provided password")
+            throw InvalidCredentialsException("Current password does not match provided password")
     }
 
     private fun updateUserAndInvalidateSessions(user: User) {
