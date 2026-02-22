@@ -13,6 +13,7 @@ import org.junit.jupiter.api.Test
 import org.mockito.kotlin.*
 import org.springframework.security.oauth2.client.authentication.OAuth2AuthenticationToken
 import org.springframework.security.oauth2.core.user.DefaultOAuth2User
+import tools.jackson.databind.ObjectMapper
 import java.io.PrintWriter
 import java.io.StringWriter
 import java.util.*
@@ -22,6 +23,7 @@ class OAuth2AuthenticationSuccessHandlerTest {
     private val oAuth2UserService: OAuth2UserService = mock()
     private val jwtTokenProvider: JwtTokenProvider = mock()
     private val refreshTokenService: RefreshTokenService = mock()
+    private val objectMapper: ObjectMapper = mock()
     private lateinit var handler: OAuth2AuthenticationSuccessHandler
 
     private val request: HttpServletRequest = mock()
@@ -30,7 +32,7 @@ class OAuth2AuthenticationSuccessHandlerTest {
 
     @BeforeEach
     fun setup() {
-        handler = OAuth2AuthenticationSuccessHandler(oAuth2UserService, jwtTokenProvider, refreshTokenService)
+        handler = OAuth2AuthenticationSuccessHandler(oAuth2UserService, jwtTokenProvider, refreshTokenService, objectMapper)
         whenever(response.writer).thenReturn(PrintWriter(writer))
     }
 
@@ -43,6 +45,7 @@ class OAuth2AuthenticationSuccessHandlerTest {
 
         whenever(oAuth2UserService.processOAuth2User(any<GoogleOAuth2UserInfo>())).thenReturn(user)
         whenever(jwtTokenProvider.generateTokenPair(eq(userId), eq(user.email))).thenReturn(tokenPair)
+        whenever(objectMapper.writeValueAsString(any())).thenReturn("{}")
 
         handler.onAuthenticationSuccess(request, response, authentication)
 

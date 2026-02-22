@@ -14,6 +14,7 @@ import org.springframework.security.core.Authentication
 import org.springframework.security.oauth2.client.authentication.OAuth2AuthenticationToken
 import org.springframework.security.web.authentication.SimpleUrlAuthenticationSuccessHandler
 import org.springframework.stereotype.Component
+import tools.jackson.databind.ObjectMapper
 import java.time.Instant
 import java.time.temporal.ChronoUnit
 
@@ -21,7 +22,8 @@ import java.time.temporal.ChronoUnit
 class OAuth2AuthenticationSuccessHandler(
     private val oAuth2UserService: OAuth2UserService,
     private val jwtTokenProvider: JwtTokenProvider,
-    private val refreshTokenService: RefreshTokenService
+    private val refreshTokenService: RefreshTokenService,
+    private val objectMapper: ObjectMapper
 ) : SimpleUrlAuthenticationSuccessHandler() {
 
     override fun onAuthenticationSuccess(
@@ -46,6 +48,6 @@ class OAuth2AuthenticationSuccessHandler(
             expiresIn = tokenPair.accessExpiresIn,
             user = oAuthUser.toSummaryDTO(),
         )
-        SecurityUtils.writeSuccessResponse(HttpStatus.OK, response, authResponse)
+        SecurityUtils.writeSuccessResponse(HttpStatus.OK, response, objectMapper.writeValueAsString(authResponse))
     }
 }
