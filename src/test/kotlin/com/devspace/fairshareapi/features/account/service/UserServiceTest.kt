@@ -2,12 +2,16 @@ package com.devspace.fairshareapi.features.account.service
 
 import com.devspace.fairshareapi.core.currency.service.ExchangeRateService
 import com.devspace.fairshareapi.core.exception.BusinessRuleException
+import com.devspace.fairshareapi.core.exception.InvalidCredentialsException
 import com.devspace.fairshareapi.core.exception.UnauthorizedException
 import com.devspace.fairshareapi.core.exception.UserAlreadyExistsException
 import com.devspace.fairshareapi.core.security.CurrentUserProvider
 import com.devspace.fairshareapi.features.account.domain.User
+import com.devspace.fairshareapi.features.account.dto.ChangePasswordRequest
+import com.devspace.fairshareapi.features.account.dto.SetPasswordRequest
 import com.devspace.fairshareapi.features.account.dto.UpdateAccountRequest
 import com.devspace.fairshareapi.features.account.repository.UserRepository
+import com.devspace.fairshareapi.features.auth.service.RefreshTokenService
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -24,13 +28,14 @@ class UserServiceTest {
     private val passwordEncoder = BCryptPasswordEncoder()
     private val exchangeRateService: ExchangeRateService = mock()
     private val currentUserProvider: CurrentUserProvider = mock()
+    private val refreshTokenService: RefreshTokenService = mock()
     private lateinit var service: UserService
 
     private val authenticatedUserId = UUID.randomUUID()
 
     @BeforeEach
     fun setup() {
-        service = UserService(userRepository, passwordEncoder, exchangeRateService, currentUserProvider)
+        service = UserService(userRepository, passwordEncoder, exchangeRateService, currentUserProvider, refreshTokenService)
         whenever(currentUserProvider.getAuthenticatedUserId()).thenReturn(authenticatedUserId)
     }
 
@@ -186,12 +191,88 @@ class UserServiceTest {
         assertThat(result.defaultCurrency).isEqualTo(user.defaultCurrency)
         verify(userRepository, never()).save(any())
     }
+    @Test
+    fun `changePassword succeeds and invalidates all sessions`() {
+        val user = buildUser(
+            userId = authenticatedUserId,
+            passwordHash = passwordEncoder.encode("OldPassword1")
+        )
+        whenever(userRepository.findById(authenticatedUserId)).thenReturn(Optional.of(user))
+        whenever(userRepository.save(any<User>())).thenAnswer { it.arguments[0] as User }
 
-    private fun buildUser(userId: UUID? = UUID.randomUUID()) = User(
+        service.changePassword(ChangePasswordRequest("OldPassword1", "NewPassword1"))
+
+        verify(userRepository).save(any())
+        verify(refreshTokenService).revokeAllByUserId(authenticatedUserId)
+    }
+
+    @Test
+    fun `changePassword throws InvalidCredentialsException for wrong current password`() {
+        val user = buildUser(passwordHash = passwordEncoder.encode("OldPassword1"))
+        whenever(userRepository.findById(authenticatedUserId)).thenReturn(Optional.of(user))
+
+        assertThrows<InvalidCredentialsException> {
+            service.changePassword(ChangePasswordRequest("WrongPassword1", "NewPassword1"))
+        }
+
+        verify(userRepository, never()).save(any())
+    }
+
+    @Test
+    fun `changePassword throws BusinessRuleException when new password same as current`() {
+        val user = buildUser(passwordHash = passwordEncoder.encode("SamePassword1"))
+        whenever(userRepository.findById(authenticatedUserId)).thenReturn(Optional.of(user))
+
+        assertThrows<BusinessRuleException> {
+            service.changePassword(ChangePasswordRequest("SamePassword1", "SamePassword1"))
+        }
+
+        verify(userRepository, never()).save(any())
+    }
+
+    @Test
+    fun `changePassword throws BusinessRuleException for OAuth-only account`() {
+        val user = buildUser(passwordHash = null)
+        whenever(userRepository.findById(authenticatedUserId)).thenReturn(Optional.of(user))
+
+        assertThrows<BusinessRuleException> {
+            service.changePassword(ChangePasswordRequest("AnyPassword1", "NewPassword1"))
+        }
+
+        verify(userRepository, never()).save(any())
+    }
+
+    // ---- setPassword tests ----
+
+    @Test
+    fun `setPassword succeeds for OAuth-only account`() {
+        val user = buildUser(userId = authenticatedUserId, passwordHash = null)
+        whenever(userRepository.findById(authenticatedUserId)).thenReturn(Optional.of(user))
+        whenever(userRepository.save(any<User>())).thenAnswer { it.arguments[0] as User }
+
+        service.setPassword(SetPasswordRequest("NewPassword1"))
+
+        verify(userRepository).save(any())
+        verify(refreshTokenService).revokeAllByUserId(authenticatedUserId)
+    }
+
+    @Test
+    fun `setPassword throws BusinessRuleException when account already has a password`() {
+        val user = buildUser(passwordHash = passwordEncoder.encode("ExistingPassword1"))
+        whenever(userRepository.findById(authenticatedUserId)).thenReturn(Optional.of(user))
+
+        assertThrows<BusinessRuleException> {
+            service.setPassword(SetPasswordRequest("NewPassword1"))
+        }
+
+        verify(userRepository, never()).save(any())
+    }
+
+    private fun buildUser(userId: UUID? = UUID.randomUUID(), passwordHash: String? = null) = User(
         id = userId,
         email = "test@example.com",
         displayName = "Test User",
-        passwordHash = passwordEncoder.encode("Password1"),
+        passwordHash = passwordHash,
         defaultCurrency = "USD",
         createdAt = Instant.now()
     )
