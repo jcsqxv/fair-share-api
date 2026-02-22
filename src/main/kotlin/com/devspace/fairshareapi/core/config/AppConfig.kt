@@ -17,6 +17,8 @@ import org.springframework.context.annotation.ScopedProxyMode
 import org.springframework.http.client.JdkClientHttpRequestFactory
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.scheduling.annotation.EnableScheduling
+import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder
+import org.springframework.security.crypto.password.PasswordEncoder
 import org.springframework.web.client.RestClient
 import org.springframework.web.context.WebApplicationContext
 import java.net.http.HttpClient
@@ -75,6 +77,11 @@ class AppConfig(
             .withTimeZone(TimeZone.getTimeZone("UTC"))
             .build()
         return JdbcTemplateLockProvider(config)
+    }
+
+    @Bean
+    fun passwordEncoder(): PasswordEncoder {
+        return BCryptPasswordEncoder()
     }
 
 }
