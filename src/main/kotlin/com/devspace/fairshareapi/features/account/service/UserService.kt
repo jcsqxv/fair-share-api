@@ -1,13 +1,13 @@
 package com.devspace.fairshareapi.features.account.service
 
 import com.devspace.fairshareapi.core.exception.UserAlreadyExistsException
-import com.devspace.fairshareapi.core.exception.UserNotFoundException
 import com.devspace.fairshareapi.features.account.domain.User
 import com.devspace.fairshareapi.features.account.repository.UserRepository
 import org.slf4j.LoggerFactory
 import org.springframework.security.crypto.password.PasswordEncoder
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
+import java.util.*
 
 @Service
 class UserService(
@@ -17,8 +17,13 @@ class UserService(
     private val logger = LoggerFactory.getLogger(this::class.java)
 
     @Transactional(readOnly = true)
-    fun findByEmail(email: String): User {
-        return userRepository.findByEmail(email.lowercase().trim()) ?: throw UserNotFoundException()
+    fun findByEmail(email: String): User? {
+        return userRepository.findByEmail(email.lowercase().trim())
+    }
+
+    @Transactional(readOnly = true)
+    fun findById(userId: UUID): User? {
+        return userRepository.findById(userId).orElse(null)
     }
 
     @Transactional
@@ -30,6 +35,18 @@ class UserService(
                 email = email.lowercase().trim(),
                 displayName = displayName.trim(),
                 passwordHash = passwordHash
+            )
+        )
+    }
+
+    @Transactional
+    fun createOAuthUser(email: String, displayName: String?, avatarUrl: String?): User {
+        checkEmailUniqueness(email)
+        return userRepository.save(
+            User(
+                email = email.lowercase().trim(),
+                displayName = displayName ?: email.substringBefore("@"),
+                avatarUrl = avatarUrl
             )
         )
     }

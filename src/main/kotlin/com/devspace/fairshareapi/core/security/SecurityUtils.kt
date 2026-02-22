@@ -12,7 +12,12 @@ class SecurityUtils {
             return SecurityContextHolder.getContext().authentication?.principal as? UUID
         }
 
-        fun writeAuthExceptionResponse(status: HttpStatus, response: HttpServletResponse, code: String, message: String) {
+        fun writeAuthExceptionResponse(
+            status: HttpStatus,
+            response: HttpServletResponse,
+            code: String,
+            message: String
+        ) {
             response.status = status.value()
             response.contentType = MediaType.APPLICATION_JSON_VALUE
             response.writer.write(
@@ -26,6 +31,12 @@ class SecurityUtils {
                 }
                 """.trimIndent()
             )
+        }
+
+        fun writeSuccessResponse(status: HttpStatus, response: HttpServletResponse, jsonBody: String) {
+            response.status = status.value()
+            response.contentType = MediaType.APPLICATION_JSON_VALUE
+            response.writer.write(jsonBody)
         }
     }
 }
