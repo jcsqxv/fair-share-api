@@ -1,20 +1,21 @@
 package com.devspace.fairshareapi.features.auth.service
 
 import com.devspace.fairshareapi.core.exception.InvalidCredentialsException
+import com.devspace.fairshareapi.core.exception.InvalidTokenException
+import com.devspace.fairshareapi.core.exception.UserNotFoundException
 import com.devspace.fairshareapi.core.security.JwtTokenProvider
 import com.devspace.fairshareapi.core.security.TokenPair
 import com.devspace.fairshareapi.features.account.domain.User
 import com.devspace.fairshareapi.features.account.dto.toSummaryDTO
 import com.devspace.fairshareapi.features.account.service.UserService
-import com.devspace.fairshareapi.features.auth.dto.AuthResponse
-import com.devspace.fairshareapi.features.auth.dto.LoginRequest
-import com.devspace.fairshareapi.features.auth.dto.RegisterRequest
+import com.devspace.fairshareapi.features.auth.dto.*
 import org.slf4j.LoggerFactory
 import org.springframework.security.crypto.password.PasswordEncoder
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import java.time.Instant
 import java.time.temporal.ChronoUnit
+import java.util.*
 
 @Service
 class AuthService(
@@ -46,23 +47,56 @@ class AuthService(
         return generateAndSaveAuthTokens(user)
     }
 
+    @Transactional
+    fun refresh(request: RefreshRequest): AuthResponse {
+        validateTokenType(token = request.refreshToken, type = "REFRESH")
+        val jti = jwtTokenProvider.extractJti(request.refreshToken)
+        val userId = jwtTokenProvider.extractUserId(request.refreshToken)
+        refreshTokenService.validate(jti, request.refreshToken)
+        refreshTokenService.revoke(jti)
+        val user = userService.findById(userId) ?: throw UserNotFoundException()
+        return generateAndSaveAuthTokens(user)
+    }
+
+    @Transactional
+    fun logout(request: LogoutRequest) {
+        try {
+            val jti = jwtTokenProvider.extractJti(request.refreshToken)
+            refreshTokenService.revoke(jti)
+        } catch (ex: Exception) {
+            logger.warn("Error encountered during logout: ${ex.message}", ex)
+            return
+        }
+    }
+
     private fun generateAndSaveAuthTokens(user: User): AuthResponse {
         val tokenPair = jwtTokenProvider.generateTokenPair(user.id!!, user.email)
+        saveRefreshToken(user.id!!, tokenPair)
+        return createAuthResponse(user, tokenPair)
+    }
+
+    private fun saveRefreshToken(userId: UUID, tokenPair: TokenPair) {
         refreshTokenService.save(
-            user.id!!,
+            userId,
             tokenPair.jti,
             tokenPair.refreshToken,
             Instant.now().plus(tokenPair.refreshExpiresIn, ChronoUnit.SECONDS)
         )
-        return createAuthResponse(user, tokenPair)
     }
 
-    private fun createAuthResponse(user: User, tokenPair: TokenPair): AuthResponse {
+    private fun validateTokenType(token: String, type: String) {
+        val tokenType = jwtTokenProvider.extractTokenType(token)
+        if (tokenType != type) {
+            throw InvalidTokenException("Invalid token type")
+        }
+    }
+
+    private fun createAuthResponse(user: User? = null, tokenPair: TokenPair): AuthResponse {
         return AuthResponse(
             accessToken = tokenPair.accessToken,
             refreshToken = tokenPair.refreshToken,
             expiresIn = tokenPair.accessExpiresIn,
-            user = user.toSummaryDTO(),
+            user = user?.toSummaryDTO(),
         )
     }
 
