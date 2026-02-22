@@ -1,7 +1,6 @@
 package com.devspace.fairshareapi.features.auth.service
 
 import com.devspace.fairshareapi.core.exception.InvalidCredentialsException
-import com.devspace.fairshareapi.core.exception.UserNotFoundException
 import com.devspace.fairshareapi.core.security.JwtTokenProvider
 import com.devspace.fairshareapi.core.security.TokenPair
 import com.devspace.fairshareapi.features.account.domain.User
@@ -38,10 +37,8 @@ class AuthService(
 
     @Transactional
     fun login(request: LoginRequest): AuthResponse {
-        val user: User
-        try {
-            user = userService.findByEmail(request.email)
-        } catch (ex: UserNotFoundException) {
+        val user = userService.findByEmail(request.email)
+        if (user == null) {
             logger.debug("Login attempt failed for unknown email")
             throw InvalidCredentialsException()
         }
