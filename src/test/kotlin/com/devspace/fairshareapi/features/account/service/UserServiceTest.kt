@@ -1,7 +1,6 @@
 package com.devspace.fairshareapi.features.account.service
 
 import com.devspace.fairshareapi.core.exception.UserAlreadyExistsException
-import com.devspace.fairshareapi.core.exception.UserNotFoundException
 import com.devspace.fairshareapi.features.account.domain.User
 import com.devspace.fairshareapi.features.account.repository.UserRepository
 import org.assertj.core.api.Assertions.assertThat
@@ -14,6 +13,7 @@ import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder
 import java.util.*
+import kotlin.test.assertNull
 
 class UserServiceTest {
 
@@ -33,16 +33,16 @@ class UserServiceTest {
 
         val result = service.findByEmail("test@example.com")
 
-        assertThat(result.email).isEqualTo("test@example.com")
+        assertThat(result?.email).isEqualTo("test@example.com")
     }
 
     @Test
-    fun `findByEmail throws UserNotFoundException when not found`() {
+    fun `findByEmail returns null when not found`() {
         whenever(userRepository.findByEmail("missing@example.com")).thenReturn(null)
 
-        assertThrows<UserNotFoundException> {
-            service.findByEmail("missing@example.com")
-        }
+        val result = service.findByEmail("test@example.com")
+
+        assertNull(result)
     }
 
     @Test
@@ -52,17 +52,17 @@ class UserServiceTest {
 
         val result = service.findById(user.id!!)
 
-        assertThat(result.id).isEqualTo(user.id)
+        assertThat(result?.id).isEqualTo(user.id)
     }
 
     @Test
-    fun `findById throws UserNotFoundException when not found`() {
+    fun `findById returns null when not found`() {
         val userId = UUID.randomUUID()
         whenever(userRepository.findById(userId)).thenReturn(Optional.empty())
 
-        assertThrows<UserNotFoundException> {
-            service.findById(userId)
-        }
+        val result = service.findById(userId)
+
+        assertNull(result)
     }
 
     @Test
