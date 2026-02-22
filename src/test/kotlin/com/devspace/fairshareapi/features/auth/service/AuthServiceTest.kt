@@ -149,6 +149,24 @@ class AuthServiceTest {
     }
 
     @Test
+    fun `refresh throws InvalidTokenException when user not found`() {
+        val userId = UUID.randomUUID()
+        val jti = UUID.randomUUID()
+        val storedToken = buildRefreshToken(userId, jti)
+        val rawRefreshToken = "raw-refresh-token-user-missing"
+
+        whenever(jwtTokenProvider.extractTokenType(rawRefreshToken)).thenReturn("REFRESH")
+        whenever(jwtTokenProvider.extractJti(rawRefreshToken)).thenReturn(jti)
+        whenever(jwtTokenProvider.extractUserId(rawRefreshToken)).thenReturn(userId)
+        whenever(refreshTokenService.validate(jti, rawRefreshToken)).thenReturn(storedToken)
+        whenever(userService.findById(userId)).thenReturn(null)
+
+        assertThrows<InvalidTokenException> {
+            service.refresh(RefreshRequest(rawRefreshToken))
+        }
+    }
+
+    @Test
     fun `logout revokes refresh token`() {
         val jti = UUID.randomUUID()
         val rawRefreshToken = "raw-refresh-token"

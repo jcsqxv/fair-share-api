@@ -2,7 +2,6 @@ package com.devspace.fairshareapi.features.auth.service
 
 import com.devspace.fairshareapi.core.exception.InvalidCredentialsException
 import com.devspace.fairshareapi.core.exception.InvalidTokenException
-import com.devspace.fairshareapi.core.exception.UserNotFoundException
 import com.devspace.fairshareapi.core.security.JwtTokenProvider
 import com.devspace.fairshareapi.core.security.TokenPair
 import com.devspace.fairshareapi.features.account.domain.User
@@ -54,7 +53,8 @@ class AuthService(
         val userId = jwtTokenProvider.extractUserId(request.refreshToken)
         refreshTokenService.validate(jti, request.refreshToken)
         refreshTokenService.revoke(jti)
-        val user = userService.findById(userId) ?: throw UserNotFoundException()
+        val user = userService.findById(userId)
+            ?: throw InvalidTokenException("Invalid token")
         return generateAndSaveAuthTokens(user)
     }
 
