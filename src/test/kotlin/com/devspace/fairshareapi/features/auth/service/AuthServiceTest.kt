@@ -167,6 +167,17 @@ class AuthServiceTest {
     }
 
     @Test
+    fun `refresh throws InvalidTokenException for access token`() {
+        val accessToken = "raw-access-token"
+
+        whenever(jwtTokenProvider.extractTokenType(accessToken)).thenReturn("ACCESS")
+
+        assertThrows<InvalidTokenException> {
+            service.refresh(RefreshRequest(accessToken))
+        }
+    }
+
+    @Test
     fun `logout revokes refresh token`() {
         val jti = UUID.randomUUID()
         val rawRefreshToken = "raw-refresh-token"
