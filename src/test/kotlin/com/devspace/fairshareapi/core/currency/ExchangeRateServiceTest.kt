@@ -111,4 +111,27 @@ class ExchangeRateServiceTest {
         assertThat(result).isEmpty()
     }
 
+    @Test
+    fun `isCurrencySupported returns true when currency code exists`() {
+        val currencies = listOf(
+            Currency(code = "USD", name = "US Dollar", country = "United States")
+        )
+        whenever(currencyProperties.supported).thenReturn(currencies)
+
+        val result = service.isCurrencySupported("USD")
+
+        assertThat(result).isTrue()
+    }
+
+    @Test
+    fun `isCurrencySupported returns false when currency code does not exist`() {
+        val currencies = listOf(
+            Currency(code = "USD", name = "US Dollar", country = "United States")
+        )
+        whenever(currencyProperties.supported).thenReturn(currencies)
+
+        val result = service.isCurrencySupported("GHS")
+
+        assertThat(result).isFalse()
+    }
 }

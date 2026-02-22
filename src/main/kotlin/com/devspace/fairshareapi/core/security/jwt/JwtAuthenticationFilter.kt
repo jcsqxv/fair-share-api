@@ -1,5 +1,6 @@
-package com.devspace.fairshareapi.core.security
+package com.devspace.fairshareapi.core.security.jwt
 
+import com.devspace.fairshareapi.core.security.JsonResponseWriter
 import jakarta.servlet.FilterChain
 import jakarta.servlet.http.HttpServletRequest
 import jakarta.servlet.http.HttpServletResponse
@@ -24,12 +25,7 @@ class JwtAuthenticationFilter(
     private fun validateTokenType(token: String, response: HttpServletResponse): Boolean {
         val tokenType = jwtTokenProvider.extractTokenType(token)
         return if (tokenType != "ACCESS") {
-            SecurityUtils.writeAuthExceptionResponse(
-                status = HttpStatus.UNAUTHORIZED,
-                response = response,
-                code = "UNAUTHORIZED",
-                message = "Insufficient authentication"
-            )
+            writeUnauthorizedResponse(response, message = "Insufficient authentication")
             false
         } else {
             true
@@ -47,7 +43,8 @@ class JwtAuthenticationFilter(
         } else {
             val validToken = jwtTokenProvider.validateToken(token)
             if (!validToken) {
-                return filterChain.doFilter(request, response)
+                writeUnauthorizedResponse(response, message = "Invalid or expired token")
+                return
             }
             if (!validateTokenType(token, response)) {
                 return
@@ -62,5 +59,14 @@ class JwtAuthenticationFilter(
             SecurityContextHolder.getContext().authentication = authenticationToken
         }
         filterChain.doFilter(request, response)
+    }
+
+    private fun writeUnauthorizedResponse(response: HttpServletResponse, message: String) {
+        JsonResponseWriter.writeError(
+            status = HttpStatus.UNAUTHORIZED,
+            response = response,
+            code = "UNAUTHORIZED",
+            message = message
+        )
     }
 }

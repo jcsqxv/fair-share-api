@@ -37,4 +37,8 @@ class ExchangeRateService(
     fun getSupportedCurrencies(): List<Currency> {
         return currencyProperties.supported
     }
+
+    fun isCurrencySupported(code: String): Boolean {
+        return currencyProperties.supported.any { it.code.equals(code, ignoreCase = true)}
+    }
 }

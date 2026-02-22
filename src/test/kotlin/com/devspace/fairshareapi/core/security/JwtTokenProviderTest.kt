@@ -1,5 +1,6 @@
 package com.devspace.fairshareapi.core.security
 
+import com.devspace.fairshareapi.core.security.jwt.JwtTokenProvider
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import java.util.*

@@ -3,16 +3,10 @@ package com.devspace.fairshareapi.core.security
 import jakarta.servlet.http.HttpServletResponse
 import org.springframework.http.HttpStatus
 import org.springframework.http.MediaType
-import org.springframework.security.core.context.SecurityContextHolder
-import java.util.*
 
-class SecurityUtils {
+class JsonResponseWriter {
     companion object {
-        fun getAuthenticatedUserId(): UUID? {
-            return SecurityContextHolder.getContext().authentication?.principal as? UUID
-        }
-
-        fun writeAuthExceptionResponse(
+        fun writeError(
             status: HttpStatus,
             response: HttpServletResponse,
             code: String,
@@ -33,7 +27,7 @@ class SecurityUtils {
             )
         }
 
-        fun writeSuccessResponse(status: HttpStatus, response: HttpServletResponse, jsonBody: String) {
+        fun writeSuccess(status: HttpStatus, response: HttpServletResponse, jsonBody: String) {
             response.status = status.value()
             response.contentType = MediaType.APPLICATION_JSON_VALUE
             response.writer.write(jsonBody)

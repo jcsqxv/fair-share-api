@@ -2,7 +2,7 @@ package com.devspace.fairshareapi.core.currency
 
 import com.devspace.fairshareapi.core.currency.service.ExchangeRateService
 import com.devspace.fairshareapi.core.exception.GlobalExceptionHandler
-import com.devspace.fairshareapi.core.security.JwtAuthenticationFilter
+import com.devspace.fairshareapi.core.security.jwt.JwtAuthenticationFilter
 import org.junit.jupiter.api.Test
 import org.mockito.kotlin.whenever
 import org.springframework.beans.factory.annotation.Autowired
