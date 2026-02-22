@@ -1,7 +1,6 @@
 package com.devspace.fairshareapi.features.auth.service
 
 import com.devspace.fairshareapi.core.exception.BusinessRuleException
-import com.devspace.fairshareapi.core.exception.UserNotFoundException
 import com.devspace.fairshareapi.features.account.domain.User
 import com.devspace.fairshareapi.features.account.service.UserService
 import com.devspace.fairshareapi.features.auth.domain.OAuthAccount
@@ -56,7 +55,7 @@ class OAuth2UserServiceTest {
         val userInfo = buildUserInfo()
 
         whenever(oAuthAccountRepository.getByProviderDetails("google", userInfo.id)).thenReturn(oAuthAccount)
-        whenever(userService.findById(oAuthAccount.userId)).thenThrow(UserNotFoundException())
+        whenever(userService.findById(oAuthAccount.userId)).thenReturn(null)
 
         assertThrows<IllegalStateException> {
             service.processOAuth2User(userInfo)
@@ -84,7 +83,7 @@ class OAuth2UserServiceTest {
         val userInfo = buildUserInfo()
 
         whenever(oAuthAccountRepository.getByProviderDetails("google", userInfo.id)).thenReturn(null)
-        whenever(userService.findByEmail(userInfo.email!!)).thenThrow(UserNotFoundException())
+        whenever(userService.findByEmail(userInfo.email!!)).thenReturn(null)
         whenever(userService.createOAuthUser(userInfo.email, userInfo.name, userInfo.avatarUrl)).thenReturn(newUser)
 
         val result = service.processOAuth2User(userInfo)

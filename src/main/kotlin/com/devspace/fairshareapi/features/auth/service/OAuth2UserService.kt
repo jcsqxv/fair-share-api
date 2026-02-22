@@ -23,7 +23,7 @@ class OAuth2UserService(
 
     private val logger = LoggerFactory.getLogger(this::class.java)
 
-    @Transactional
+    @Transactional(noRollbackFor = [UserNotFoundException::class])
     fun processOAuth2User(userInfo: GoogleOAuth2UserInfo): User {
         if (userInfo.email == null) {
             throw BusinessRuleException(message = "Google did not return any email for this user")
@@ -39,28 +39,29 @@ class OAuth2UserService(
     }
 
     private fun handleExistingOAuthAccount(oAuthAccount: OAuthAccount): User {
-        return try {
-            userService.findById(oAuthAccount.userId)
-        } catch (ex: UserNotFoundException) {
+        val user = userService.findById(oAuthAccount.userId)
+        return if (user != null) {
+            user
+        } else {
             logger.debug(
                 "Orphaned OAuthAccount detected: oauthAccountId={}, userId={} has no corresponding User record",
                 oAuthAccount.id,
-                oAuthAccount.userId,
-                ex
+                oAuthAccount.userId
             )
             throw IllegalStateException()
         }
     }
 
     private fun handleNewOAuthAccount(userInfo: GoogleOAuth2UserInfo): User {
-        val user = try {
-            userService.findByEmail(userInfo.email!!)
-        } catch (_: UserNotFoundException) {
-            createOAuthUser(userInfo.email!!, userInfo.name, userInfo.avatarUrl)
-        }
-        createOAuthAccount(user.id!!, userInfo.id, userInfo.email)
+        val email = userInfo.email!!.lowercase().trim()
+
+        val user = userService.findByEmail(email)
+            ?: createOAuthUser(email, userInfo.name, userInfo.avatarUrl)
+
+        createOAuthAccount(user.id!!, userInfo.id, email)
         return user
     }
+
 
     private fun createOAuthAccount(userId: UUID, providerUserId: String, email: String?) {
         oAuthAccountRepository.save(
