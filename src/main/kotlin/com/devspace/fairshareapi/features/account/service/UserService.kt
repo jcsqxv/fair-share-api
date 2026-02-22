@@ -83,7 +83,7 @@ class UserService(
             request.avatarUrl?.let { avatarUrl = it.trim() }
             request.defaultCurrency?.let {
                 val normalizedCurrencyCode = it.trim().uppercase()
-                validateCurrencyCode(normalizedCurrencyCode)
+                exchangeRateService.validateCurrencyCode(normalizedCurrencyCode)
                 defaultCurrency = normalizedCurrencyCode
             }
         }
@@ -123,12 +123,6 @@ class UserService(
     private fun getAuthenticatedUser(): User {
         val authenticatedUserId = currentUserProvider.getAuthenticatedUserId() ?: throw UnauthorizedException()
         return userRepository.findById(authenticatedUserId).orElseThrow(::UserNotFoundException)
-    }
-
-    private fun validateCurrencyCode(code: String) {
-        if (!exchangeRateService.isCurrencySupported(code)) {
-            throw BusinessRuleException("Currency not supported")
-        }
     }
 
     private fun isOAuthOnlyAccount(user: User): Boolean {

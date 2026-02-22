@@ -155,7 +155,7 @@ class UserServiceTest {
         whenever(userRepository.findById(authenticatedUserId)).thenReturn(Optional.of(user))
         whenever(userRepository.save(any<User>())).thenAnswer { it.arguments[0] as User }
         whenever(userRepository.getOAuthProvidersByUserId(authenticatedUserId)).thenReturn(emptySet())
-        whenever(exchangeRateService.isCurrencySupported("GHS")).thenReturn(true)
+        doNothing().`when`(exchangeRateService).validateCurrencyCode("GHS")
 
         val request = UpdateAccountRequest(displayName = null, avatarUrl = null, defaultCurrency = "ghs")
         val result = service.updateAccount(request)
@@ -167,7 +167,8 @@ class UserServiceTest {
     fun `updateAccount throws BusinessRuleException for unsupported currency`() {
         val user = buildUser(authenticatedUserId)
         whenever(userRepository.findById(authenticatedUserId)).thenReturn(Optional.of(user))
-        whenever(exchangeRateService.isCurrencySupported("XYZ")).thenReturn(false)
+        whenever(exchangeRateService.validateCurrencyCode("XYZ"))
+            .thenThrow(BusinessRuleException("Currency not supported"))
 
         val request = UpdateAccountRequest(displayName = null, avatarUrl = null, defaultCurrency = "xyz")
 
