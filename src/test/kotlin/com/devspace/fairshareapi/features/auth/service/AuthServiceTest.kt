@@ -47,7 +47,7 @@ class AuthServiceTest {
 
         assertThat(result.accessToken).isEqualTo(tokenPair.accessToken)
         assertThat(result.refreshToken).isEqualTo(tokenPair.refreshToken)
-        assertThat(result.user?.id).isEqualTo(userId)
+        assertThat(result.user.id).isEqualTo(userId)
         verify(refreshTokenService).save(eq(userId), eq(tokenPair.jti), eq(tokenPair.refreshToken), any<Instant>())
     }
 
@@ -65,7 +65,7 @@ class AuthServiceTest {
         val result = service.login(request)
 
         assertThat(result.accessToken).isEqualTo(tokenPair.accessToken)
-        assertThat(result.user?.id).isEqualTo(userId)
+        assertThat(result.user.id).isEqualTo(userId)
     }
 
     @Test

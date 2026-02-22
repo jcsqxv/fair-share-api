@@ -91,12 +91,12 @@ class AuthService(
         }
     }
 
-    private fun createAuthResponse(user: User? = null, tokenPair: TokenPair): AuthResponse {
+    private fun createAuthResponse(user: User, tokenPair: TokenPair): AuthResponse {
         return AuthResponse(
             accessToken = tokenPair.accessToken,
             refreshToken = tokenPair.refreshToken,
             expiresIn = tokenPair.accessExpiresIn,
-            user = user?.toSummaryDTO(),
+            user = user.toSummaryDTO(),
         )
     }
 
