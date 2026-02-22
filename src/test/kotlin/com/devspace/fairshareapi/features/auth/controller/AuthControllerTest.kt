@@ -4,7 +4,7 @@ import com.devspace.fairshareapi.core.exception.GlobalExceptionHandler
 import com.devspace.fairshareapi.core.exception.InvalidCredentialsException
 import com.devspace.fairshareapi.core.exception.InvalidTokenException
 import com.devspace.fairshareapi.core.exception.UserAlreadyExistsException
-import com.devspace.fairshareapi.core.security.JwtAuthenticationFilter
+import com.devspace.fairshareapi.core.security.jwt.JwtAuthenticationFilter
 import com.devspace.fairshareapi.features.account.dto.UserSummaryDTO
 import com.devspace.fairshareapi.features.auth.dto.AuthResponse
 import com.devspace.fairshareapi.features.auth.service.AuthService

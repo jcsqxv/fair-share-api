@@ -1,7 +1,7 @@
 package com.devspace.fairshareapi.core.exception
 
-import com.devspace.fairshareapi.core.security.JwtAuthenticationFilter
-import com.devspace.fairshareapi.core.security.JwtTokenProvider
+import com.devspace.fairshareapi.core.security.jwt.JwtAuthenticationFilter
+import com.devspace.fairshareapi.core.security.jwt.JwtTokenProvider
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.TestConfiguration

@@ -1,5 +1,6 @@
-package com.devspace.fairshareapi.core.security
+package com.devspace.fairshareapi.core.security.jwt
 
+import com.devspace.fairshareapi.core.security.JsonResponseWriter
 import jakarta.servlet.http.HttpServletRequest
 import jakarta.servlet.http.HttpServletResponse
 import org.springframework.http.HttpStatus
@@ -14,7 +15,7 @@ class JwtAuthenticationEntryPoint : AuthenticationEntryPoint {
         response: HttpServletResponse,
         authException: AuthenticationException
     ) {
-        JsonResponseWriter.writeError(
+        JsonResponseWriter.Companion.writeError(
             status = HttpStatus.UNAUTHORIZED,
             response = response,
             code = "UNAUTHORIZED",

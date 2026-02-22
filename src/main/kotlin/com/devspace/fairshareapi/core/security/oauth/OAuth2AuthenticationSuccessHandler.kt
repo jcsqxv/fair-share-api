@@ -1,7 +1,7 @@
 package com.devspace.fairshareapi.core.security.oauth
 
 import com.devspace.fairshareapi.core.security.JsonResponseWriter
-import com.devspace.fairshareapi.core.security.JwtTokenProvider
+import com.devspace.fairshareapi.core.security.jwt.JwtTokenProvider
 import com.devspace.fairshareapi.features.account.dto.UserSummaryDTO
 import com.devspace.fairshareapi.features.auth.dto.AuthResponse
 import com.devspace.fairshareapi.features.auth.dto.GoogleOAuth2UserInfo

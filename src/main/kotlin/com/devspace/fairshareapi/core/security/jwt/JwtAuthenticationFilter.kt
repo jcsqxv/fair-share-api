@@ -1,5 +1,6 @@
-package com.devspace.fairshareapi.core.security
+package com.devspace.fairshareapi.core.security.jwt
 
+import com.devspace.fairshareapi.core.security.JsonResponseWriter
 import jakarta.servlet.FilterChain
 import jakarta.servlet.http.HttpServletRequest
 import jakarta.servlet.http.HttpServletResponse
@@ -24,7 +25,7 @@ class JwtAuthenticationFilter(
     private fun validateTokenType(token: String, response: HttpServletResponse): Boolean {
         val tokenType = jwtTokenProvider.extractTokenType(token)
         return if (tokenType != "ACCESS") {
-            JsonResponseWriter.writeError(
+            JsonResponseWriter.Companion.writeError(
                 status = HttpStatus.UNAUTHORIZED,
                 response = response,
                 code = "UNAUTHORIZED",

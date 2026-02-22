@@ -2,8 +2,8 @@ package com.devspace.fairshareapi.features.auth.service
 
 import com.devspace.fairshareapi.core.exception.InvalidCredentialsException
 import com.devspace.fairshareapi.core.exception.InvalidTokenException
-import com.devspace.fairshareapi.core.security.JwtTokenProvider
-import com.devspace.fairshareapi.core.security.TokenPair
+import com.devspace.fairshareapi.core.security.jwt.JwtTokenProvider
+import com.devspace.fairshareapi.core.security.jwt.TokenPair
 import com.devspace.fairshareapi.features.account.domain.User
 import com.devspace.fairshareapi.features.account.dto.UserSummaryDTO
 import com.devspace.fairshareapi.features.account.service.UserService

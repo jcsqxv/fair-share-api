@@ -1,4 +1,4 @@
-package com.devspace.fairshareapi.core.security
+package com.devspace.fairshareapi.core.security.jwt
 
 import io.jsonwebtoken.Claims
 import io.jsonwebtoken.JwtException

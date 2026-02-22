@@ -1,8 +1,8 @@
 package com.devspace.fairshareapi.core.config
 
-import com.devspace.fairshareapi.core.security.JwtAccessDeniedHandler
-import com.devspace.fairshareapi.core.security.JwtAuthenticationEntryPoint
-import com.devspace.fairshareapi.core.security.JwtAuthenticationFilter
+import com.devspace.fairshareapi.core.security.jwt.JwtAccessDeniedHandler
+import com.devspace.fairshareapi.core.security.jwt.JwtAuthenticationEntryPoint
+import com.devspace.fairshareapi.core.security.jwt.JwtAuthenticationFilter
 import com.devspace.fairshareapi.core.security.oauth.OAuth2AuthenticationFailureHandler
 import com.devspace.fairshareapi.core.security.oauth.OAuth2AuthenticationSuccessHandler
 import org.springframework.context.annotation.Bean
