@@ -14,10 +14,7 @@ import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
-import org.mockito.kotlin.any
-import org.mockito.kotlin.mock
-import org.mockito.kotlin.verify
-import org.mockito.kotlin.whenever
+import org.mockito.kotlin.*
 import java.time.Instant
 import java.util.*
 
@@ -43,6 +40,7 @@ class GroupServiceTest {
     fun `createGroup saves group and returns GroupDetailDTO`() {
         val group = buildGroup()
         val groupMember = buildGroupMember(group)
+        doNothing().`when`(exchangeRateService).validateCurrencyCode("USD")
         whenever(groupRepository.save(any<Group>())).thenReturn(group)
         whenever(groupMemberService.createGroupMember(any(), any(), any())).thenReturn(groupMember)
 
@@ -89,6 +87,7 @@ class GroupServiceTest {
     fun `createGroup sets caller as ADMIN member`() {
         val group = buildGroup()
         val groupMember = buildGroupMember(group, role = GroupMemberRole.ADMIN)
+        doNothing().`when`(exchangeRateService).validateCurrencyCode("USD")
         whenever(groupRepository.save(any<Group>())).thenReturn(group)
         whenever(groupMemberService.createGroupMember(any(), any(), any())).thenReturn(groupMember)
 
@@ -101,6 +100,7 @@ class GroupServiceTest {
     fun `createGroup includes inviteCode in response`() {
         val group = buildGroup()
         val groupMember = buildGroupMember(group)
+        doNothing().`when`(exchangeRateService).validateCurrencyCode("USD")
         whenever(groupRepository.save(any<Group>())).thenReturn(group)
         whenever(groupMemberService.createGroupMember(any(), any(), any())).thenReturn(groupMember)
 
