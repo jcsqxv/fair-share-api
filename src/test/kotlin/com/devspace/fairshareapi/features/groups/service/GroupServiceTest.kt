@@ -36,7 +36,6 @@ class GroupServiceTest {
     fun setup() {
         service = GroupService(groupRepository, userService, exchangeRateService, groupMemberService, auditLogService)
         whenever(userService.getAuthenticatedUser()).thenReturn(owner)
-        whenever(exchangeRateService.isCurrencySupported(any())).thenReturn(true)
         whenever(groupRepository.existsByInviteCode(any())).thenReturn(false)
     }
 
