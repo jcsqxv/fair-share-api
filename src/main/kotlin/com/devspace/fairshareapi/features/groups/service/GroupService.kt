@@ -28,14 +28,15 @@ class GroupService(
     @Transactional
     fun createGroup(request: CreateGroupRequest): GroupDetailDTO {
         val owner = userService.getAuthenticatedUser()
-        exchangeRateService.validateCurrencyCode(request.currency)
+        val normalizedCurrency = request.currency.trim().uppercase()
+        exchangeRateService.validateCurrencyCode(normalizedCurrency)
         val inviteCode = generateUniqueInviteCode()
         val inviteLinkToken = generateInviteLinkToken()
         val group = groupRepository.save(
             Group(
                 name = request.name.trim(),
                 description = request.description,
-                currency = request.currency,
+                currency = normalizedCurrency,
                 inviteCode = inviteCode,
                 inviteLinkToken = hashToken(inviteLinkToken),
                 createdBy = owner.id!!,
