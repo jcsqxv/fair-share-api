@@ -2,10 +2,12 @@ package com.devspace.fairshareapi.features.groups.controller
 
 import com.devspace.fairshareapi.core.exception.BusinessRuleException
 import com.devspace.fairshareapi.core.exception.GlobalExceptionHandler
+import com.devspace.fairshareapi.core.exception.GroupNotFoundException
 import com.devspace.fairshareapi.core.security.jwt.JwtAuthenticationFilter
 import com.devspace.fairshareapi.features.account.dto.UserSummaryDTO
 import com.devspace.fairshareapi.features.groups.domain.GroupStatus
 import com.devspace.fairshareapi.features.groups.dto.GroupDetailDTO
+import com.devspace.fairshareapi.features.groups.dto.GroupSummaryDTO
 import com.devspace.fairshareapi.features.groups.service.GroupService
 import org.junit.jupiter.api.Test
 import org.mockito.kotlin.any
@@ -24,7 +26,9 @@ import org.springframework.security.config.annotation.web.configuration.EnableWe
 import org.springframework.security.web.SecurityFilterChain
 import org.springframework.test.context.bean.override.mockito.MockitoBean
 import org.springframework.test.web.servlet.MockMvc
+import org.springframework.test.web.servlet.get
 import org.springframework.test.web.servlet.post
+import java.math.BigDecimal
 import java.time.Instant
 import java.util.*
 
@@ -97,9 +101,74 @@ class GroupControllerTest {
             jsonPath("$.error.code") { value("BUSINESS_RULE_VIOLATION") }
         }
     }
+    @Test
+    fun `GET groups returns 200 with list of group summaries`() {
+        whenever(groupService.getGroups()).thenReturn(listOf(buildGroupSummaryDTO()))
 
-    private fun buildGroupDetailDTO() = GroupDetailDTO(
+        mockMvc.get("/api/v1/groups") {
+            accept(MediaType.APPLICATION_JSON)
+        }.andExpect {
+            status { isOk() }
+            jsonPath("$") { isArray() }
+            jsonPath("$[0].id") { exists() }
+            jsonPath("$[0].name") { value("Test Group") }
+            jsonPath("$[0].memberCount") { value(2) }
+        }
+    }
+
+    @Test
+    fun `GET groups returns 200 with empty list when no groups`() {
+        whenever(groupService.getGroups()).thenReturn(emptyList())
+
+        mockMvc.get("/api/v1/groups") {
+            accept(MediaType.APPLICATION_JSON)
+        }.andExpect {
+            status { isOk() }
+            jsonPath("$") { isArray() }
+            jsonPath("$.length()") { value(0) }
+        }
+    }
+
+    @Test
+    fun `GET group by id returns 200 with group detail`() {
+        val groupId = UUID.randomUUID()
+        whenever(groupService.getGroup(groupId)).thenReturn(buildGroupDetailDTO(groupId))
+
+        mockMvc.get("/api/v1/groups/$groupId") {
+            accept(MediaType.APPLICATION_JSON)
+        }.andExpect {
+            status { isOk() }
+            jsonPath("$.id") { value(groupId.toString()) }
+            jsonPath("$.name") { value("Test Group") }
+        }
+    }
+
+    @Test
+    fun `GET group by id returns 404 for non-member`() {
+        val groupId = UUID.randomUUID()
+        whenever(groupService.getGroup(groupId)).thenThrow(GroupNotFoundException())
+
+        mockMvc.get("/api/v1/groups/$groupId") {
+            accept(MediaType.APPLICATION_JSON)
+        }.andExpect {
+            status { isNotFound() }
+            jsonPath("$.error.code") { value("GROUP_NOT_FOUND") }
+        }
+    }
+
+    private fun buildGroupSummaryDTO() = GroupSummaryDTO(
         id = UUID.randomUUID(),
+        name = "Test Group",
+        description = null,
+        currency = "USD",
+        status = GroupStatus.ACTIVE,
+        memberCount = 2,
+        yourBalance = BigDecimal.ZERO,
+        createdAt = Instant.now()
+    )
+
+    private fun buildGroupDetailDTO(id: UUID = UUID.randomUUID()) = GroupDetailDTO(
+        id = id,
         name = "Test Group",
         description = null,
         currency = "USD",
