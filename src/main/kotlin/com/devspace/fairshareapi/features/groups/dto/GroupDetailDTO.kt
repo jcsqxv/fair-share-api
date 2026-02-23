@@ -32,7 +32,7 @@ data class GroupDetailDTO(
         status = group.status,
         endDate = group.endDate,
         inviteCode = inviteCode,
-        members = members.map { GroupMemberDTO(it.first, it.second) }.toList(),
+        members = members.map { GroupMemberDTO(it.first, it.second) },
         balances = null, // stubbed until Phase 5
         createdBy = UserSummaryDTO(owner),
         createdAt = group.createdAt!!,
