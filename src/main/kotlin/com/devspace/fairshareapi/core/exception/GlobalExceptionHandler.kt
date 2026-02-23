@@ -69,6 +69,13 @@ class GlobalExceptionHandler {
         )
     }
 
+    @ExceptionHandler(AccessDeniedException::class)
+    fun handleAccessDeniedException(ex: AccessDeniedException): ResponseEntity<ErrorResponse> {
+        return ResponseEntity.status(HttpStatus.FORBIDDEN).body(
+            ErrorResponse(ErrorBody(code = ex.code, message = ex.message ?: "Access denied"))
+        )
+    }
+
     @ExceptionHandler(UnsupportedFileTypeException::class)
     fun handleUnsupportedFileTypeException(ex: UnsupportedFileTypeException): ResponseEntity<ErrorResponse> {
         return ResponseEntity.status(HttpStatus.UNSUPPORTED_MEDIA_TYPE).body(
