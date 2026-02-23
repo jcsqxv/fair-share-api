@@ -79,6 +79,57 @@ class UserServiceTest {
     }
 
     @Test
+    fun `findAllByIds returns map of userId to user for all found users`() {
+        val id1 = UUID.randomUUID()
+        val id2 = UUID.randomUUID()
+        val user1 = buildUser(id1)
+        val user2 = buildUser(id2)
+        whenever(userRepository.findAllById(setOf(id1, id2))).thenReturn(listOf(user1, user2))
+
+        val result = service.findAllByIds(setOf(id1, id2))
+
+        assertThat(result).hasSize(2)
+        assertThat(result[id1]).isEqualTo(user1)
+        assertThat(result[id2]).isEqualTo(user2)
+    }
+
+    @Test
+    fun `findAllByIds returns null value for missing user`() {
+        val id1 = UUID.randomUUID()
+        val id2 = UUID.randomUUID()
+        val user1 = buildUser(id1)
+        whenever(userRepository.findAllById(setOf(id1, id2))).thenReturn(listOf(user1))
+
+        val result = service.findAllByIds(setOf(id1, id2))
+
+        assertThat(result).hasSize(2)
+        assertThat(result[id1]).isEqualTo(user1)
+        assertThat(result[id2]).isNull()
+    }
+
+    @Test
+    fun `findAllByIds returns empty map for empty input`() {
+        whenever(userRepository.findAllById(emptySet<UUID>())).thenReturn(emptyList())
+
+        val result = service.findAllByIds(emptySet())
+
+        assertThat(result).isEmpty()
+    }
+
+    @Test
+    fun `findAllByIds returns all null values when no users found`() {
+        val id1 = UUID.randomUUID()
+        val id2 = UUID.randomUUID()
+        whenever(userRepository.findAllById(setOf(id1, id2))).thenReturn(emptyList())
+
+        val result = service.findAllByIds(setOf(id1, id2))
+
+        assertThat(result).hasSize(2)
+        assertThat(result[id1]).isNull()
+        assertThat(result[id2]).isNull()
+    }
+
+    @Test
     fun `createUser saves and returns user when email is unique`() {
         whenever(userRepository.getEmailUsageCount("new@example.com")).thenReturn(0)
         whenever(userRepository.save(any<User>())).thenAnswer { it.arguments[0] as User }
@@ -192,6 +243,7 @@ class UserServiceTest {
         assertThat(result.defaultCurrency).isEqualTo(user.defaultCurrency)
         verify(userRepository, never()).save(any())
     }
+
     @Test
     fun `changePassword succeeds and invalidates all sessions`() {
         val user = buildUser(
@@ -242,8 +294,6 @@ class UserServiceTest {
 
         verify(userRepository, never()).save(any())
     }
-
-    // ---- setPassword tests ----
 
     @Test
     fun `setPassword succeeds for OAuth-only account`() {

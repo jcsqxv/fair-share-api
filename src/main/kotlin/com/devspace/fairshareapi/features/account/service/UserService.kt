@@ -45,6 +45,13 @@ class UserService(
         return userRepository.findById(userId).orElse(null)
     }
 
+    @Transactional(readOnly = true)
+    fun findAllByIds(userIds: Set<UUID>): Map<UUID, User?> {
+        val users = userRepository.findAllById(userIds)
+        val userMap = users.associateBy { it.id!! }
+        return userIds.associateWith { userMap[it] }
+    }
+
     @Transactional
     fun createUser(email: String, password: String, displayName: String): User {
         checkEmailUniqueness(email)
