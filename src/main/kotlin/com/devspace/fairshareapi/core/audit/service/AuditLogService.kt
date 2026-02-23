@@ -32,10 +32,21 @@ class AuditLogService(
                 resourceType = resourceType,
                 resourceId = resourceId,
                 groupId = groupId,
-                before = before?.let { objectMapper.valueToTree(it) },
-                after = after?.let { objectMapper.valueToTree(it) },
+                before = objectMapper.toAuditJson(before),
+                after = objectMapper.toAuditJson(after),
                 ipAddress = requestContext.ipAddress
             )
         )
     }
+
+    private fun ObjectMapper.toAuditJson(value: Any?): String? = when (value) {
+        null -> null
+        is String -> value
+        else -> try {
+            writeValueAsString(value)
+        } catch (e: Exception) {
+            null
+        }
+    }
+
 }
