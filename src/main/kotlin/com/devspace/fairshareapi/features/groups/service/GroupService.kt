@@ -37,7 +37,7 @@ class GroupService(
         val group = groupRepository.save(
             Group(
                 name = request.name.trim(),
-                description = request.description,
+                description = request.description?.trim(),
                 currency = normalizedCurrency,
                 inviteCode = inviteCode,
                 inviteLinkToken = hashToken(inviteLinkToken),
