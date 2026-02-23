@@ -26,8 +26,8 @@ class GroupController(
         return groupService.getGroups()
     }
 
-    @GetMapping("/{group-id}")
-    fun getGroup(@PathVariable("group-id") groupId: String): GroupDetailDTO {
-        return groupService.getGroup(UUID.fromString(groupId))
+    @GetMapping("/{groupId}")
+    fun getGroup(@PathVariable groupId: UUID): GroupDetailDTO {
+        return groupService.getGroup(groupId)
     }
 }

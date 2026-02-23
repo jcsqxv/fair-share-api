@@ -144,6 +144,15 @@ class GroupControllerTest {
     }
 
     @Test
+    fun `GET group by id returns 400 for invalid group id`() {
+        mockMvc.get("/api/v1/groups/invalid-group-id") {
+            accept(MediaType.APPLICATION_JSON)
+        }.andExpect {
+            status { isBadRequest() }
+        }
+    }
+
+    @Test
     fun `GET group by id returns 404 for non-member`() {
         val groupId = UUID.randomUUID()
         whenever(groupService.getGroup(groupId)).thenThrow(GroupNotFoundException())
