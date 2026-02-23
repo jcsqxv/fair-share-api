@@ -31,6 +31,10 @@ class UserService(
         return userRepository.findById(authenticatedUserId).orElseThrow(::UserNotFoundException)
     }
 
+    fun getAuthenticatedUserId(): UUID {
+        return currentUserProvider.getAuthenticatedUserId() ?: throw UnauthorizedException()
+    }
+
     @Transactional(readOnly = true)
     fun findByEmail(email: String): User? {
         return userRepository.findByEmail(email.lowercase().trim())
