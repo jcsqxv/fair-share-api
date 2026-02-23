@@ -25,6 +25,8 @@ class GroupService(
     private val auditLogService: AuditLogService
 ) {
 
+    private val secureRandom = SecureRandom()
+
     @Transactional
     fun createGroup(request: CreateGroupRequest): GroupDetailDTO {
         val owner = userService.getAuthenticatedUser()
@@ -52,13 +54,13 @@ class GroupService(
     private fun generateInviteCode(): String {
         val chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"
         return (1..6)
-            .map { chars.random() }
+            .map { chars[secureRandom.nextInt(chars.length)] }
             .joinToString("")
     }
 
     private fun generateInviteLinkToken(): String {
         val bytes = ByteArray(32)
-        SecureRandom().nextBytes(bytes)
+        secureRandom.nextBytes(bytes)
         return bytes.joinToString("") { "%02x".format(it) }
     }
 
