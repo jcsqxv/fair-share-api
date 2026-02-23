@@ -1,9 +1,11 @@
 package com.devspace.fairshareapi.features.groups.service
 
+import com.devspace.fairshareapi.core.exception.GroupNotFoundException
 import com.devspace.fairshareapi.features.groups.domain.Group
 import com.devspace.fairshareapi.features.groups.domain.GroupMember
 import com.devspace.fairshareapi.features.groups.domain.GroupMemberRole
 import com.devspace.fairshareapi.features.groups.domain.GroupMemberStatus
+import com.devspace.fairshareapi.features.groups.dto.GroupInfo
 import com.devspace.fairshareapi.features.groups.repository.GroupMemberRepository
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
@@ -26,5 +28,24 @@ class GroupMemberService(
                 joinedAt = Instant.now()
             )
         )
+    }
+
+    @Transactional(readOnly = true)
+    fun getGroupInfoByUserId(userId: UUID): List<GroupInfo> {
+        val status = GroupMemberStatus.ACTIVE
+        return groupMemberRepository.getGroupInfoByUserIdAndStatus(userId, status)
+    }
+
+    @Transactional(readOnly = true)
+    fun findGroupMembers(groupId: UUID, userId: UUID): List<GroupMember>? {
+        val status = GroupMemberStatus.ACTIVE
+        val groupMembers = groupMemberRepository.findAllByGroup_IdAndStatus(groupId, status)
+        if (groupMembers.isEmpty()) {
+            throw GroupNotFoundException()
+        }
+        if (groupMembers.none { it.userId == userId }) {
+            return null
+        }
+        return groupMembers
     }
 }
