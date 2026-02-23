@@ -4,11 +4,14 @@ import com.devspace.fairshareapi.core.audit.domain.AuditAction
 import com.devspace.fairshareapi.core.audit.domain.AuditResourceType
 import com.devspace.fairshareapi.core.audit.service.AuditLogService
 import com.devspace.fairshareapi.core.currency.service.ExchangeRateService
+import com.devspace.fairshareapi.core.exception.GroupNotFoundException
+import com.devspace.fairshareapi.core.exception.UserNotFoundException
 import com.devspace.fairshareapi.features.account.service.UserService
 import com.devspace.fairshareapi.features.groups.domain.Group
 import com.devspace.fairshareapi.features.groups.domain.GroupMemberRole
 import com.devspace.fairshareapi.features.groups.dto.CreateGroupRequest
 import com.devspace.fairshareapi.features.groups.dto.GroupDetailDTO
+import com.devspace.fairshareapi.features.groups.dto.GroupSummaryDTO
 import com.devspace.fairshareapi.features.groups.repository.GroupRepository
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
@@ -49,6 +52,38 @@ class GroupService(
         auditLog(owner.id!!, group.id!!, AuditAction.GROUP_CREATED, null, group)
         val membersList = listOf(Pair(groupMember, owner))
         return GroupDetailDTO(group, owner, membersList, inviteCode)
+    }
+
+    @Transactional(readOnly = true)
+    fun getGroups(): List<GroupSummaryDTO> {
+        val authenticatedUserId = userService.getAuthenticatedUserId()
+        val groupInfo = groupMemberService.getGroupInfoByUserId(authenticatedUserId)
+        return groupInfo.map {
+            GroupSummaryDTO(
+                group = it.getGroupEntity(),
+                memberCount = it.getMemberCount()
+            )
+        }
+    }
+
+    @Transactional(readOnly = true)
+    fun getGroup(groupId: UUID): GroupDetailDTO {
+        val authenticatedUserId = userService.getAuthenticatedUserId()
+        val groupMembers = groupMemberService.findGroupMembers(groupId, authenticatedUserId)
+            ?: throw GroupNotFoundException()
+        val group = groupMembers.first().group
+        val userIds = groupMembers.mapTo(mutableSetOf()) { it.userId }
+        val userIdMap = userService.findAllByIds(userIds)
+        val authenticatedUserRole = groupMembers.first { it.userId == authenticatedUserId }.role
+        val members = groupMembers.map { member ->
+            Pair(member, userIdMap[member.userId] ?: throw UserNotFoundException())
+        }
+        return GroupDetailDTO(
+            group = group,
+            owner = userIdMap[group.createdBy] ?: throw UserNotFoundException(),
+            members = members,
+            inviteCode = if (authenticatedUserRole == GroupMemberRole.ADMIN) group.inviteCode else null
+        )
     }
 
     private fun generateInviteCode(): String {

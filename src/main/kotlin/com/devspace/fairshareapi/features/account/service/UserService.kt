@@ -31,6 +31,10 @@ class UserService(
         return userRepository.findById(authenticatedUserId).orElseThrow(::UserNotFoundException)
     }
 
+    fun getAuthenticatedUserId(): UUID {
+        return currentUserProvider.getAuthenticatedUserId() ?: throw UnauthorizedException()
+    }
+
     @Transactional(readOnly = true)
     fun findByEmail(email: String): User? {
         return userRepository.findByEmail(email.lowercase().trim())
@@ -39,6 +43,13 @@ class UserService(
     @Transactional(readOnly = true)
     fun findById(userId: UUID): User? {
         return userRepository.findById(userId).orElse(null)
+    }
+
+    @Transactional(readOnly = true)
+    fun findAllByIds(userIds: Set<UUID>): Map<UUID, User?> {
+        val users = userRepository.findAllById(userIds)
+        val userMap = users.associateBy { it.id!! }
+        return userIds.associateWith { userMap[it] }
     }
 
     @Transactional

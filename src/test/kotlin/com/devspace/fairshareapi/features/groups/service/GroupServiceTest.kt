@@ -5,10 +5,12 @@ import com.devspace.fairshareapi.core.audit.domain.AuditResourceType
 import com.devspace.fairshareapi.core.audit.service.AuditLogService
 import com.devspace.fairshareapi.core.currency.service.ExchangeRateService
 import com.devspace.fairshareapi.core.exception.BusinessRuleException
+import com.devspace.fairshareapi.core.exception.GroupNotFoundException
 import com.devspace.fairshareapi.features.account.domain.User
 import com.devspace.fairshareapi.features.account.service.UserService
 import com.devspace.fairshareapi.features.groups.domain.*
 import com.devspace.fairshareapi.features.groups.dto.CreateGroupRequest
+import com.devspace.fairshareapi.features.groups.dto.GroupInfo
 import com.devspace.fairshareapi.features.groups.repository.GroupRepository
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.BeforeEach
@@ -33,6 +35,7 @@ class GroupServiceTest {
     fun setup() {
         service = GroupService(groupRepository, userService, exchangeRateService, groupMemberService, auditLogService)
         whenever(userService.getAuthenticatedUser()).thenReturn(owner)
+        whenever(userService.getAuthenticatedUserId()).thenReturn(owner.id!!)
         whenever(groupRepository.existsByInviteCode(any())).thenReturn(false)
     }
 
@@ -110,12 +113,103 @@ class GroupServiceTest {
         assertThat(result.inviteCode).hasSize(6)
     }
 
+    @Test
+    fun `getGroups returns list of GroupSummaryDTO for authenticated user`() {
+        val group = buildGroup()
+        val groupInfo = buildGroupInfo(group, memberCount = 2)
+        whenever(groupMemberService.getGroupInfoByUserId(owner.id!!)).thenReturn(listOf(groupInfo))
+
+        val result = service.getGroups()
+
+        assertThat(result).hasSize(1)
+        assertThat(result.first().id).isEqualTo(group.id)
+        assertThat(result.first().memberCount).isEqualTo(2)
+    }
+
+    @Test
+    fun `getGroups returns empty list when user has no active group memberships`() {
+        whenever(groupMemberService.getGroupInfoByUserId(owner.id!!)).thenReturn(emptyList())
+
+        val result = service.getGroups()
+
+        assertThat(result).isEmpty()
+    }
+
+    @Test
+    fun `getGroups stubs yourBalance as zero`() {
+        val group = buildGroup()
+        val groupInfo = buildGroupInfo(group, memberCount = 1)
+        whenever(groupMemberService.getGroupInfoByUserId(owner.id!!)).thenReturn(listOf(groupInfo))
+
+        val result = service.getGroups()
+
+        assertThat(result.first().yourBalance).isEqualByComparingTo("0")
+    }
+
+    @Test
+    fun `getGroup returns GroupDetailDTO for active member`() {
+        val group = buildGroup()
+        val member = buildGroupMember(group, GroupMemberRole.ADMIN, owner.id!!)
+        val userIdMap = mapOf(Pair(owner.id!!, owner))
+        whenever(groupMemberService.findGroupMembers(group.id!!, owner.id!!)).thenReturn(listOf(member))
+        whenever(userService.findAllByIds(setOf(owner.id!!))).thenReturn(userIdMap)
+
+        val result = service.getGroup(group.id!!)
+
+        assertThat(result.id).isEqualTo(group.id)
+        assertThat(result.members).hasSize(1)
+    }
+
+    @Test
+    fun `getGroup returns inviteCode for ADMIN caller`() {
+        val group = buildGroup()
+        val member = buildGroupMember(group, GroupMemberRole.ADMIN, owner.id!!)
+        val userIdMap = mapOf(Pair(owner.id!!, owner))
+        whenever(groupMemberService.findGroupMembers(group.id!!, owner.id!!)).thenReturn(listOf(member))
+        whenever(userService.findAllByIds(setOf(owner.id!!))).thenReturn(userIdMap)
+
+        val result = service.getGroup(group.id!!)
+
+        assertThat(result.inviteCode).isEqualTo(group.inviteCode)
+    }
+
+    @Test
+    fun `getGroup returns null inviteCode for MEMBER caller`() {
+        val group = buildGroup()
+        val member = buildGroupMember(group, GroupMemberRole.MEMBER, owner.id!!)
+        val userIdMap = mapOf(Pair(owner.id!!, owner))
+        whenever(groupMemberService.findGroupMembers(group.id!!, owner.id!!)).thenReturn(listOf(member))
+        whenever(userService.findAllByIds(setOf(owner.id!!))).thenReturn(userIdMap)
+
+        val result = service.getGroup(group.id!!)
+
+        assertThat(result.inviteCode).isNull()
+    }
+
+    @Test
+    fun `getGroup throws GroupNotFoundException for non-member`() {
+        val groupId = UUID.randomUUID()
+        whenever(groupMemberService.findGroupMembers(groupId, owner.id!!))
+            .thenThrow(GroupNotFoundException())
+
+        assertThrows<GroupNotFoundException> {
+            service.getGroup(groupId)
+        }
+    }
+
     private fun buildRequest(currency: String = "USD") = CreateGroupRequest(
         name = "Test Group",
         description = null,
         currency = currency,
         endDate = null
     )
+
+    private fun buildGroupInfo(group: Group, memberCount: Long): GroupInfo {
+        val info: GroupInfo = mock()
+        whenever(info.getGroupEntity()).thenReturn(group)
+        whenever(info.getMemberCount()).thenReturn(memberCount)
+        return info
+    }
 
     private fun buildGroup() = Group(
         id = UUID.randomUUID(),
@@ -129,10 +223,14 @@ class GroupServiceTest {
         updatedAt = Instant.now()
     )
 
-    private fun buildGroupMember(group: Group, role: GroupMemberRole = GroupMemberRole.ADMIN) = GroupMember(
+    private fun buildGroupMember(
+        group: Group,
+        role: GroupMemberRole = GroupMemberRole.ADMIN,
+        userId: UUID = owner.id!!
+    ) = GroupMember(
         id = UUID.randomUUID(),
         group = group,
-        userId = owner.id!!,
+        userId = userId,
         role = role,
         status = GroupMemberStatus.ACTIVE,
         joinedAt = Instant.now()
