@@ -48,7 +48,7 @@ class GlobalExceptionHandler {
         )
     }
 
-    @ExceptionHandler(BusinessRuleException::class)
+    @ExceptionHandler(BadRequestException::class)
     fun handleBadRequestExceptions(ex: BadRequestException): ResponseEntity<ErrorResponse> {
         return ResponseEntity.badRequest().body(
             ErrorResponse(ErrorBody(code = ex.code, message = ex.message ?: "Bad Request"))
