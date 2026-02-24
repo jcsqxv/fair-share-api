@@ -4,6 +4,7 @@ import com.devspace.fairshareapi.core.audit.domain.AuditAction
 import com.devspace.fairshareapi.core.audit.domain.AuditResourceType
 import com.devspace.fairshareapi.core.audit.service.AuditLogService
 import com.devspace.fairshareapi.core.currency.service.ExchangeRateService
+import com.devspace.fairshareapi.core.exception.AccessDeniedException
 import com.devspace.fairshareapi.core.exception.BusinessRuleException
 import com.devspace.fairshareapi.core.exception.GroupNotFoundException
 import com.devspace.fairshareapi.features.account.domain.User
@@ -11,6 +12,7 @@ import com.devspace.fairshareapi.features.account.service.UserService
 import com.devspace.fairshareapi.features.groups.domain.*
 import com.devspace.fairshareapi.features.groups.dto.CreateGroupRequest
 import com.devspace.fairshareapi.features.groups.dto.GroupInfo
+import com.devspace.fairshareapi.features.groups.dto.UpdateGroupRequest
 import com.devspace.fairshareapi.features.groups.repository.GroupRepository
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.BeforeEach
@@ -197,6 +199,148 @@ class GroupServiceTest {
         }
     }
 
+    @Test
+    fun `updateGroupInfo returns current group when no updates provided`() {
+        val group = buildGroup()
+        val member = buildGroupMember(group, GroupMemberRole.ADMIN, owner.id!!)
+        whenever(groupMemberService.findGroupMembers(group.id!!, owner.id!!)).thenReturn(listOf(member))
+        whenever(userService.findAllByIds(any())).thenReturn(mapOf(owner.id!! to owner))
+
+        val result = service.updateGroupInfo(group.id!!, UpdateGroupRequest(null, null, null))
+
+        assertThat(result.id).isEqualTo(group.id)
+        verify(groupRepository, never()).save(any())
+    }
+
+    @Test
+    fun `updateGroupInfo updates name and saves group`() {
+        val group = buildGroup()
+        val member = buildGroupMember(group, GroupMemberRole.ADMIN, owner.id!!)
+        whenever(groupMemberService.findGroupMemberRole(group.id!!, owner.id!!)).thenReturn(GroupMemberRole.ADMIN)
+        whenever(groupMemberService.findGroupMembers(group.id!!, owner.id!!)).thenReturn(listOf(member))
+        whenever(userService.findAllByIds(any())).thenReturn(mapOf(owner.id!! to owner))
+        whenever(groupRepository.save(any<Group>())).thenAnswer { it.arguments[0] as Group }
+
+        val result = service.updateGroupInfo(group.id!!, UpdateGroupRequest(name = "New Name", null, null))
+
+        assertThat(result.name).isEqualTo("New Name")
+        verify(groupRepository).save(any())
+    }
+
+    @Test
+    fun `updateGroupInfo throws AccessDeniedException for MEMBER caller`() {
+        val group = buildGroup()
+        whenever(groupMemberService.findGroupMemberRole(group.id!!, owner.id!!)).thenReturn(GroupMemberRole.MEMBER)
+
+        assertThrows<AccessDeniedException> {
+            service.updateGroupInfo(group.id!!, UpdateGroupRequest(name = "New Name", null, null))
+        }
+
+        verify(groupRepository, never()).save(any())
+    }
+
+    @Test
+    fun `updateGroupInfo throws BusinessRuleException for archived group`() {
+        val group = buildGroup(status = GroupStatus.ARCHIVED)
+        val member = buildGroupMember(group, GroupMemberRole.ADMIN, owner.id!!)
+        whenever(groupMemberService.findGroupMemberRole(group.id!!, owner.id!!)).thenReturn(GroupMemberRole.ADMIN)
+        whenever(groupMemberService.findGroupMembers(group.id!!, owner.id!!)).thenReturn(listOf(member))
+        whenever(userService.findAllByIds(any())).thenReturn(mapOf(owner.id!! to owner))
+
+        assertThrows<BusinessRuleException> {
+            service.updateGroupInfo(group.id!!, UpdateGroupRequest(name = "New Name", null, null))
+        }
+
+        verify(groupRepository, never()).save(any())
+    }
+
+    @Test
+    fun `updateGroupInfo throws GroupNotFoundException for non-member`() {
+        val groupId = UUID.randomUUID()
+        whenever(groupMemberService.findGroupMemberRole(groupId, owner.id!!)).thenReturn(GroupMemberRole.ADMIN)
+        whenever(groupMemberService.findGroupMembers(groupId, owner.id!!)).thenReturn(null)
+
+        assertThrows<GroupNotFoundException> {
+            service.updateGroupInfo(groupId, UpdateGroupRequest(name = "New Name", null, null))
+        }
+    }
+
+    @Test
+    fun `archiveGroup sets status to ARCHIVED`() {
+        val group = buildGroup(status = GroupStatus.ACTIVE)
+        val member = buildGroupMember(group, GroupMemberRole.ADMIN, owner.id!!)
+        whenever(groupMemberService.findGroupMemberRole(group.id!!, owner.id!!)).thenReturn(GroupMemberRole.ADMIN)
+        whenever(groupMemberService.findGroupMembers(group.id!!, owner.id!!)).thenReturn(listOf(member))
+        whenever(userService.findAllByIds(any())).thenReturn(mapOf(owner.id!! to owner))
+        whenever(groupRepository.save(any<Group>())).thenAnswer { it.arguments[0] as Group }
+
+        val result = service.archiveGroup(group.id!!)
+
+        assertThat(result.status).isEqualTo(GroupStatus.ARCHIVED)
+        verify(groupRepository).save(any())
+    }
+
+    @Test
+    fun `archiveGroup throws AccessDeniedException for MEMBER caller`() {
+        val groupId = UUID.randomUUID()
+        whenever(groupMemberService.findGroupMemberRole(groupId, owner.id!!)).thenReturn(GroupMemberRole.MEMBER)
+
+        assertThrows<AccessDeniedException> {
+            service.archiveGroup(groupId)
+        }
+    }
+
+    @Test
+    fun `archiveGroup throws BusinessRuleException when group already archived`() {
+        val group = buildGroup(status = GroupStatus.ARCHIVED)
+        val member = buildGroupMember(group, GroupMemberRole.ADMIN, owner.id!!)
+        whenever(groupMemberService.findGroupMemberRole(group.id!!, owner.id!!)).thenReturn(GroupMemberRole.ADMIN)
+        whenever(groupMemberService.findGroupMembers(group.id!!, owner.id!!)).thenReturn(listOf(member))
+        whenever(userService.findAllByIds(any())).thenReturn(mapOf(owner.id!! to owner))
+
+        assertThrows<BusinessRuleException> {
+            service.archiveGroup(group.id!!)
+        }
+    }
+
+    @Test
+    fun `reactivateGroup sets status to ACTIVE`() {
+        val group = buildGroup(status = GroupStatus.ARCHIVED)
+        val member = buildGroupMember(group, GroupMemberRole.ADMIN, owner.id!!)
+        whenever(groupMemberService.findGroupMemberRole(group.id!!, owner.id!!)).thenReturn(GroupMemberRole.ADMIN)
+        whenever(groupMemberService.findGroupMembers(group.id!!, owner.id!!)).thenReturn(listOf(member))
+        whenever(userService.findAllByIds(any())).thenReturn(mapOf(owner.id!! to owner))
+        whenever(groupRepository.save(any<Group>())).thenAnswer { it.arguments[0] as Group }
+
+        val result = service.reactivateGroup(group.id!!)
+
+        assertThat(result.status).isEqualTo(GroupStatus.ACTIVE)
+        verify(groupRepository).save(any())
+    }
+
+    @Test
+    fun `reactivateGroup throws AccessDeniedException for MEMBER caller`() {
+        val groupId = UUID.randomUUID()
+        whenever(groupMemberService.findGroupMemberRole(groupId, owner.id!!)).thenReturn(GroupMemberRole.MEMBER)
+
+        assertThrows<AccessDeniedException> {
+            service.reactivateGroup(groupId)
+        }
+    }
+
+    @Test
+    fun `reactivateGroup throws BusinessRuleException when group already active`() {
+        val group = buildGroup(status = GroupStatus.ACTIVE)
+        val member = buildGroupMember(group, GroupMemberRole.ADMIN, owner.id!!)
+        whenever(groupMemberService.findGroupMemberRole(group.id!!, owner.id!!)).thenReturn(GroupMemberRole.ADMIN)
+        whenever(groupMemberService.findGroupMembers(group.id!!, owner.id!!)).thenReturn(listOf(member))
+        whenever(userService.findAllByIds(any())).thenReturn(mapOf(owner.id!! to owner))
+
+        assertThrows<BusinessRuleException> {
+            service.reactivateGroup(group.id!!)
+        }
+    }
+
     private fun buildRequest(currency: String = "USD") = CreateGroupRequest(
         name = "Test Group",
         description = null,
@@ -211,14 +355,14 @@ class GroupServiceTest {
         return info
     }
 
-    private fun buildGroup() = Group(
-        id = UUID.randomUUID(),
+    private fun buildGroup(id: UUID = UUID.randomUUID(), status: GroupStatus = GroupStatus.ACTIVE) = Group(
+        id = id,
         name = "Test Group",
         currency = "USD",
         inviteCode = "ABC123",
         inviteLinkToken = "hashed-token",
         createdBy = owner.id!!,
-        status = GroupStatus.ACTIVE,
+        status = status,
         createdAt = Instant.now(),
         updatedAt = Instant.now()
     )
