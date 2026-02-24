@@ -3,6 +3,7 @@ package com.devspace.fairshareapi.features.groups.controller
 import com.devspace.fairshareapi.features.groups.dto.CreateGroupRequest
 import com.devspace.fairshareapi.features.groups.dto.GroupDetailDTO
 import com.devspace.fairshareapi.features.groups.dto.GroupSummaryDTO
+import com.devspace.fairshareapi.features.groups.dto.UpdateGroupRequest
 import com.devspace.fairshareapi.features.groups.service.GroupService
 import jakarta.validation.Valid
 import org.springframework.http.HttpStatus
@@ -30,4 +31,20 @@ class GroupController(
     fun getGroup(@PathVariable groupId: UUID): GroupDetailDTO {
         return groupService.getGroup(groupId)
     }
+
+    @PatchMapping("/{groupId}")
+    fun updateGroupInfo(@PathVariable groupId: UUID, @Valid @RequestBody request: UpdateGroupRequest): GroupDetailDTO {
+        return groupService.updateGroupInfo(groupId, request)
+    }
+
+    @PostMapping("/{groupId}/archive")
+    fun archiveGroup(@PathVariable groupId: UUID): GroupDetailDTO {
+        return groupService.archiveGroup(groupId)
+    }
+
+    @PostMapping("/{groupId}/reactivate")
+    fun reactivateGroup(@PathVariable groupId: UUID): GroupDetailDTO {
+        return groupService.reactivateGroup(groupId)
+    }
+
 }

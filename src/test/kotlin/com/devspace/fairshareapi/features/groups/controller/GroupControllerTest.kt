@@ -1,5 +1,6 @@
 package com.devspace.fairshareapi.features.groups.controller
 
+import com.devspace.fairshareapi.core.exception.AccessDeniedException
 import com.devspace.fairshareapi.core.exception.BusinessRuleException
 import com.devspace.fairshareapi.core.exception.GlobalExceptionHandler
 import com.devspace.fairshareapi.core.exception.GroupNotFoundException
@@ -27,6 +28,7 @@ import org.springframework.security.web.SecurityFilterChain
 import org.springframework.test.context.bean.override.mockito.MockitoBean
 import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.get
+import org.springframework.test.web.servlet.patch
 import org.springframework.test.web.servlet.post
 import java.math.BigDecimal
 import java.time.Instant
@@ -164,6 +166,113 @@ class GroupControllerTest {
             jsonPath("$.error.code") { value("GROUP_NOT_FOUND") }
         }
     }
+    @Test
+    fun `PATCH group returns 200 with updated group detail`() {
+        val groupId = UUID.randomUUID()
+        whenever(groupService.updateGroupInfo(any(), any())).thenReturn(buildGroupDetailDTO(groupId))
+
+        mockMvc.patch("/api/v1/groups/$groupId") {
+            contentType = MediaType.APPLICATION_JSON
+            content = """{"name":"Updated Name"}"""
+        }.andExpect {
+            status { isOk() }
+            jsonPath("$.id") { value(groupId.toString()) }
+        }
+    }
+
+    @Test
+    fun `PATCH group returns 403 for non-admin caller`() {
+        val groupId = UUID.randomUUID()
+        whenever(groupService.updateGroupInfo(any(), any())).thenThrow(AccessDeniedException())
+
+        mockMvc.patch("/api/v1/groups/$groupId") {
+            contentType = MediaType.APPLICATION_JSON
+            content = """{"name":"Updated Name"}"""
+        }.andExpect {
+            status { isForbidden() }
+            jsonPath("$.error.code") { value("ACCESS_DENIED") }
+        }
+    }
+
+    @Test
+    fun `PATCH group returns 400 for archived group`() {
+        val groupId = UUID.randomUUID()
+        whenever(groupService.updateGroupInfo(any(), any())).thenThrow(BusinessRuleException("Invalid group status"))
+
+        mockMvc.patch("/api/v1/groups/$groupId") {
+            contentType = MediaType.APPLICATION_JSON
+            content = """{"name":"Updated Name"}"""
+        }.andExpect {
+            status { isBadRequest() }
+            jsonPath("$.error.code") { value("BUSINESS_RULE_VIOLATION") }
+        }
+    }
+
+    @Test
+    fun `PATCH group returns 404 for non-member`() {
+        val groupId = UUID.randomUUID()
+        whenever(groupService.updateGroupInfo(any(), any())).thenThrow(GroupNotFoundException())
+
+        mockMvc.patch("/api/v1/groups/$groupId") {
+            contentType = MediaType.APPLICATION_JSON
+            content = """{"name":"Updated Name"}"""
+        }.andExpect {
+            status { isNotFound() }
+            jsonPath("$.error.code") { value("GROUP_NOT_FOUND") }
+        }
+    }
+
+    @Test
+    fun `POST archive returns 200 with archived group`() {
+        val groupId = UUID.randomUUID()
+        whenever(groupService.archiveGroup(groupId)).thenReturn(buildGroupDetailDTO(groupId, GroupStatus.ARCHIVED))
+
+        mockMvc.post("/api/v1/groups/$groupId/archive") {
+            contentType = MediaType.APPLICATION_JSON
+        }.andExpect {
+            status { isOk() }
+            jsonPath("$.status") { value("ARCHIVED") }
+        }
+    }
+
+    @Test
+    fun `POST archive returns 403 for non-admin caller`() {
+        val groupId = UUID.randomUUID()
+        whenever(groupService.archiveGroup(groupId)).thenThrow(AccessDeniedException())
+
+        mockMvc.post("/api/v1/groups/$groupId/archive") {
+            contentType = MediaType.APPLICATION_JSON
+        }.andExpect {
+            status { isForbidden() }
+            jsonPath("$.error.code") { value("ACCESS_DENIED") }
+        }
+    }
+
+    @Test
+    fun `POST reactivate returns 200 with active group`() {
+        val groupId = UUID.randomUUID()
+        whenever(groupService.reactivateGroup(groupId)).thenReturn(buildGroupDetailDTO(groupId, GroupStatus.ACTIVE))
+
+        mockMvc.post("/api/v1/groups/$groupId/reactivate") {
+            contentType = MediaType.APPLICATION_JSON
+        }.andExpect {
+            status { isOk() }
+            jsonPath("$.status") { value("ACTIVE") }
+        }
+    }
+
+    @Test
+    fun `POST reactivate returns 403 for non-admin caller`() {
+        val groupId = UUID.randomUUID()
+        whenever(groupService.reactivateGroup(groupId)).thenThrow(AccessDeniedException())
+
+        mockMvc.post("/api/v1/groups/$groupId/reactivate") {
+            contentType = MediaType.APPLICATION_JSON
+        }.andExpect {
+            status { isForbidden() }
+            jsonPath("$.error.code") { value("ACCESS_DENIED") }
+        }
+    }
 
     private fun buildGroupSummaryDTO() = GroupSummaryDTO(
         id = UUID.randomUUID(),
@@ -176,12 +285,12 @@ class GroupControllerTest {
         createdAt = Instant.now()
     )
 
-    private fun buildGroupDetailDTO(id: UUID = UUID.randomUUID()) = GroupDetailDTO(
+    private fun buildGroupDetailDTO(id: UUID = UUID.randomUUID(), status: GroupStatus = GroupStatus.ACTIVE) = GroupDetailDTO(
         id = id,
         name = "Test Group",
         description = null,
         currency = "USD",
-        status = GroupStatus.ACTIVE,
+        status = status,
         endDate = null,
         inviteCode = "ABC123",
         members = emptyList(),

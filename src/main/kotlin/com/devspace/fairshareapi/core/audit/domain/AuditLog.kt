@@ -5,7 +5,6 @@ import org.hibernate.annotations.JdbcTypeCode
 import org.hibernate.type.SqlTypes
 import org.springframework.data.annotation.CreatedDate
 import org.springframework.data.jpa.domain.support.AuditingEntityListener
-import tools.jackson.databind.JsonNode
 import java.time.Instant
 import java.util.*
 
@@ -41,11 +40,11 @@ class AuditLog(
 
     @JdbcTypeCode(SqlTypes.JSON)
     @Column(columnDefinition = "jsonb", updatable = false)
-    var before: JsonNode? = null,
+    var before: String? = null,
 
     @JdbcTypeCode(SqlTypes.JSON)
     @Column(columnDefinition = "jsonb", updatable = false)
-    var after: JsonNode? = null,
+    var after: String? = null,
 
     @Column(updatable = false)
     var ipAddress: String? = null

@@ -1,6 +1,7 @@
 package com.devspace.fairshareapi.features.groups.service
 
 import com.devspace.fairshareapi.core.exception.GroupNotFoundException
+import com.devspace.fairshareapi.core.exception.MemberNotFoundException
 import com.devspace.fairshareapi.features.groups.domain.Group
 import com.devspace.fairshareapi.features.groups.domain.GroupMember
 import com.devspace.fairshareapi.features.groups.domain.GroupMemberRole
@@ -47,5 +48,11 @@ class GroupMemberService(
             return null
         }
         return groupMembers
+    }
+
+    @Transactional(readOnly = true)
+    fun findGroupMemberRole(groupId: UUID, userId: UUID): GroupMemberRole {
+        return groupMemberRepository.findGroupMemberRole(groupId, userId)
+            ?: throw MemberNotFoundException()
     }
 }

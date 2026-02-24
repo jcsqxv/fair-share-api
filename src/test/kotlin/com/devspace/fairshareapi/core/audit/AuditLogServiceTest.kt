@@ -115,8 +115,8 @@ class AuditLogServiceTest {
         verify(auditLogRepository).save(captor.capture())
 
         val saved = captor.firstValue
-        assertThat(saved.before?.get("name")?.asString()).isEqualTo("Old Name")
-        assertThat(saved.after?.get("name")?.asString()).isEqualTo("New Name")
+        assertThat(objectMapper.readTree(saved.before).path("name").asText()).isEqualTo("Old Name")
+        assertThat(objectMapper.readTree(saved.after).path("name").asText()).isEqualTo("New Name")
     }
 
     @Test
