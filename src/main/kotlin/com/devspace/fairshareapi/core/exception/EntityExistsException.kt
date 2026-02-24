@@ -11,3 +11,5 @@ class SettlementAlreadyExistsException : EntityExistsException("SETTLEMENT_ALREA
 class MemberAlreadyExistsException : EntityExistsException("MEMBER_ALREADY_EXISTS", "Group member already exists")
 
 class UserAlreadyExistsException : EntityExistsException("USER_ALREADY_EXISTS", "User already exists")
+
+class PendingInvitationException: EntityExistsException("PENDING_INVITATION", "Pending invitation exists")
