@@ -4,10 +4,7 @@ import com.devspace.fairshareapi.core.audit.domain.AuditAction
 import com.devspace.fairshareapi.core.audit.domain.AuditResourceType
 import com.devspace.fairshareapi.core.audit.service.AuditLogService
 import com.devspace.fairshareapi.core.currency.service.ExchangeRateService
-import com.devspace.fairshareapi.core.exception.AccessDeniedException
-import com.devspace.fairshareapi.core.exception.BusinessRuleException
-import com.devspace.fairshareapi.core.exception.GroupNotFoundException
-import com.devspace.fairshareapi.core.exception.UserNotFoundException
+import com.devspace.fairshareapi.core.exception.*
 import com.devspace.fairshareapi.features.account.domain.User
 import com.devspace.fairshareapi.features.account.service.UserService
 import com.devspace.fairshareapi.features.groups.domain.Group
@@ -153,7 +150,18 @@ class GroupService(
     }
 
     private fun validateGroupStatus(groupStatus: GroupStatus, requiredStatus: GroupStatus) {
-        if (groupStatus != requiredStatus) throw BusinessRuleException("Invalid group status")
+        when (requiredStatus) {
+                GroupStatus.ACTIVE -> validateGroupIsActive(groupStatus)
+                GroupStatus.ARCHIVED -> validateGroupIsArchived(groupStatus)
+            }
+    }
+
+    private fun validateGroupIsActive(groupStatus: GroupStatus) {
+        if (groupStatus != GroupStatus.ACTIVE) throw ArchivedGroupException("Invalid group status")
+    }
+
+    private fun validateGroupIsArchived(groupStatus: GroupStatus) {
+        if (groupStatus != GroupStatus.ARCHIVED) throw BusinessRuleException("Invalid group status")
     }
 
     private fun fetchGroupData(groupId: UUID, authenticatedUserId: UUID): GroupData {

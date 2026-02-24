@@ -5,6 +5,7 @@ import com.devspace.fairshareapi.core.audit.domain.AuditResourceType
 import com.devspace.fairshareapi.core.audit.service.AuditLogService
 import com.devspace.fairshareapi.core.currency.service.ExchangeRateService
 import com.devspace.fairshareapi.core.exception.AccessDeniedException
+import com.devspace.fairshareapi.core.exception.ArchivedGroupException
 import com.devspace.fairshareapi.core.exception.BusinessRuleException
 import com.devspace.fairshareapi.core.exception.GroupNotFoundException
 import com.devspace.fairshareapi.features.account.domain.User
@@ -257,7 +258,7 @@ class GroupServiceTest {
         whenever(groupMemberService.findGroupMembers(group.id!!, owner.id!!)).thenReturn(listOf(member))
         whenever(userService.findAllByIds(any())).thenReturn(mapOf(owner.id!! to owner))
 
-        assertThrows<BusinessRuleException> {
+        assertThrows<ArchivedGroupException> {
             service.updateGroupInfo(group.id!!, UpdateGroupRequest(name = "New Name", null, null))
         }
 
@@ -308,7 +309,7 @@ class GroupServiceTest {
         whenever(groupMemberService.findGroupMembers(group.id!!, owner.id!!)).thenReturn(listOf(member))
         whenever(userService.findAllByIds(any())).thenReturn(mapOf(owner.id!! to owner))
 
-        assertThrows<BusinessRuleException> {
+        assertThrows<ArchivedGroupException> {
             service.archiveGroup(group.id!!)
         }
     }
