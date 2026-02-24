@@ -50,7 +50,7 @@ class GroupMemberService(
         return groupMembers
     }
 
-    @Transactional
+    @Transactional(readOnly = true)
     fun findGroupMemberRole(groupId: UUID, userId: UUID): GroupMemberRole {
         return groupMemberRepository.findGroupMemberRole(groupId, userId)
             ?: throw MemberNotFoundException()
