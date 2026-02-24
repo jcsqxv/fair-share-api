@@ -4,14 +4,20 @@ import com.devspace.fairshareapi.core.audit.domain.AuditAction
 import com.devspace.fairshareapi.core.audit.domain.AuditResourceType
 import com.devspace.fairshareapi.core.audit.service.AuditLogService
 import com.devspace.fairshareapi.core.currency.service.ExchangeRateService
+import com.devspace.fairshareapi.core.exception.AccessDeniedException
+import com.devspace.fairshareapi.core.exception.BusinessRuleException
 import com.devspace.fairshareapi.core.exception.GroupNotFoundException
 import com.devspace.fairshareapi.core.exception.UserNotFoundException
+import com.devspace.fairshareapi.features.account.domain.User
 import com.devspace.fairshareapi.features.account.service.UserService
 import com.devspace.fairshareapi.features.groups.domain.Group
+import com.devspace.fairshareapi.features.groups.domain.GroupMember
 import com.devspace.fairshareapi.features.groups.domain.GroupMemberRole
+import com.devspace.fairshareapi.features.groups.domain.GroupStatus
 import com.devspace.fairshareapi.features.groups.dto.CreateGroupRequest
 import com.devspace.fairshareapi.features.groups.dto.GroupDetailDTO
 import com.devspace.fairshareapi.features.groups.dto.GroupSummaryDTO
+import com.devspace.fairshareapi.features.groups.dto.UpdateGroupRequest
 import com.devspace.fairshareapi.features.groups.repository.GroupRepository
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
@@ -32,9 +38,9 @@ class GroupService(
 
     @Transactional
     fun createGroup(request: CreateGroupRequest): GroupDetailDTO {
-        val owner = userService.getAuthenticatedUser()
         val normalizedCurrency = request.currency.trim().uppercase()
         exchangeRateService.validateCurrencyCode(normalizedCurrency)
+        val owner = userService.getAuthenticatedUser()
         val inviteCode = generateUniqueInviteCode()
         val inviteLinkToken = generateInviteLinkToken()
         val group = groupRepository.save(
@@ -69,6 +75,88 @@ class GroupService(
     @Transactional(readOnly = true)
     fun getGroup(groupId: UUID): GroupDetailDTO {
         val authenticatedUserId = userService.getAuthenticatedUserId()
+        return fetchGroupWithMembers(groupId, authenticatedUserId)
+    }
+
+    @Transactional
+    fun updateGroupInfo(groupId: UUID, request: UpdateGroupRequest): GroupDetailDTO {
+        val authenticatedUserId = userService.getAuthenticatedUserId()
+        val hasUpdates = listOf(request.name, request.description, request.endDate).any { it != null }
+
+        if (!hasUpdates) {
+            return fetchGroupWithMembers(groupId, authenticatedUserId)
+        }
+
+        val authenticatedUserRole = groupMemberService.findGroupMemberRole(groupId, authenticatedUserId)
+        validateGroupAdminRole(authenticatedUserRole)
+
+        val (group, _, userIdMap, members) = fetchGroupData(groupId, authenticatedUserId)
+
+        validateGroupStatus(group.status, GroupStatus.ACTIVE)
+        val before = auditLogService.toAuditJson(group)
+
+        group.apply {
+            request.name?.let { name = it.trim() }
+            request.description?.let { description = it.trim() }
+            request.endDate?.let { endDate = it }
+        }
+
+        val updatedGroup = groupRepository.save(group)
+        auditLog(authenticatedUserId, group.id!!, AuditAction.GROUP_UPDATED, before, updatedGroup)
+
+        return GroupDetailDTO(
+            group = updatedGroup,
+            owner = userIdMap[updatedGroup.createdBy] ?: throw UserNotFoundException(),
+            members = members,
+            inviteCode = updatedGroup.inviteCode
+        )
+    }
+
+    @Transactional
+    fun archiveGroup(groupId: UUID): GroupDetailDTO {
+        return updateGroupStatus(groupId, GroupStatus.ACTIVE, GroupStatus.ARCHIVED, AuditAction.GROUP_ARCHIVED)
+    }
+
+    @Transactional
+    fun reactivateGroup(groupId: UUID): GroupDetailDTO {
+        return updateGroupStatus(groupId, GroupStatus.ARCHIVED, GroupStatus.ACTIVE, AuditAction.GROUP_REACTIVATED)
+    }
+
+    private fun updateGroupStatus(
+        groupId: UUID,
+        requiredStatus: GroupStatus,
+        newStatus: GroupStatus,
+        auditAction: AuditAction
+    ): GroupDetailDTO {
+        val authenticatedUserId = userService.getAuthenticatedUserId()
+        val authenticatedUserRole = groupMemberService.findGroupMemberRole(groupId, authenticatedUserId)
+        validateGroupAdminRole(authenticatedUserRole)
+        val (group, _, userIdMap, members) = fetchGroupData(groupId, authenticatedUserId)
+
+        validateGroupStatus(group.status, requiredStatus)
+        val before = auditLogService.toAuditJson(group)
+
+        group.status = newStatus
+        val updatedGroup = groupRepository.save(group)
+        auditLog(authenticatedUserId, group.id!!, auditAction, before, updatedGroup)
+
+        return GroupDetailDTO(
+            group = updatedGroup,
+            owner = userIdMap[updatedGroup.createdBy] ?: throw UserNotFoundException(),
+            members = members,
+            inviteCode = updatedGroup.inviteCode
+        )
+    }
+
+    private fun validateGroupAdminRole(groupMemberRole: GroupMemberRole) {
+        if (groupMemberRole != GroupMemberRole.ADMIN) throw AccessDeniedException()
+    }
+
+    private fun validateGroupStatus(groupStatus: GroupStatus, requiredStatus: GroupStatus) {
+        if (groupStatus != requiredStatus) throw BusinessRuleException("Invalid group status")
+    }
+
+    private fun fetchGroupData(groupId: UUID, authenticatedUserId: UUID): GroupData {
         val groupMembers = groupMemberService.findGroupMembers(groupId, authenticatedUserId)
             ?: throw GroupNotFoundException()
         val group = groupMembers.first().group
@@ -78,6 +166,11 @@ class GroupService(
         val members = groupMembers.map { member ->
             Pair(member, userIdMap[member.userId] ?: throw UserNotFoundException())
         }
+        return GroupData(group, authenticatedUserRole, userIdMap, members)
+    }
+
+    private fun fetchGroupWithMembers(groupId: UUID, authenticatedUserId: UUID): GroupDetailDTO {
+        val (group, authenticatedUserRole, userIdMap, members) = fetchGroupData(groupId, authenticatedUserId)
         return GroupDetailDTO(
             group = group,
             owner = userIdMap[group.createdBy] ?: throw UserNotFoundException(),
@@ -123,5 +216,13 @@ class GroupService(
             after = after
         )
     }
+
+    private data class GroupData(
+        val group: Group,
+        val authenticatedUserRole: GroupMemberRole,
+        val userIdMap: Map<UUID, User?>,
+        val members: List<Pair<GroupMember, User>>
+    )
+
 }
 
