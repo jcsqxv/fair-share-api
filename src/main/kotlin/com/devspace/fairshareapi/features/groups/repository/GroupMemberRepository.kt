@@ -1,6 +1,7 @@
 package com.devspace.fairshareapi.features.groups.repository
 
 import com.devspace.fairshareapi.features.groups.domain.GroupMember
+import com.devspace.fairshareapi.features.groups.domain.GroupMemberRole
 import com.devspace.fairshareapi.features.groups.domain.GroupMemberStatus
 import com.devspace.fairshareapi.features.groups.dto.GroupInfo
 import org.springframework.data.jpa.repository.EntityGraph
@@ -27,4 +28,11 @@ interface GroupMemberRepository : JpaRepository<GroupMember, UUID> {
 
     @EntityGraph(attributePaths = ["group"])
     fun findAllByGroup_IdAndStatus(groupId: UUID, status: GroupMemberStatus): List<GroupMember>
+
+    @Query("""
+        SELECT gm.role
+        FROM GroupMember gm
+        WHERE gm.group.id = :groupId AND gm.userId = :userId
+    """)
+    fun findGroupMemberRole(groupId: UUID, userId: UUID): GroupMemberRole?
 }
