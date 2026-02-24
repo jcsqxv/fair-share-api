@@ -39,6 +39,7 @@ class GroupServiceTest {
         whenever(userService.getAuthenticatedUser()).thenReturn(owner)
         whenever(userService.getAuthenticatedUserId()).thenReturn(owner.id!!)
         whenever(groupRepository.existsByInviteCode(any())).thenReturn(false)
+        whenever(auditLogService.toAuditJson(any())).thenReturn("{}")
     }
 
     @Test
@@ -225,6 +226,15 @@ class GroupServiceTest {
 
         assertThat(result.name).isEqualTo("New Name")
         verify(groupRepository).save(any())
+        verify(auditLogService).log(
+            eq(owner.id!!),
+            eq(group.id!!),
+            eq(AuditAction.GROUP_UPDATED),
+            eq(AuditResourceType.GROUP),
+            eq(group.id!!),
+            any<String>(),
+            any()
+        )
     }
 
     @Test
