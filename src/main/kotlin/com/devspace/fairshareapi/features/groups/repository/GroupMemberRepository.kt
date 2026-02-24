@@ -33,6 +33,7 @@ interface GroupMemberRepository : JpaRepository<GroupMember, UUID> {
         SELECT gm.role
         FROM GroupMember gm
         WHERE gm.group.id = :groupId AND gm.userId = :userId
+        AND gm.status = 'ACTIVE'
     """)
     fun findGroupMemberRole(groupId: UUID, userId: UUID): GroupMemberRole?
 }
