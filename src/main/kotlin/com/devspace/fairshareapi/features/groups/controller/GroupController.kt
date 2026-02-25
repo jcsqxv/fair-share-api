@@ -1,10 +1,8 @@
 package com.devspace.fairshareapi.features.groups.controller
 
-import com.devspace.fairshareapi.features.groups.dto.CreateGroupRequest
-import com.devspace.fairshareapi.features.groups.dto.GroupDetailDTO
-import com.devspace.fairshareapi.features.groups.dto.GroupSummaryDTO
-import com.devspace.fairshareapi.features.groups.dto.UpdateGroupRequest
+import com.devspace.fairshareapi.features.groups.dto.*
 import com.devspace.fairshareapi.features.groups.service.GroupService
+import com.devspace.fairshareapi.features.groups.service.InvitationService
 import jakarta.validation.Valid
 import org.springframework.http.HttpStatus
 import org.springframework.web.bind.annotation.*
@@ -13,7 +11,8 @@ import java.util.*
 @RestController
 @RequestMapping("/api/v1/groups")
 class GroupController(
-    private val groupService: GroupService
+    private val groupService: GroupService,
+    private val invitationService: InvitationService
 ) {
 
     @PostMapping
@@ -45,6 +44,12 @@ class GroupController(
     @PostMapping("/{groupId}/reactivate")
     fun reactivateGroup(@PathVariable groupId: UUID): GroupDetailDTO {
         return groupService.reactivateGroup(groupId)
+    }
+
+    @PostMapping("/{groupId}/invitations")
+    @ResponseStatus(HttpStatus.CREATED)
+    fun inviteGroupMember(@PathVariable groupId: UUID, @Valid @RequestBody request: InviteMemberRequest): InvitationDTO {
+        return invitationService.inviteMember(groupId, request)
     }
 
 }

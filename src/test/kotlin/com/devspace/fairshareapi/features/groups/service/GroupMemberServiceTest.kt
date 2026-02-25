@@ -1,6 +1,8 @@
 package com.devspace.fairshareapi.features.groups.service
 
 import com.devspace.fairshareapi.core.exception.GroupNotFoundException
+import com.devspace.fairshareapi.core.exception.MemberAlreadyExistsException
+import com.devspace.fairshareapi.core.exception.MemberNotFoundException
 import com.devspace.fairshareapi.features.groups.domain.*
 import com.devspace.fairshareapi.features.groups.dto.GroupInfo
 import com.devspace.fairshareapi.features.groups.repository.GroupMemberRepository
@@ -8,9 +10,7 @@ import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
-import org.mockito.kotlin.any
-import org.mockito.kotlin.mock
-import org.mockito.kotlin.whenever
+import org.mockito.kotlin.*
 import java.time.Instant
 import java.util.*
 
@@ -121,6 +121,86 @@ class GroupMemberServiceTest {
         assertThrows<GroupNotFoundException> {
             service.findGroupMembers(groupId, userId)
         }
+    }
+
+    @Test
+    fun `findGroupMemberRole returns member role when authenticated user is an active member`() {
+        val groupId = UUID.randomUUID()
+        val userId = UUID.randomUUID()
+        val group = buildGroup(groupId)
+        val member = buildGroupMember(group, userId)
+
+        whenever(groupMemberRepository.findGroupMemberRole(groupId, userId)).thenReturn(member.role)
+
+        val result = service.findGroupMemberRole(groupId, userId)
+
+        assertThat(result).isNotNull()
+        assertThat(result).isEqualTo(member.role)
+    }
+
+    @Test
+    fun `findGroupMemberRole throws exception when authenticated user is not an active member`() {
+        val groupId = UUID.randomUUID()
+        val userId = UUID.randomUUID()
+
+        whenever(groupMemberRepository.findGroupMemberRole(groupId, userId)).thenReturn(null)
+
+        assertThrows<MemberNotFoundException> {
+            service.findGroupMemberRole(groupId, userId)
+        }
+    }
+
+    @Test
+    fun `findGroupMember returns member when authenticated user is an active member`() {
+        val groupId = UUID.randomUUID()
+        val userId = UUID.randomUUID()
+        val group = buildGroup(groupId)
+        val member = buildGroupMember(group, userId)
+
+        whenever(groupMemberRepository.findGroupMember(groupId, userId)).thenReturn(member)
+
+        val result = service.findGroupMember(groupId, userId)
+
+        assertThat(result).isNotNull()
+        assertThat(result.userId).isEqualTo(userId)
+    }
+
+    @Test
+    fun `findGroupMember throws exception when authenticated user is not an active member`() {
+        val groupId = UUID.randomUUID()
+        val userId = UUID.randomUUID()
+
+        whenever(groupMemberRepository.findGroupMember(groupId, userId)).thenReturn(null)
+
+        assertThrows<MemberNotFoundException> {
+            service.findGroupMember(groupId, userId)
+        }
+    }
+
+    @Test
+    fun `checkNotAlreadyMember returns nothing when invited user is not already a member of group`() {
+        val groupId = UUID.randomUUID()
+        val inviteeEmail = "test@example.com"
+
+        doNothing().`when`(groupMemberRepository).existsActiveMembership(groupId, inviteeEmail)
+
+        service.checkNotAlreadyMember(groupId, inviteeEmail)
+
+        verify(groupMemberRepository).existsActiveMembership(groupId, inviteeEmail)
+    }
+
+    @Test
+    fun `checkNotAlreadyMember throws exception when invited user is already a member of group`() {
+        val groupId = UUID.randomUUID()
+        val inviteeEmail = "test@example.com"
+
+        whenever(groupMemberRepository.existsActiveMembership(groupId, inviteeEmail)).thenReturn(true)
+
+        assertThrows<MemberAlreadyExistsException> {
+            service.checkNotAlreadyMember(groupId, inviteeEmail)
+        }
+
+        verify(groupMemberRepository).existsActiveMembership(groupId, inviteeEmail)
     }
 
     private fun buildGroupInfo(group: Group, memberCount: Long): GroupInfo {

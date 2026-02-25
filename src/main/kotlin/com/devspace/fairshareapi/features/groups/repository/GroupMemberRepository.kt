@@ -36,4 +36,24 @@ interface GroupMemberRepository : JpaRepository<GroupMember, UUID> {
         AND gm.status = 'ACTIVE'
     """)
     fun findGroupMemberRole(groupId: UUID, userId: UUID): GroupMemberRole?
+
+    @Query("""
+        SELECT gm
+        FROM GroupMember gm
+        WHERE gm.group.id = :groupId AND gm.userId = :userId
+        AND gm.status = 'ACTIVE'
+    """)
+    @EntityGraph(attributePaths = ["group"])
+    fun findGroupMember(groupId: UUID, userId: UUID): GroupMember?
+
+    @Query("""
+        SELECT COUNT(*) > 0
+        FROM GroupMember gm
+        JOIN User u ON gm.userId = u.id
+        WHERE gm.group.id = :groupId
+        AND u.email = :inviteeEmail
+        AND gm.status = 'ACTIVE'
+        AND gm.group.status = 'ACTIVE'
+    """)
+    fun existsActiveMembership(groupId: UUID, inviteeEmail: String): Boolean
 }

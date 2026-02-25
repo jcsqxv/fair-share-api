@@ -1,15 +1,15 @@
 package com.devspace.fairshareapi.features.groups.controller
 
-import com.devspace.fairshareapi.core.exception.AccessDeniedException
-import com.devspace.fairshareapi.core.exception.BusinessRuleException
-import com.devspace.fairshareapi.core.exception.GlobalExceptionHandler
-import com.devspace.fairshareapi.core.exception.GroupNotFoundException
+import com.devspace.fairshareapi.core.exception.*
 import com.devspace.fairshareapi.core.security.jwt.JwtAuthenticationFilter
 import com.devspace.fairshareapi.features.account.dto.UserSummaryDTO
 import com.devspace.fairshareapi.features.groups.domain.GroupStatus
+import com.devspace.fairshareapi.features.groups.domain.InvitationStatus
 import com.devspace.fairshareapi.features.groups.dto.GroupDetailDTO
 import com.devspace.fairshareapi.features.groups.dto.GroupSummaryDTO
+import com.devspace.fairshareapi.features.groups.dto.InvitationDTO
 import com.devspace.fairshareapi.features.groups.service.GroupService
+import com.devspace.fairshareapi.features.groups.service.InvitationService
 import org.junit.jupiter.api.Test
 import org.mockito.kotlin.any
 import org.mockito.kotlin.whenever
@@ -50,6 +50,9 @@ class GroupControllerTest {
 
     @MockitoBean
     lateinit var groupService: GroupService
+
+    @MockitoBean
+    lateinit var invitationService: InvitationService
 
     @EnableWebSecurity
     class TestSecurityConfig {
@@ -274,6 +277,105 @@ class GroupControllerTest {
         }
     }
 
+    @Test
+    fun `POST invitations returns 201 with invitation summary`() {
+        val groupId = UUID.randomUUID()
+        whenever(invitationService.inviteMember(any(), any())).thenReturn(buildInvitationDTO(groupId))
+
+        mockMvc.post("/api/v1/groups/$groupId/invitations") {
+            contentType = MediaType.APPLICATION_JSON
+            content = """{"email":"invitee@example.com"}"""
+        }.andExpect {
+            status { isCreated() }
+            jsonPath("$.groupId") { value(groupId.toString()) }
+            jsonPath("$.invitedEmail") { value("invitee@example.com") }
+            jsonPath("$.status") { value("PENDING") }
+        }
+    }
+
+    @Test
+    fun `POST invitations returns 400 for invalid email`() {
+        val groupId = UUID.randomUUID()
+
+        mockMvc.post("/api/v1/groups/$groupId/invitations") {
+            contentType = MediaType.APPLICATION_JSON
+            content = """{"email":"not-an-email"}"""
+        }.andExpect {
+            status { isBadRequest() }
+            jsonPath("$.error.code") { value("VALIDATION_ERROR") }
+        }
+    }
+
+    @Test
+    fun `POST invitations returns 403 for non-admin caller`() {
+        val groupId = UUID.randomUUID()
+        whenever(invitationService.inviteMember(any(), any())).thenThrow(AccessDeniedException())
+
+        mockMvc.post("/api/v1/groups/$groupId/invitations") {
+            contentType = MediaType.APPLICATION_JSON
+            content = """{"email":"invitee@example.com"}"""
+        }.andExpect {
+            status { isForbidden() }
+            jsonPath("$.error.code") { value("ACCESS_DENIED") }
+        }
+    }
+
+    @Test
+    fun `POST invitations returns 404 for non-member caller`() {
+        val groupId = UUID.randomUUID()
+        whenever(invitationService.inviteMember(any(), any())).thenThrow(MemberNotFoundException())
+
+        mockMvc.post("/api/v1/groups/$groupId/invitations") {
+            contentType = MediaType.APPLICATION_JSON
+            content = """{"email":"invitee@example.com"}"""
+        }.andExpect {
+            status { isNotFound() }
+            jsonPath("$.error.code") { value("MEMBER_NOT_FOUND") }
+        }
+    }
+
+    @Test
+    fun `POST invitations returns 400 for archived group`() {
+        val groupId = UUID.randomUUID()
+        whenever(invitationService.inviteMember(any(), any())).thenThrow(BusinessRuleException("Group is not ACTIVE"))
+
+        mockMvc.post("/api/v1/groups/$groupId/invitations") {
+            contentType = MediaType.APPLICATION_JSON
+            content = """{"email":"invitee@example.com"}"""
+        }.andExpect {
+            status { isBadRequest() }
+            jsonPath("$.error.code") { value("BUSINESS_RULE_VIOLATION") }
+        }
+    }
+
+    @Test
+    fun `POST invitations returns 409 when invitee is already a member`() {
+        val groupId = UUID.randomUUID()
+        whenever(invitationService.inviteMember(any(), any())).thenThrow(MemberAlreadyExistsException())
+
+        mockMvc.post("/api/v1/groups/$groupId/invitations") {
+            contentType = MediaType.APPLICATION_JSON
+            content = """{"email":"invitee@example.com"}"""
+        }.andExpect {
+            status { isConflict() }
+            jsonPath("$.error.code") { value("MEMBER_ALREADY_EXISTS") }
+        }
+    }
+
+    @Test
+    fun `POST invitations returns 409 when pending invitation already exists`() {
+        val groupId = UUID.randomUUID()
+        whenever(invitationService.inviteMember(any(), any())).thenThrow(PendingInvitationException())
+
+        mockMvc.post("/api/v1/groups/$groupId/invitations") {
+            contentType = MediaType.APPLICATION_JSON
+            content = """{"email":"invitee@example.com"}"""
+        }.andExpect {
+            status { isConflict() }
+            jsonPath("$.error.code") { value("PENDING_INVITATION") }
+        }
+    }
+
     private fun buildGroupSummaryDTO() = GroupSummaryDTO(
         id = UUID.randomUUID(),
         name = "Test Group",
@@ -298,5 +400,15 @@ class GroupControllerTest {
         createdBy = UserSummaryDTO(UUID.randomUUID(), "Test User", null),
         createdAt = Instant.now(),
         updatedAt = Instant.now()
+    )
+
+    private fun buildInvitationDTO(groupId: UUID = UUID.randomUUID(), invitedEmail: String = "invitee@example.com") = InvitationDTO(
+        id = UUID.randomUUID(),
+        groupId = groupId,
+        invitedEmail = invitedEmail,
+        invitedBy = UserSummaryDTO(UUID.randomUUID(), "Test User", "http://avatar.jpg"),
+        status = InvitationStatus.PENDING,
+        expiresAt = Instant.now(),
+        createdAt = Instant.now(),
     )
 }
