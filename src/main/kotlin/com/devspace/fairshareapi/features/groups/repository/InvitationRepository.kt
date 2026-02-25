@@ -13,4 +13,13 @@ interface InvitationRepository : JpaRepository<Invitation, UUID> {
     @Query("UPDATE Invitation i SET i.status = 'EXPIRED' WHERE i.status = 'PENDING' AND i.expiresAt <= :now")
     fun expireAllPendingBefore(now: Instant): Int
 
+    @Query(
+        """
+        SELECT COUNT(*) > 0
+        FROM Invitation i
+        WHERE i.group.id = :groupId AND i.invitedEmail = :inviteeEmail
+        AND i.status = 'PENDING'
+    """
+    )
+    fun existsValidPendingInvitation(groupId: UUID, inviteeEmail: String): Boolean
 }
