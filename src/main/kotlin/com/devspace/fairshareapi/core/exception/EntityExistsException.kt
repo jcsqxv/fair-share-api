@@ -12,4 +12,4 @@ class MemberAlreadyExistsException : EntityExistsException("MEMBER_ALREADY_EXIST
 
 class UserAlreadyExistsException : EntityExistsException("USER_ALREADY_EXISTS", "User already exists")
 
-class PendingInvitationException: EntityExistsException("PENDING_INVITATION", "Pending invitation exists")
+class PendingInvitationException : EntityExistsException("PENDING_INVITATION", "Pending invitation exists")
