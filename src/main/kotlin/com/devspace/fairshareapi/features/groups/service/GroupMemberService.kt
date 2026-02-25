@@ -1,6 +1,7 @@
 package com.devspace.fairshareapi.features.groups.service
 
 import com.devspace.fairshareapi.core.exception.GroupNotFoundException
+import com.devspace.fairshareapi.core.exception.MemberAlreadyExistsException
 import com.devspace.fairshareapi.core.exception.MemberNotFoundException
 import com.devspace.fairshareapi.features.groups.domain.Group
 import com.devspace.fairshareapi.features.groups.domain.GroupMember
@@ -55,4 +56,19 @@ class GroupMemberService(
         return groupMemberRepository.findGroupMemberRole(groupId, userId)
             ?: throw MemberNotFoundException()
     }
+
+    @Transactional(readOnly = true)
+    fun findGroupMember(groupId: UUID, userId: UUID): GroupMember {
+        return groupMemberRepository.findGroupMember(groupId, userId)
+            ?: throw MemberNotFoundException()
+    }
+
+    @Transactional(readOnly = true)
+    fun checkNotAlreadyMember(groupId: UUID, inviteeEmail: String) {
+        val normalizedEmail = inviteeEmail.trim().lowercase()
+        if (groupMemberRepository.existsActiveMembership(groupId, normalizedEmail)) {
+            throw MemberAlreadyExistsException()
+        }
+    }
+
 }
