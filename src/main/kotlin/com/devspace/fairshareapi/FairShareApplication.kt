@@ -4,8 +4,8 @@ import org.springframework.boot.autoconfigure.SpringBootApplication
 import org.springframework.boot.runApplication
 
 @SpringBootApplication
-class FairShareApiApplication
+class FairShareApplication
 
 fun main(args: Array<String>) {
-    runApplication<FairShareApiApplication>(*args)
+    runApplication<FairShareApplication>(*args)
 }

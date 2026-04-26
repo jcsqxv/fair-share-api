@@ -10,7 +10,7 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
 @SpringBootTest
-class FairShareApiApplicationTests: BaseIntegrationTest() {
+class FairShareApplicationTests: BaseIntegrationTest() {
 
     @Autowired
     private lateinit var dataSource: DataSource
