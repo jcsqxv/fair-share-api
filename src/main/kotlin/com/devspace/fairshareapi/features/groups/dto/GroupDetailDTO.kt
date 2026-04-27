@@ -18,20 +18,22 @@ data class GroupDetailDTO(
     val status: GroupStatus,
     val endDate: LocalDate?,
     val inviteCode: String?,
+    val inviteLinkToken: String?,
     val members: List<GroupMemberDTO>,
     val balances: BalanceSummaryDTO? = null, // stubbed until Phase 5
     val createdBy: UserSummaryDTO,
     val createdAt: Instant,
     val updatedAt: Instant?
 ) {
-    constructor(group: Group, owner: User, members: List<Pair<GroupMember, User>>, inviteCode: String?) : this(
+    constructor(group: Group, owner: User, members: List<Pair<GroupMember, User>>, inviteInfo: InviteInfo?) : this(
         id = group.id!!,
         name = group.name,
         description = group.description,
         currency = group.currency,
         status = group.status,
         endDate = group.endDate,
-        inviteCode = inviteCode,
+        inviteCode = inviteInfo?.inviteCode,
+        inviteLinkToken = inviteInfo?.inviteLinkToken,
         members = members.map { GroupMemberDTO(it.first, it.second) },
         balances = null, // stubbed until Phase 5
         createdBy = UserSummaryDTO(owner),
