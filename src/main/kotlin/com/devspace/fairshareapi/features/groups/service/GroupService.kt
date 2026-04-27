@@ -54,7 +54,7 @@ class GroupService(
         val groupMember = groupMemberService.createGroupMember(group, owner.id!!, GroupMemberRole.ADMIN)
         auditLog(owner.id!!, group.id!!, AuditAction.GROUP_CREATED, null, group)
         val membersList = listOf(Pair(groupMember, owner))
-        return GroupDetailDTO(group, owner, membersList, inviteCode)
+        return GroupDetailDTO(group, owner, membersList, InviteInfo(inviteCode, inviteLinkToken))
     }
 
     @Transactional(readOnly = true)
@@ -105,7 +105,7 @@ class GroupService(
             group = updatedGroup,
             owner = userIdMap[updatedGroup.createdBy] ?: throw UserNotFoundException(),
             members = members,
-            inviteCode = updatedGroup.inviteCode
+            inviteInfo = InviteInfo(updatedGroup.inviteCode, updatedGroup.inviteLinkToken)
         )
     }
 
@@ -141,7 +141,7 @@ class GroupService(
             group = updatedGroup,
             owner = userIdMap[updatedGroup.createdBy] ?: throw UserNotFoundException(),
             members = members,
-            inviteCode = updatedGroup.inviteCode
+            inviteInfo = InviteInfo(updatedGroup.inviteCode, updatedGroup.inviteLinkToken)
         )
     }
 
@@ -183,7 +183,7 @@ class GroupService(
             group = group,
             owner = userIdMap[group.createdBy] ?: throw UserNotFoundException(),
             members = members,
-            inviteCode = if (authenticatedUserRole == GroupMemberRole.ADMIN) group.inviteCode else null
+            inviteInfo = if (authenticatedUserRole == GroupMemberRole.ADMIN) InviteInfo(group.inviteCode, group.inviteLinkToken) else null
         )
     }
 
