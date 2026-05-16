@@ -192,11 +192,11 @@ class InvitationServiceTest {
         }
 
         // buildGroupDetailDTO dependencies
-//        val membersList = listOf(createdMember)
-//        whenever(groupMemberService.findGroupMembers(invitation.group.id!!, authenticatedUserId)).thenReturn(membersList)
-//        val ownerUser = buildUser(ownerId)
-//        val memberUser = buildUser(createdMember.userId)
-//        whenever(userService.findAllByIds(any())).thenReturn(mapOf(ownerId to ownerUser, createdMember.userId to memberUser))
+        val membersList = listOf(groupMember)
+        whenever(groupMemberService.findGroupMembers(invitation.group.id!!, authenticatedUserId)).thenReturn(membersList)
+        val ownerUser = buildUser(ownerId)
+        val memberUser = buildUser(groupMember.userId)
+        whenever(userService.findAllByIds(any())).thenReturn(mapOf(ownerId to ownerUser, groupMember.userId to memberUser))
 
         val result = service.acceptInvitation(AcceptInvitationRequest(token = " raw-token "))
 
