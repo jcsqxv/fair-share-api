@@ -203,6 +203,32 @@ class GroupMemberServiceTest {
         verify(groupMemberRepository).existsActiveMembership(groupId, inviteeEmail)
     }
 
+    @Test
+    fun `checkNotAlreadyMember returns nothing when authenticated user is not already a member of group`() {
+        val groupId = UUID.randomUUID()
+        val userId = UUID.randomUUID()
+
+        doNothing().`when`(groupMemberRepository).existsActiveMembership(groupId, userId)
+
+        service.checkNotAlreadyMember(groupId, userId)
+
+        verify(groupMemberRepository).existsActiveMembership(groupId, userId)
+    }
+
+    @Test
+    fun `checkNotAlreadyMember throws exception when authenticated user is already a member of group`() {
+        val groupId = UUID.randomUUID()
+        val userId = UUID.randomUUID()
+
+        whenever(groupMemberRepository.existsActiveMembership(groupId, userId)).thenReturn(true)
+
+        assertThrows<MemberAlreadyExistsException> {
+            service.checkNotAlreadyMember(groupId, userId)
+        }
+
+        verify(groupMemberRepository).existsActiveMembership(groupId, userId)
+    }
+
     private fun buildGroupInfo(group: Group, memberCount: Long): GroupInfo {
         val info: GroupInfo = mock()
         whenever(info.getGroupEntity()).thenReturn(group)

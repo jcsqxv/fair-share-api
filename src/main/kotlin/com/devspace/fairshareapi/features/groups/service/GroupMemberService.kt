@@ -71,4 +71,10 @@ class GroupMemberService(
         }
     }
 
+    @Transactional(readOnly = true)
+    fun checkNotAlreadyMember(groupId: UUID, userId: UUID) {
+        if (groupMemberRepository.existsActiveMembership(groupId, userId)) {
+            throw MemberAlreadyExistsException()
+        }
+    }
 }
