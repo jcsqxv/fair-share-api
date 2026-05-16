@@ -52,4 +52,13 @@ class GroupController(
         return invitationService.inviteMember(groupId, request)
     }
 
+    @PostMapping("/join-code")
+    fun joinByCode(@Valid @RequestBody request: JoinByCodeRequest): GroupDetailDTO {
+        return groupService.joinByCode(request)
+    }
+
+    @PostMapping("/join-link")
+    fun joinByInviteLink(@Valid @RequestBody request: JoinByLinkRequest): GroupDetailDTO {
+        return groupService.joinByInviteLink(request)
+    }
 }
