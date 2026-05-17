@@ -56,4 +56,14 @@ interface GroupMemberRepository : JpaRepository<GroupMember, UUID> {
         AND gm.group.status = 'ACTIVE'
     """)
     fun existsActiveMembership(groupId: UUID, inviteeEmail: String): Boolean
+
+    @Query("""
+        SELECT COUNT(*) > 0
+        FROM GroupMember gm
+        WHERE gm.group.id = :groupId
+        AND gm.userId = :userId
+        AND gm.status = 'ACTIVE'
+        AND gm.group.status = 'ACTIVE'
+    """)
+    fun existsActiveMembership(groupId: UUID, userId: UUID): Boolean
 }

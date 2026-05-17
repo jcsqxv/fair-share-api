@@ -6,4 +6,8 @@ import java.util.*
 
 interface GroupRepository : JpaRepository<Group, UUID> {
     fun existsByInviteCode(inviteCode: String): Boolean
+
+    fun findByInviteCode(inviteCode: String): Group?
+
+    fun findByInviteLinkToken(inviteLinkToken: String): Group?
 }

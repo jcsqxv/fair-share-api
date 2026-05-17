@@ -11,14 +11,11 @@ import com.devspace.fairshareapi.features.groups.domain.Group
 import com.devspace.fairshareapi.features.groups.domain.GroupMember
 import com.devspace.fairshareapi.features.groups.domain.GroupMemberRole
 import com.devspace.fairshareapi.features.groups.domain.GroupStatus
-import com.devspace.fairshareapi.features.groups.dto.CreateGroupRequest
-import com.devspace.fairshareapi.features.groups.dto.GroupDetailDTO
-import com.devspace.fairshareapi.features.groups.dto.GroupSummaryDTO
-import com.devspace.fairshareapi.features.groups.dto.UpdateGroupRequest
+import com.devspace.fairshareapi.features.groups.dto.*
 import com.devspace.fairshareapi.features.groups.repository.GroupRepository
+import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
-import java.security.MessageDigest
 import java.security.SecureRandom
 import java.util.*
 
@@ -31,6 +28,7 @@ class GroupService(
     private val auditLogService: AuditLogService
 ) {
 
+    private val logger = LoggerFactory.getLogger(javaClass)
     private val secureRandom = SecureRandom()
 
     @Transactional
@@ -46,15 +44,16 @@ class GroupService(
                 description = request.description?.trim(),
                 currency = normalizedCurrency,
                 inviteCode = inviteCode,
-                inviteLinkToken = hashToken(inviteLinkToken),
+                inviteLinkToken = inviteLinkToken,
                 createdBy = owner.id!!,
                 endDate = request.endDate
             )
         )
+        logger.info("Invite link token: $inviteLinkToken")
         val groupMember = groupMemberService.createGroupMember(group, owner.id!!, GroupMemberRole.ADMIN)
-        auditLog(owner.id!!, group.id!!, AuditAction.GROUP_CREATED, null, group)
+        auditLog(owner.id!!, group.id!!, null, AuditAction.GROUP_CREATED, null, group)
         val membersList = listOf(Pair(groupMember, owner))
-        return GroupDetailDTO(group, owner, membersList, inviteCode)
+        return GroupDetailDTO(group, owner, membersList, InviteInfo(inviteCode, inviteLinkToken))
     }
 
     @Transactional(readOnly = true)
@@ -99,13 +98,13 @@ class GroupService(
         }
 
         val updatedGroup = groupRepository.save(group)
-        auditLog(authenticatedUserId, group.id!!, AuditAction.GROUP_UPDATED, before, updatedGroup)
+        auditLog(authenticatedUserId, group.id!!, null, AuditAction.GROUP_UPDATED, before, updatedGroup)
 
         return GroupDetailDTO(
             group = updatedGroup,
             owner = userIdMap[updatedGroup.createdBy] ?: throw UserNotFoundException(),
             members = members,
-            inviteCode = updatedGroup.inviteCode
+            inviteInfo = InviteInfo(updatedGroup.inviteCode, updatedGroup.inviteLinkToken)
         )
     }
 
@@ -117,6 +116,31 @@ class GroupService(
     @Transactional
     fun reactivateGroup(groupId: UUID): GroupDetailDTO {
         return updateGroupStatus(groupId, GroupStatus.ARCHIVED, GroupStatus.ACTIVE, AuditAction.GROUP_REACTIVATED)
+    }
+
+    @Transactional
+    fun joinByCode(request: JoinByCodeRequest): GroupDetailDTO {
+        val group = groupRepository.findByInviteCode(request.code.trim().uppercase())
+            ?: throw GroupNotFoundException()
+        return joinGroup(group)
+    }
+
+    @Transactional
+    fun joinByInviteLink(request: JoinByLinkRequest): GroupDetailDTO {
+        val group = groupRepository.findByInviteLinkToken(request.token.trim())
+            ?: throw GroupNotFoundException()
+        return joinGroup(group)
+    }
+
+    private fun joinGroup(group: Group): GroupDetailDTO {
+        val authenticatedUserId = userService.getAuthenticatedUserId()
+        if (group.status == GroupStatus.ARCHIVED) {
+            throw ArchivedGroupException("Group is not active")
+        }
+        groupMemberService.checkNotAlreadyMember(group.id!!, authenticatedUserId)
+        val groupMember = groupMemberService.createGroupMember(group, authenticatedUserId, GroupMemberRole.MEMBER)
+        auditLog(authenticatedUserId, group.id!!, groupMember.id!!, AuditAction.MEMBER_JOINED, null, groupMember)
+        return fetchGroupWithMembers(group.id!!, authenticatedUserId)
     }
 
     private fun updateGroupStatus(
@@ -135,13 +159,13 @@ class GroupService(
 
         group.status = newStatus
         val updatedGroup = groupRepository.save(group)
-        auditLog(authenticatedUserId, group.id!!, auditAction, before, updatedGroup)
+        auditLog(authenticatedUserId, group.id!!, null, auditAction, before, updatedGroup)
 
         return GroupDetailDTO(
             group = updatedGroup,
             owner = userIdMap[updatedGroup.createdBy] ?: throw UserNotFoundException(),
             members = members,
-            inviteCode = updatedGroup.inviteCode
+            inviteInfo = InviteInfo(updatedGroup.inviteCode, updatedGroup.inviteLinkToken)
         )
     }
 
@@ -183,7 +207,7 @@ class GroupService(
             group = group,
             owner = userIdMap[group.createdBy] ?: throw UserNotFoundException(),
             members = members,
-            inviteCode = if (authenticatedUserRole == GroupMemberRole.ADMIN) group.inviteCode else null
+            inviteInfo = if (authenticatedUserRole == GroupMemberRole.ADMIN) InviteInfo(group.inviteCode, group.inviteLinkToken) else null
         )
     }
 
@@ -195,31 +219,27 @@ class GroupService(
     }
 
     private fun generateInviteLinkToken(): String {
-        val bytes = ByteArray(32)
+        val bytes = ByteArray(16)
         secureRandom.nextBytes(bytes)
-        return bytes.joinToString("") { "%02x".format(it) }
+        return Base64.getUrlEncoder().withoutPadding().encodeToString(bytes)
     }
 
     private fun generateUniqueInviteCode(): String {
         repeat(5) {
             val code = generateInviteCode()
             if (!groupRepository.existsByInviteCode(code)) return code
+            logger.warn("Invite code collision detected, attempt ${it + 1}/5")
         }
         throw IllegalStateException("Failed to generate unique invite code after 5 retries")
     }
 
-    private fun hashToken(rawToken: String): String {
-        return MessageDigest.getInstance("SHA-256").digest(rawToken.toByteArray())
-            .joinToString("") { "%02x".format(it) }
-    }
-
-    private fun auditLog(actorId: UUID, groupId: UUID, action: AuditAction, before: Any?, after: Any?) {
+    private fun auditLog(actorId: UUID, groupId: UUID, resourceId: UUID? = null, action: AuditAction, before: Any?, after: Any?) {
         auditLogService.log(
             actorId = actorId,
             groupId = groupId,
             action = action,
             resourceType = AuditResourceType.GROUP,
-            resourceId = groupId,
+            resourceId = resourceId ?: groupId,
             before = before,
             after = after
         )

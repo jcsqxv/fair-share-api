@@ -395,6 +395,7 @@ class GroupControllerTest {
         status = status,
         endDate = null,
         inviteCode = "ABC123",
+        inviteLinkToken = UUID.randomUUID().toString(),
         members = emptyList(),
         balances = null,
         createdBy = UserSummaryDTO(UUID.randomUUID(), "Test User", null),

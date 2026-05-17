@@ -7,6 +7,7 @@ import com.devspace.fairshareapi.core.exception.*
 import com.devspace.fairshareapi.features.account.domain.User
 import com.devspace.fairshareapi.features.account.service.UserService
 import com.devspace.fairshareapi.features.groups.domain.*
+import com.devspace.fairshareapi.features.groups.dto.AcceptInvitationRequest
 import com.devspace.fairshareapi.features.groups.dto.InviteMemberRequest
 import com.devspace.fairshareapi.features.groups.repository.InvitationRepository
 import org.assertj.core.api.Assertions.assertThat
@@ -171,6 +172,93 @@ class InvitationServiceTest {
         assertThat(result.expiresAt).isBeforeOrEqualTo(after.plusSeconds(48 * 3600))
     }
 
+    @Test
+    fun `acceptInvitation accepts valid invitation and returns GroupDetailDTO`() {
+        val ownerId = UUID.randomUUID()
+        val groupMember = buildGroupMember(group, authenticatedUserId, GroupMemberRole.MEMBER)
+        val invitation = buildInvitation(
+            group = group,
+            email = authenticatedUser.email,
+        )
+
+        whenever(invitationRepository.findValidPendingInvitation(any(), eq(authenticatedUser.email), any()))
+            .thenReturn(invitation)
+        whenever(groupMemberService.checkNotAlreadyMember(invitation.group.id!!, authenticatedUser.email)).then { }
+        whenever(groupMemberService.createGroupMember(invitation.group, authenticatedUserId, GroupMemberRole.MEMBER))
+            .thenReturn(groupMember)
+        whenever(invitationRepository.save(any<Invitation>())).thenAnswer { invocation ->
+            val inv = invocation.arguments[0] as Invitation
+            inv
+        }
+
+        // buildGroupDetailDTO dependencies
+        val membersList = listOf(groupMember)
+        whenever(groupMemberService.findGroupMembers(invitation.group.id!!, authenticatedUserId)).thenReturn(membersList)
+        val ownerUser = buildUser(ownerId)
+        val memberUser = buildUser(groupMember.userId)
+        whenever(userService.findAllByIds(any())).thenReturn(mapOf(ownerId to ownerUser, groupMember.userId to memberUser))
+
+        val result = service.acceptInvitation(AcceptInvitationRequest(token = " raw-token "))
+
+        assertThat(result.id).isEqualTo(invitation.group.id)
+        assertThat(result.members).isNotEmpty
+        verify(invitationRepository).save(invitation)
+        assertThat(invitation.status).isEqualTo(InvitationStatus.ACCEPTED)
+        verify(auditLogService).log(any<UUID>(), any<UUID>(), eq(AuditAction.MEMBER_JOINED),
+            any<AuditResourceType>(), any<UUID>(), isNull(), any<GroupMember>())
+    }
+
+    @Test
+    fun `acceptInvitation throws BusinessRuleException for invalid or expired token`() {
+        whenever(invitationRepository.findValidPendingInvitation(any(), eq(authenticatedUser.email), any()))
+            .thenReturn(null)
+
+        assertThrows<BusinessRuleException> {
+            service.acceptInvitation(AcceptInvitationRequest(token = "invalid"))
+        }
+
+        verify(invitationRepository, times(1)).findValidPendingInvitation(any(), eq(authenticatedUser.email), any())
+    }
+
+    @Test
+    fun `acceptInvitation throws MemberAlreadyExistsException when user already member`() {
+        val invitation = buildInvitation(
+            group = group,
+            email = authenticatedUser.email,
+        )
+
+        whenever(invitationRepository.findValidPendingInvitation(any(), eq(authenticatedUser.email), any()))
+            .thenReturn(invitation)
+        whenever(groupMemberService.checkNotAlreadyMember(invitation.group.id!!, authenticatedUser.email))
+            .thenThrow(MemberAlreadyExistsException())
+
+        assertThrows<MemberAlreadyExistsException> {
+            service.acceptInvitation(AcceptInvitationRequest(token = "token"))
+        }
+
+        verify(invitationRepository, never()).save(any())
+    }
+
+    @Test
+    fun `acceptInvitation throws GroupNotFoundException when group members cannot be loaded`() {
+        val invitation = buildInvitation(
+            group = group,
+            email = authenticatedUser.email,
+        )
+        whenever(invitationRepository.findValidPendingInvitation(any(), eq(authenticatedUser.email), any()))
+            .thenReturn(invitation)
+        whenever(groupMemberService.checkNotAlreadyMember(invitation.group.id!!, authenticatedUser.email)).then { }
+        whenever(groupMemberService.createGroupMember(invitation.group, authenticatedUserId, GroupMemberRole.MEMBER))
+            .thenReturn(buildGroupMember(group, authenticatedUserId, GroupMemberRole.MEMBER))
+
+        // make findGroupMembers return null to trigger GroupNotFoundException
+        whenever(groupMemberService.findGroupMembers(invitation.group.id!!, authenticatedUserId)).thenReturn(null)
+
+        assertThrows<GroupNotFoundException> {
+            service.acceptInvitation(AcceptInvitationRequest(token = "token"))
+        }
+    }
+
     private fun buildGroup(id: UUID = UUID.randomUUID(), status: GroupStatus = GroupStatus.ACTIVE) = Group(
         id = id,
         name = "Test Group",
@@ -196,5 +284,16 @@ class InvitationServiceTest {
         id = id,
         email = "admin@example.com",
         displayName = "Admin User"
+    )
+
+    private fun buildInvitation(group: Group, email: String): Invitation = Invitation(
+        id = UUID.randomUUID(),
+        group = group,
+        invitedBy = UUID.randomUUID(),
+        invitedEmail = email,
+        token = "hashed-token",
+        status = InvitationStatus.PENDING,
+        expiresAt = Instant.now().plusSeconds(3600),
+        createdAt = Instant.now()
     )
 }
