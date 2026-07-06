@@ -42,7 +42,21 @@ class IdentitySyncService(
         return if (existingIdentity != null) {
             syncProfile(existingIdentity.user, jwt)
         } else {
-            provisionUser(jwt, providerName, externalSubject)
+            val normalizedEmail = extractEmail(jwt)
+            val localUser = userRepository.findByEmail(normalizedEmail)
+            
+            if (localUser != null) {
+                val identity = ExternalIdentity(
+                    user = localUser,
+                    providerName = providerName,
+                    externalSubject = externalSubject
+                )
+                localUser.addExternalIdentity(identity)
+                // Also update profile in case name/avatar changed during linking
+                syncProfile(localUser, jwt)
+            } else {
+                provisionUser(jwt, providerName, externalSubject)
+            }
         }
     }
 
@@ -110,7 +124,7 @@ class IdentitySyncService(
     }
 
     private fun extractEmail(jwt: Jwt): String {
-        return jwt.getClaimAsString("email")
+        return jwt.getClaimAsString("email")?.lowercase()?.trim()
             ?: throw IllegalStateException("JWT from issuer=${jwt.issuer} is missing the 'email' claim")
     }
 
