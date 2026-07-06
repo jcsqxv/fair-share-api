@@ -1,4 +1,4 @@
-package com.devspace.fairshareapi.core.config
+package com.devspace.fairshareapi.shared.config
 
 import org.springframework.context.annotation.Configuration
 import org.springframework.data.jpa.repository.config.EnableJpaAuditing

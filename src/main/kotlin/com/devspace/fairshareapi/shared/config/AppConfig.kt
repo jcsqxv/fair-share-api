@@ -1,6 +1,6 @@
-package com.devspace.fairshareapi.core.config
+package com.devspace.fairshareapi.shared.config
 
-import com.devspace.fairshareapi.core.currency.CurrencyProperties
+import com.devspace.fairshareapi.currencies.config.CurrencyProperties
 import com.github.benmanes.caffeine.cache.Caffeine
 import jakarta.servlet.http.HttpServletRequest
 import net.javacrumbs.shedlock.provider.jdbctemplate.JdbcTemplateLockProvider
@@ -17,8 +17,7 @@ import org.springframework.context.annotation.ScopedProxyMode
 import org.springframework.http.client.JdkClientHttpRequestFactory
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.scheduling.annotation.EnableScheduling
-import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder
-import org.springframework.security.crypto.password.PasswordEncoder
+
 import org.springframework.web.client.RestClient
 import org.springframework.web.context.WebApplicationContext
 import java.net.http.HttpClient
@@ -79,10 +78,6 @@ class AppConfig(
         return JdbcTemplateLockProvider(config)
     }
 
-    @Bean
-    fun passwordEncoder(): PasswordEncoder {
-        return BCryptPasswordEncoder()
-    }
 
 }
 
