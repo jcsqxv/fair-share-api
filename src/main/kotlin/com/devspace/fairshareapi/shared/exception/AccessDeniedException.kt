@@ -1,4 +1,4 @@
-package com.devspace.fairshareapi.core.exception
+package com.devspace.fairshareapi.shared.exception
 
 class AccessDeniedException(
     message: String = "Access denied"

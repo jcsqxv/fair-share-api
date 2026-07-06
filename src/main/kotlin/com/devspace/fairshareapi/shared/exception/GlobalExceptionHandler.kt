@@ -1,4 +1,4 @@
-package com.devspace.fairshareapi.core.exception
+package com.devspace.fairshareapi.shared.exception
 
 import org.slf4j.LoggerFactory
 import org.springframework.http.HttpStatus

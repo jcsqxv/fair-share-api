@@ -1,4 +1,4 @@
-package com.devspace.fairshareapi.core.exception
+package com.devspace.fairshareapi.shared.exception
 
 data class ErrorResponse(
     val error: ErrorBody

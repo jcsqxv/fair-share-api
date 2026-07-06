@@ -1,0 +1,15 @@
+package com.devspace.fairshareapi.shared.exception
+
+open class EntityNotFoundException(val code: String, message: String) : RuntimeException(message)
+
+class GroupNotFoundException(id: Any) : EntityNotFoundException("GROUP_NOT_FOUND", "Group with ID $id not found")
+
+class InviteNotFoundException(id: Any) : EntityNotFoundException("INVITE_NOT_FOUND", "Invite with ID $id not found")
+
+class ExpenseNotFoundException(id: Any) : EntityNotFoundException("EXPENSE_NOT_FOUND", "Expense with ID $id not found")
+
+class SettlementNotFoundException(id: Any) : EntityNotFoundException("SETTLEMENT_NOT_FOUND", "Settlement with ID $id not found")
+
+class MemberNotFoundException(id: Any) : EntityNotFoundException("MEMBER_NOT_FOUND", "Group member with ID $id not found")
+
+class UserNotFoundException(id: Any) : EntityNotFoundException("USER_NOT_FOUND", "User with identifier $id not found")
