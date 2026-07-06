@@ -80,7 +80,6 @@ class IdentitySyncService(
      * Only writes to the database if at least one field has actually changed.
      */
     private fun syncProfile(user: User, jwt: Jwt): User {
-        val providerName = jwt.issuer.toString()
         val tokenEmail = extractEmail(jwt)
         val tokenDisplayName = extractDisplayName(jwt, tokenEmail)
         val tokenAvatarUrl = jwt.getClaimAsString("picture")
