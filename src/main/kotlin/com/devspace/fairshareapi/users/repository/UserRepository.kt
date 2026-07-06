@@ -22,7 +22,7 @@ interface UserRepository : JpaRepository<User, UUID> {
 
     @Query(
         """
-        SELECT ei.provider_name
+        SELECT DISTINCT ei.provider_name
         FROM external_identities ei
         WHERE ei.user_id = :userId
         """, nativeQuery = true
