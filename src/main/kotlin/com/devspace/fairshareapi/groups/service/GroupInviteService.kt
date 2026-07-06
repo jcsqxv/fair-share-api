@@ -30,7 +30,7 @@ class GroupInviteService(
     private val groupRepository: GroupRepository,
     private val auditLogService: AuditLogService,
     private val userService: UserService,
-    @Value("\${app.frontend.url:http://localhost:3000}") private val frontendUrl: String
+    @Value($$"${app.frontend.url:http://localhost:3000}") private val frontendUrl: String
 ) {
 
     private val secureRandom = SecureRandom()
@@ -110,7 +110,9 @@ class GroupInviteService(
             throw GroupNotActiveException(invite.group.id)
         }
 
-        if (groupMemberRepository.existsByGroupIdAndUserIdAndStatus(invite.group.id, user.id, MemberStatus.ACTIVE)) {
+        val existingActiveMembers = groupMemberRepository.findAllWithUserByGroupIdAndStatus(invite.group.id, MemberStatus.ACTIVE)
+
+        if (existingActiveMembers.any { it.user.id == user.id }) {
             throw MemberAlreadyExistsException(user.id)
         }
 
@@ -133,8 +135,7 @@ class GroupInviteService(
             mapOf("userId" to user.id, "role" to member.role.name)
         )
 
-        val activeMembers = groupMemberRepository.findAllWithUserByGroupIdAndStatus(invite.group.id, MemberStatus.ACTIVE)
-        return invite.group.toDetailDTO(activeMembers)
+        return invite.group.toDetailDTO(existingActiveMembers + member)
     }
 
     // ─── Private Helpers ─────────────────────────────────────────────────────
