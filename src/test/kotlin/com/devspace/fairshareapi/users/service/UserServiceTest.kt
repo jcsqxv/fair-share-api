@@ -5,6 +5,7 @@ import com.devspace.fairshareapi.currencies.service.ExchangeRateService
 import com.devspace.fairshareapi.shared.exception.BusinessRuleException
 import com.devspace.fairshareapi.shared.exception.UnauthorizedException
 import com.devspace.fairshareapi.shared.security.CurrentUserProvider
+import com.devspace.fairshareapi.users.domain.ExternalIdentity
 import com.devspace.fairshareapi.users.domain.User
 import com.devspace.fairshareapi.users.dto.UpdateAccountRequest
 import com.devspace.fairshareapi.users.repository.UserRepository
@@ -35,8 +36,8 @@ class UserServiceTest {
     @Test
     fun `getAccountDetails returns user detail dto for authenticated user`() {
         val user = buildUser(authenticatedUserId)
-        whenever(userRepository.getReferenceById(authenticatedUserId)).thenReturn(user)
-        whenever(userRepository.getLinkedProvidersByUserId(authenticatedUserId)).thenReturn(setOf("keycloak"))
+        user.addExternalIdentity(ExternalIdentity(user = user, providerName = "keycloak", externalSubject = "sub"))
+        whenever(userRepository.findByIdWithIdentities(authenticatedUserId)).thenReturn(user)
 
         val result = service.getAccountDetails()
 
@@ -57,9 +58,8 @@ class UserServiceTest {
     @Test
     fun `updateAccount updates displayName when provided`() {
         val user = buildUser(authenticatedUserId)
-        whenever(userRepository.getReferenceById(authenticatedUserId)).thenReturn(user)
+        whenever(userRepository.findByIdWithIdentities(authenticatedUserId)).thenReturn(user)
         whenever(userRepository.save(any<User>())).thenAnswer { it.arguments[0] as User }
-        whenever(userRepository.getLinkedProvidersByUserId(authenticatedUserId)).thenReturn(emptySet())
 
         val request = UpdateAccountRequest(displayName = "New Name", avatarUrl = null, defaultCurrency = null)
         val result = service.updateAccount(request)
@@ -70,9 +70,8 @@ class UserServiceTest {
     @Test
     fun `updateAccount updates defaultCurrency when valid code provided`() {
         val user = buildUser(authenticatedUserId)
-        whenever(userRepository.getReferenceById(authenticatedUserId)).thenReturn(user)
+        whenever(userRepository.findByIdWithIdentities(authenticatedUserId)).thenReturn(user)
         whenever(userRepository.save(any<User>())).thenAnswer { it.arguments[0] as User }
-        whenever(userRepository.getLinkedProvidersByUserId(authenticatedUserId)).thenReturn(emptySet())
         doNothing().`when`(exchangeRateService).validateCurrencyCode("GHS")
 
         val request = UpdateAccountRequest(displayName = null, avatarUrl = null, defaultCurrency = "ghs")
@@ -84,7 +83,7 @@ class UserServiceTest {
     @Test
     fun `updateAccount throws BusinessRuleException for unsupported currency`() {
         val user = buildUser(authenticatedUserId)
-        whenever(userRepository.getReferenceById(authenticatedUserId)).thenReturn(user)
+        whenever(userRepository.findByIdWithIdentities(authenticatedUserId)).thenReturn(user)
         whenever(exchangeRateService.validateCurrencyCode("XYZ"))
             .thenThrow(BusinessRuleException("Currency not supported"))
 
@@ -100,8 +99,7 @@ class UserServiceTest {
     @Test
     fun `updateAccount does not modify fields when request values are null`() {
         val user = buildUser(authenticatedUserId)
-        whenever(userRepository.getReferenceById(authenticatedUserId)).thenReturn(user)
-        whenever(userRepository.getLinkedProvidersByUserId(authenticatedUserId)).thenReturn(emptySet())
+        whenever(userRepository.findByIdWithIdentities(authenticatedUserId)).thenReturn(user)
 
         val request = UpdateAccountRequest(displayName = null, avatarUrl = null, defaultCurrency = null)
         val result = service.updateAccount(request)
