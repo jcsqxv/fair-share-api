@@ -1,7 +1,6 @@
 val awsSdkVersion = "2.41.31"
 val testContainersVersion = "1.20.4"
 val mockitoKotlinVersion = "6.2.3"
-val jjwtVersion = "0.12.6"
 val jacksonBomVersion = "3.0.2"
 val caffeineVersion = "3.2.3"
 val shedLockVersion = "6.6.1"
@@ -39,7 +38,7 @@ dependencies {
     implementation("org.springframework.boot:spring-boot-starter-actuator")
     implementation("org.springframework.boot:spring-boot-starter-cache")
     implementation("org.springframework.boot:spring-boot-starter-validation")
-    implementation("org.springframework.boot:spring-boot-starter-oauth2-client")
+    implementation("org.springframework.boot:spring-boot-starter-oauth2-resource-server")
 
     // --- Kotlin Integrations ---
     implementation("org.jetbrains.kotlin:kotlin-reflect")
@@ -54,11 +53,6 @@ dependencies {
     // --- AWS ---
     implementation(platform("software.amazon.awssdk:bom:$awsSdkVersion"))
     implementation("software.amazon.awssdk:s3")
-
-    // --- JWT ---
-    implementation("io.jsonwebtoken:jjwt-api:$jjwtVersion")
-    runtimeOnly("io.jsonwebtoken:jjwt-impl:$jjwtVersion")
-    runtimeOnly("io.jsonwebtoken:jjwt-jackson:$jjwtVersion")
 
     // --- Caffeine ---
     implementation("com.github.ben-manes.caffeine:caffeine:$caffeineVersion")
