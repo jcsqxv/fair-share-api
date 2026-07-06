@@ -1,7 +1,7 @@
-package com.devspace.fairshareapi.core.storage.service
+package com.devspace.fairshareapi.shared.storage
 
-import com.devspace.fairshareapi.core.exception.FileTooLargeException
-import com.devspace.fairshareapi.core.exception.UnsupportedFileTypeException
+import com.devspace.fairshareapi.shared.exception.FileTooLargeException
+import com.devspace.fairshareapi.shared.exception.UnsupportedFileTypeException
 import org.springframework.beans.factory.annotation.Value
 import org.springframework.stereotype.Service
 import org.springframework.web.multipart.MultipartFile
