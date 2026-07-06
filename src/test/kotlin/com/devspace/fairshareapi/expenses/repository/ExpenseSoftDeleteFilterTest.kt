@@ -1,20 +1,19 @@
-package com.devspace.fairshareapi.features.expenses
+package com.devspace.fairshareapi.expenses.repository
+
 
 import com.devspace.fairshareapi.BaseIntegrationTest
-import com.devspace.fairshareapi.features.account.domain.User
-import com.devspace.fairshareapi.features.account.repository.UserRepository
-import com.devspace.fairshareapi.features.expenses.domain.Expense
-import com.devspace.fairshareapi.features.expenses.domain.SplitType
-import com.devspace.fairshareapi.features.expenses.repository.ExpenseRepository
-import com.devspace.fairshareapi.features.groups.domain.Group
-import com.devspace.fairshareapi.features.groups.repository.GroupRepository
+import com.devspace.fairshareapi.expenses.domain.Expense
+import com.devspace.fairshareapi.expenses.domain.SplitType
+import com.devspace.fairshareapi.groups.domain.Group
+import com.devspace.fairshareapi.groups.repository.GroupRepository
+import com.devspace.fairshareapi.users.domain.User
+import com.devspace.fairshareapi.users.repository.UserRepository
 import jakarta.persistence.EntityManager
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.transaction.annotation.Transactional
-import java.math.BigDecimal
 import java.time.Instant
 import java.time.LocalDate
 import java.util.*
@@ -39,9 +38,9 @@ class ExpenseSoftDeleteFilterTest : BaseIntegrationTest() {
     @Autowired
     lateinit var entityManager: EntityManager
 
-    private lateinit var groupId: UUID
-    private lateinit var payerId: UUID
-    private lateinit var createdBy: UUID
+    private lateinit var testGroup: Group
+    private lateinit var payer: User
+    private lateinit var createdBy: User
 
     @BeforeEach
     fun setup() {
@@ -63,18 +62,16 @@ class ExpenseSoftDeleteFilterTest : BaseIntegrationTest() {
             Group(
                 name = "Test Group",
                 currency = "USD",
-                inviteCode = "ABC123",
-                inviteLinkToken = "token123",
-                createdBy = user.id!!
+                createdBy = user
             )
         )
 
         entityManager.flush()
         entityManager.clear()
 
-        groupId = group.id!!
-        payerId = user.id!!
-        createdBy = user.id!!
+        this.testGroup = group
+        this.payer = user
+        this.createdBy = user
     }
 
     @Test
@@ -85,7 +82,7 @@ class ExpenseSoftDeleteFilterTest : BaseIntegrationTest() {
         entityManager.flush()
         entityManager.clear()
 
-        val results = expenseRepository.findAllByGroupId(groupId)
+        val results = expenseRepository.findAllByGroupId(testGroup.id)
 
         assertEquals(1, results.size)
         assertEquals(active.id, results.first().id)
@@ -100,7 +97,7 @@ class ExpenseSoftDeleteFilterTest : BaseIntegrationTest() {
         entityManager.flush()
         entityManager.clear()
 
-        val results = expenseRepository.findAllByGroupIdIncludingDeleted(groupId)
+        val results = expenseRepository.findAllByGroupIdIncludingDeleted(testGroup.id)
 
         assertEquals(2, results.size)
         assertTrue(results.map { it.id }.containsAll(listOf(active.id, deleted.id)))
@@ -113,7 +110,7 @@ class ExpenseSoftDeleteFilterTest : BaseIntegrationTest() {
         entityManager.flush()
         entityManager.clear()
 
-        val result = expenseRepository.findByIdAndGroupId(deleted.id!!, groupId)
+        val result = expenseRepository.findByIdAndGroupId(deleted.id, testGroup.id)
 
         assertNull(result)
     }
@@ -125,7 +122,7 @@ class ExpenseSoftDeleteFilterTest : BaseIntegrationTest() {
         entityManager.flush()
         entityManager.clear()
 
-        val result = expenseRepository.findByIdAndGroupId(active.id!!, groupId)
+        val result = expenseRepository.findByIdAndGroupId(active.id, testGroup.id)
 
         assertNotNull(result)
         assertEquals(active.id, result.id)
@@ -139,7 +136,7 @@ class ExpenseSoftDeleteFilterTest : BaseIntegrationTest() {
         entityManager.flush()
         entityManager.clear()
 
-        val results = expenseRepository.findAllByGroupId(groupId)
+        val results = expenseRepository.findAllByGroupId(testGroup.id)
 
         assertEquals(3, results.size)
         assertTrue(results.all { it.deletedAt == null })
@@ -159,12 +156,15 @@ class ExpenseSoftDeleteFilterTest : BaseIntegrationTest() {
     }
 
     private fun buildExpense(deletedAt: Instant?) = Expense(
-        groupId = groupId,
-        payerId = payerId,
+        group = testGroup,
+        payer = payer,
         title = "Test Expense",
-        amount = BigDecimal("50.00"),
+        amount = 5000L,
         splitType = SplitType.EQUAL,
+        category = null,
         expenseDate = LocalDate.now(),
+        notes = null,
+        receiptUrl = null,
         createdBy = createdBy,
         deletedAt = deletedAt
     )
