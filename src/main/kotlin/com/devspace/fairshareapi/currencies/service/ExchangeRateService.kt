@@ -1,10 +1,11 @@
-package com.devspace.fairshareapi.core.currency.service
+package com.devspace.fairshareapi.currencies.service
 
-import com.devspace.fairshareapi.core.currency.Currency
-import com.devspace.fairshareapi.core.currency.CurrencyProperties
-import com.devspace.fairshareapi.core.currency.ExchangeRateResponse
-import com.devspace.fairshareapi.core.exception.BusinessRuleException
-import com.devspace.fairshareapi.core.exception.ServiceUnavailableException
+
+import com.devspace.fairshareapi.currencies.config.Currency
+import com.devspace.fairshareapi.currencies.config.CurrencyProperties
+import com.devspace.fairshareapi.currencies.dto.ExchangeRateResponse
+import com.devspace.fairshareapi.shared.exception.ServiceUnavailableException
+import com.devspace.fairshareapi.shared.exception.UnsupportedCurrencyException
 import org.springframework.cache.CacheManager
 import org.springframework.cache.get
 import org.springframework.stereotype.Service
@@ -40,12 +41,12 @@ class ExchangeRateService(
     }
 
     fun isCurrencySupported(code: String): Boolean {
-        return currencyProperties.supported.any { it.code.equals(code, ignoreCase = true)}
+        return currencyProperties.supported.any { it.code.equals(code, ignoreCase = true) }
     }
 
     fun validateCurrencyCode(code: String) {
         if (!isCurrencySupported(code)) {
-            throw BusinessRuleException("Currency not supported")
+            throw UnsupportedCurrencyException(code)
         }
     }
 }

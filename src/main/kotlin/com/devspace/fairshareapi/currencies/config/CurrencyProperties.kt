@@ -1,4 +1,5 @@
-package com.devspace.fairshareapi.core.currency
+package com.devspace.fairshareapi.currencies.config
+
 
 import org.springframework.boot.context.properties.ConfigurationProperties
 

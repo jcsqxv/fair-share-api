@@ -1,7 +1,8 @@
-package com.devspace.fairshareapi.core.currency.service
+package com.devspace.fairshareapi.currencies.service
 
-import com.devspace.fairshareapi.core.currency.ExchangeRateResponse
-import com.devspace.fairshareapi.core.exception.ServiceUnavailableException
+
+import com.devspace.fairshareapi.currencies.dto.ExchangeRateResponse
+import com.devspace.fairshareapi.shared.exception.ServiceUnavailableException
 import org.springframework.beans.factory.annotation.Value
 import org.springframework.cache.annotation.Cacheable
 import org.springframework.stereotype.Service
