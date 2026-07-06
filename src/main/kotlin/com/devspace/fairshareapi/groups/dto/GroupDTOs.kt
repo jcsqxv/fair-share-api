@@ -1,15 +1,17 @@
 package com.devspace.fairshareapi.groups.dto
 
-
-import com.devspace.fairshareapi.groups.domain.*
+import com.devspace.fairshareapi.groups.domain.Group
+import com.devspace.fairshareapi.groups.domain.GroupMember
+import com.devspace.fairshareapi.groups.domain.GroupStatus
+import com.devspace.fairshareapi.groups.domain.MemberRole
+import com.devspace.fairshareapi.groups.domain.MemberStatus
 import com.devspace.fairshareapi.users.dto.UserSummaryDTO
 import jakarta.validation.constraints.Future
 import jakarta.validation.constraints.NotBlank
 import jakarta.validation.constraints.Size
 import java.time.Instant
 import java.time.LocalDate
-import java.util.*
-
+import java.util.UUID
 
 data class GroupDetailDTO(
     val id: UUID,
@@ -21,22 +23,22 @@ data class GroupDetailDTO(
     val activeMembers: List<GroupMemberDTO>,
     val createdBy: UserSummaryDTO,
     val createdAt: Instant,
-    val updatedAt: Instant
+    val updatedAt: Instant,
 )
 
-fun Group.toDetailDTO(activeMembers: List<GroupMember>) = GroupDetailDTO(
-    id = this.id,
-    name = this.name,
-    description = this.description,
-    currency = this.currency,
-    status = this.status,
-    endDate = this.endDate,
-    activeMembers = activeMembers.map { it.toDTO() },
-    createdBy = UserSummaryDTO(this.createdBy),
-    createdAt = this.createdAt,
-    updatedAt = this.updatedAt
-)
-
+fun Group.toDetailDTO(activeMembers: List<GroupMember>) =
+    GroupDetailDTO(
+        id = this.id,
+        name = this.name,
+        description = this.description,
+        currency = this.currency,
+        status = this.status,
+        endDate = this.endDate,
+        activeMembers = activeMembers.map { it.toDTO() },
+        createdBy = UserSummaryDTO(this.createdBy),
+        createdAt = this.createdAt,
+        updatedAt = this.updatedAt,
+    )
 
 data class GroupSummaryDTO(
     val id: UUID,
@@ -45,19 +47,19 @@ data class GroupSummaryDTO(
     val currency: String,
     val status: GroupStatus,
     val memberCount: Long,
-    val createdAt: Instant
+    val createdAt: Instant,
 )
 
-fun Group.toSummaryDTO(memberCount: Long) = GroupSummaryDTO(
-    id = this.id,
-    name = this.name,
-    description = this.description,
-    currency = this.currency,
-    status = this.status,
-    memberCount = memberCount,
-    createdAt = this.createdAt
-)
-
+fun Group.toSummaryDTO(memberCount: Long) =
+    GroupSummaryDTO(
+        id = this.id,
+        name = this.name,
+        description = this.description,
+        currency = this.currency,
+        status = this.status,
+        memberCount = memberCount,
+        createdAt = this.createdAt,
+    )
 
 data class GroupMemberDTO(
     val userId: UUID,
@@ -65,48 +67,41 @@ data class GroupMemberDTO(
     val avatarUrl: String?,
     val role: MemberRole,
     val status: MemberStatus,
-    val joinedAt: Instant
+    val joinedAt: Instant,
 )
 
-fun GroupMember.toDTO() = GroupMemberDTO(
-    userId = this.user.id,
-    displayName = this.user.displayName,
-    avatarUrl = this.user.avatarUrl,
-    role = this.role,
-    status = this.status,
-    joinedAt = this.joinedAt
-)
-
+fun GroupMember.toDTO() =
+    GroupMemberDTO(
+        userId = this.user.id,
+        displayName = this.user.displayName,
+        avatarUrl = this.user.avatarUrl,
+        role = this.role,
+        status = this.status,
+        joinedAt = this.joinedAt,
+    )
 
 data class CreateGroupRequest(
     @field:NotBlank(message = "Group name is required.")
     @field:Size(min = 1, max = 80, message = "Group name must be between 1 and 80 characters.")
     val name: String,
-
     @field:Size(max = 300, message = "Description cannot exceed 300 characters.")
     val description: String?,
-
     @field:NotBlank(message = "Currency is required.")
     @field:Size(min = 3, max = 3, message = "Currency must be a 3-letter code.")
     val currency: String,
-
     @field:Future(message = "End date must be in the future.")
-    val endDate: LocalDate?
+    val endDate: LocalDate?,
 )
-
 
 data class UpdateGroupRequest(
     @field:Size(min = 1, max = 80, message = "Group name must be between 1 and 80 characters.")
     val name: String?,
-
     @field:Size(max = 300, message = "Description cannot exceed 300 characters.")
     val description: String?,
-
     @field:Future(message = "End date must be in the future.")
-    val endDate: LocalDate?
+    val endDate: LocalDate?,
 )
 
 data class UpdateMemberRoleRequest(
-    val role: MemberRole
+    val role: MemberRole,
 )
-

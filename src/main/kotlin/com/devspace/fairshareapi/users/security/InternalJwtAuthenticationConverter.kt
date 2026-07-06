@@ -1,6 +1,5 @@
 package com.devspace.fairshareapi.users.security
 
-
 import com.devspace.fairshareapi.users.service.IdentitySyncService
 import org.springframework.core.convert.converter.Converter
 import org.springframework.security.authentication.AbstractAuthenticationToken
@@ -20,9 +19,8 @@ import org.springframework.stereotype.Component
  */
 @Component
 class InternalJwtAuthenticationConverter(
-    private val identitySyncService: IdentitySyncService
+    private val identitySyncService: IdentitySyncService,
 ) : Converter<Jwt, AbstractAuthenticationToken> {
-
     override fun convert(jwt: Jwt): AbstractAuthenticationToken {
         val user = identitySyncService.syncUser(jwt)
         val principal = UserPrincipal(user)

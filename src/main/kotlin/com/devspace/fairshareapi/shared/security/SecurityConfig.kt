@@ -15,9 +15,8 @@ import org.springframework.security.web.SecurityFilterChain
 class SecurityConfig(
     private val internalJwtAuthenticationConverter: InternalJwtAuthenticationConverter,
     private val jwtAuthenticationEntryPoint: JwtAuthenticationEntryPoint,
-    private val jwtAccessDeniedHandler: JwtAccessDeniedHandler
+    private val jwtAccessDeniedHandler: JwtAccessDeniedHandler,
 ) {
-
     @Bean
     fun securityFilterChain(http: HttpSecurity): SecurityFilterChain {
         http
@@ -26,13 +25,13 @@ class SecurityConfig(
             .exceptionHandling {
                 it.authenticationEntryPoint(jwtAuthenticationEntryPoint)
                 it.accessDeniedHandler(jwtAccessDeniedHandler)
-            }
-            .authorizeHttpRequests {
+            }.authorizeHttpRequests {
                 it
-                    .requestMatchers("/actuator/health").permitAll()
-                    .anyRequest().authenticated()
-            }
-            .oauth2ResourceServer {
+                    .requestMatchers("/actuator/health")
+                    .permitAll()
+                    .anyRequest()
+                    .authenticated()
+            }.oauth2ResourceServer {
                 it.jwt { jwt ->
                     jwt.jwtAuthenticationConverter(internalJwtAuthenticationConverter)
                 }

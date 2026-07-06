@@ -1,6 +1,5 @@
 package com.devspace.fairshareapi.groups.controller
 
-
 import com.devspace.fairshareapi.groups.domain.GroupStatus
 import com.devspace.fairshareapi.groups.domain.MemberRole
 import com.devspace.fairshareapi.groups.domain.MemberStatus
@@ -34,13 +33,12 @@ import org.springframework.test.web.servlet.get
 import org.springframework.test.web.servlet.patch
 import org.springframework.test.web.servlet.post
 import java.time.Instant
-import java.util.*
+import java.util.UUID
 
 @WebMvcTest(controllers = [GroupController::class])
 @AutoConfigureMockMvc(addFilters = false)
 @Import(GlobalExceptionHandler::class, GroupControllerTest.TestSecurityConfig::class)
 class GroupControllerTest {
-
     @Autowired
     lateinit var mockMvc: MockMvc
 
@@ -54,80 +52,85 @@ class GroupControllerTest {
     class TestSecurityConfig {
         @Bean
         @Order(1)
-        fun testSecurityFilterChain(http: HttpSecurity): SecurityFilterChain {
-            return http
+        fun testSecurityFilterChain(http: HttpSecurity): SecurityFilterChain =
+            http
                 .securityMatcher("/api/v1/groups/**")
                 .csrf { it.disable() }
                 .authorizeHttpRequests { it.anyRequest().permitAll() }
                 .build()
-        }
     }
 
     @Test
     fun `POST groups returns 201 with group detail`() {
         whenever(groupService.createGroup(any())).thenReturn(buildGroupDetailDTO())
 
-        mockMvc.post("/api/v1/groups") {
-            contentType = MediaType.APPLICATION_JSON
-            content = """{"name":"Test Group","currency":"USD"}"""
-        }.andExpect {
-            status { isCreated() }
-            jsonPath("$.id") { exists() }
-            jsonPath("$.name") { value("Test Group") }
-            jsonPath("$.currency") { value("USD") }
-            jsonPath("$.status") { value("ACTIVE") }
-        }
+        mockMvc
+            .post("/api/v1/groups") {
+                contentType = MediaType.APPLICATION_JSON
+                content = """{"name":"Test Group","currency":"USD"}"""
+            }.andExpect {
+                status { isCreated() }
+                jsonPath("$.id") { exists() }
+                jsonPath("$.name") { value("Test Group") }
+                jsonPath("$.currency") { value("USD") }
+                jsonPath("$.status") { value("ACTIVE") }
+            }
     }
 
     @Test
     fun `POST groups returns 400 for invalid request`() {
-        mockMvc.post("/api/v1/groups") {
-            contentType = MediaType.APPLICATION_JSON
-            content = """{"name":"","currency":"USD"}"""
-        }.andExpect {
-            status { isBadRequest() }
-            jsonPath("$.error.code") { value("VALIDATION_ERROR") }
-        }
+        mockMvc
+            .post("/api/v1/groups") {
+                contentType = MediaType.APPLICATION_JSON
+                content = """{"name":"","currency":"USD"}"""
+            }.andExpect {
+                status { isBadRequest() }
+                jsonPath("$.error.code") { value("VALIDATION_ERROR") }
+            }
     }
 
     @Test
     fun `POST groups returns 400 for unsupported currency`() {
         whenever(groupService.createGroup(any())).thenThrow(BusinessRuleException("Currency not supported"))
 
-        mockMvc.post("/api/v1/groups") {
-            contentType = MediaType.APPLICATION_JSON
-            content = """{"name":"Test Group","currency":"XYZ"}"""
-        }.andExpect {
-            status { isBadRequest() }
-            jsonPath("$.error.code") { value("BUSINESS_RULE_VIOLATION") }
-        }
+        mockMvc
+            .post("/api/v1/groups") {
+                contentType = MediaType.APPLICATION_JSON
+                content = """{"name":"Test Group","currency":"XYZ"}"""
+            }.andExpect {
+                status { isBadRequest() }
+                jsonPath("$.error.code") { value("BUSINESS_RULE_VIOLATION") }
+            }
     }
+
     @Test
     fun `GET groups returns 200 with list of group summaries`() {
         whenever(groupService.getGroups()).thenReturn(listOf(buildGroupSummaryDTO()))
 
-        mockMvc.get("/api/v1/groups") {
-            accept(MediaType.APPLICATION_JSON)
-        }.andExpect {
-            status { isOk() }
-            jsonPath("$") { isArray() }
-            jsonPath("$[0].id") { exists() }
-            jsonPath("$[0].name") { value("Test Group") }
-            jsonPath("$[0].memberCount") { value(2) }
-        }
+        mockMvc
+            .get("/api/v1/groups") {
+                accept(MediaType.APPLICATION_JSON)
+            }.andExpect {
+                status { isOk() }
+                jsonPath("$") { isArray() }
+                jsonPath("$[0].id") { exists() }
+                jsonPath("$[0].name") { value("Test Group") }
+                jsonPath("$[0].memberCount") { value(2) }
+            }
     }
 
     @Test
     fun `GET groups returns 200 with empty list when no groups`() {
         whenever(groupService.getGroups()).thenReturn(emptyList())
 
-        mockMvc.get("/api/v1/groups") {
-            accept(MediaType.APPLICATION_JSON)
-        }.andExpect {
-            status { isOk() }
-            jsonPath("$") { isArray() }
-            jsonPath("$.length()") { value(0) }
-        }
+        mockMvc
+            .get("/api/v1/groups") {
+                accept(MediaType.APPLICATION_JSON)
+            }.andExpect {
+                status { isOk() }
+                jsonPath("$") { isArray() }
+                jsonPath("$.length()") { value(0) }
+            }
     }
 
     @Test
@@ -135,22 +138,24 @@ class GroupControllerTest {
         val groupId = UUID.randomUUID()
         whenever(groupService.getGroup(groupId)).thenReturn(buildGroupDetailDTO(groupId))
 
-        mockMvc.get("/api/v1/groups/$groupId") {
-            accept(MediaType.APPLICATION_JSON)
-        }.andExpect {
-            status { isOk() }
-            jsonPath("$.id") { value(groupId.toString()) }
-            jsonPath("$.name") { value("Test Group") }
-        }
+        mockMvc
+            .get("/api/v1/groups/$groupId") {
+                accept(MediaType.APPLICATION_JSON)
+            }.andExpect {
+                status { isOk() }
+                jsonPath("$.id") { value(groupId.toString()) }
+                jsonPath("$.name") { value("Test Group") }
+            }
     }
 
     @Test
     fun `GET group by id returns 400 for invalid group id`() {
-        mockMvc.get("/api/v1/groups/invalid-group-id") {
-            accept(MediaType.APPLICATION_JSON)
-        }.andExpect {
-            status { isBadRequest() }
-        }
+        mockMvc
+            .get("/api/v1/groups/invalid-group-id") {
+                accept(MediaType.APPLICATION_JSON)
+            }.andExpect {
+                status { isBadRequest() }
+            }
     }
 
     @Test
@@ -158,25 +163,28 @@ class GroupControllerTest {
         val groupId = UUID.randomUUID()
         whenever(groupService.getGroup(groupId)).thenThrow(GroupNotFoundException(groupId))
 
-        mockMvc.get("/api/v1/groups/$groupId") {
-            accept(MediaType.APPLICATION_JSON)
-        }.andExpect {
-            status { isNotFound() }
-            jsonPath("$.error.code") { value("GROUP_NOT_FOUND") }
-        }
+        mockMvc
+            .get("/api/v1/groups/$groupId") {
+                accept(MediaType.APPLICATION_JSON)
+            }.andExpect {
+                status { isNotFound() }
+                jsonPath("$.error.code") { value("GROUP_NOT_FOUND") }
+            }
     }
+
     @Test
     fun `PATCH group returns 200 with updated group detail`() {
         val groupId = UUID.randomUUID()
         whenever(groupService.updateGroupInfo(any(), any())).thenReturn(buildGroupDetailDTO(groupId))
 
-        mockMvc.patch("/api/v1/groups/$groupId") {
-            contentType = MediaType.APPLICATION_JSON
-            content = """{"name":"Updated Name"}"""
-        }.andExpect {
-            status { isOk() }
-            jsonPath("$.id") { value(groupId.toString()) }
-        }
+        mockMvc
+            .patch("/api/v1/groups/$groupId") {
+                contentType = MediaType.APPLICATION_JSON
+                content = """{"name":"Updated Name"}"""
+            }.andExpect {
+                status { isOk() }
+                jsonPath("$.id") { value(groupId.toString()) }
+            }
     }
 
     @Test
@@ -184,13 +192,14 @@ class GroupControllerTest {
         val groupId = UUID.randomUUID()
         whenever(groupService.updateGroupInfo(any(), any())).thenThrow(AccessDeniedException())
 
-        mockMvc.patch("/api/v1/groups/$groupId") {
-            contentType = MediaType.APPLICATION_JSON
-            content = """{"name":"Updated Name"}"""
-        }.andExpect {
-            status { isForbidden() }
-            jsonPath("$.error.code") { value("ACCESS_DENIED") }
-        }
+        mockMvc
+            .patch("/api/v1/groups/$groupId") {
+                contentType = MediaType.APPLICATION_JSON
+                content = """{"name":"Updated Name"}"""
+            }.andExpect {
+                status { isForbidden() }
+                jsonPath("$.error.code") { value("ACCESS_DENIED") }
+            }
     }
 
     @Test
@@ -198,13 +207,14 @@ class GroupControllerTest {
         val groupId = UUID.randomUUID()
         whenever(groupService.updateGroupInfo(any(), any())).thenThrow(BusinessRuleException("Invalid group status"))
 
-        mockMvc.patch("/api/v1/groups/$groupId") {
-            contentType = MediaType.APPLICATION_JSON
-            content = """{"name":"Updated Name"}"""
-        }.andExpect {
-            status { isBadRequest() }
-            jsonPath("$.error.code") { value("BUSINESS_RULE_VIOLATION") }
-        }
+        mockMvc
+            .patch("/api/v1/groups/$groupId") {
+                contentType = MediaType.APPLICATION_JSON
+                content = """{"name":"Updated Name"}"""
+            }.andExpect {
+                status { isBadRequest() }
+                jsonPath("$.error.code") { value("BUSINESS_RULE_VIOLATION") }
+            }
     }
 
     @Test
@@ -212,13 +222,14 @@ class GroupControllerTest {
         val groupId = UUID.randomUUID()
         whenever(groupService.updateGroupInfo(any(), any())).thenThrow(GroupNotFoundException(groupId))
 
-        mockMvc.patch("/api/v1/groups/$groupId") {
-            contentType = MediaType.APPLICATION_JSON
-            content = """{"name":"Updated Name"}"""
-        }.andExpect {
-            status { isNotFound() }
-            jsonPath("$.error.code") { value("GROUP_NOT_FOUND") }
-        }
+        mockMvc
+            .patch("/api/v1/groups/$groupId") {
+                contentType = MediaType.APPLICATION_JSON
+                content = """{"name":"Updated Name"}"""
+            }.andExpect {
+                status { isNotFound() }
+                jsonPath("$.error.code") { value("GROUP_NOT_FOUND") }
+            }
     }
 
     @Test
@@ -226,11 +237,12 @@ class GroupControllerTest {
         val groupId = UUID.randomUUID()
         doNothing().whenever(groupService).archiveGroup(groupId)
 
-        mockMvc.post("/api/v1/groups/$groupId/archive") {
-            contentType = MediaType.APPLICATION_JSON
-        }.andExpect {
-            status { isNoContent() }
-        }
+        mockMvc
+            .post("/api/v1/groups/$groupId/archive") {
+                contentType = MediaType.APPLICATION_JSON
+            }.andExpect {
+                status { isNoContent() }
+            }
     }
 
     @Test
@@ -238,12 +250,13 @@ class GroupControllerTest {
         val groupId = UUID.randomUUID()
         whenever(groupService.archiveGroup(groupId)).thenThrow(AccessDeniedException())
 
-        mockMvc.post("/api/v1/groups/$groupId/archive") {
-            contentType = MediaType.APPLICATION_JSON
-        }.andExpect {
-            status { isForbidden() }
-            jsonPath("$.error.code") { value("ACCESS_DENIED") }
-        }
+        mockMvc
+            .post("/api/v1/groups/$groupId/archive") {
+                contentType = MediaType.APPLICATION_JSON
+            }.andExpect {
+                status { isForbidden() }
+                jsonPath("$.error.code") { value("ACCESS_DENIED") }
+            }
     }
 
     @Test
@@ -251,11 +264,12 @@ class GroupControllerTest {
         val groupId = UUID.randomUUID()
         doNothing().whenever(groupService).reactivateGroup(groupId)
 
-        mockMvc.post("/api/v1/groups/$groupId/reactivate") {
-            contentType = MediaType.APPLICATION_JSON
-        }.andExpect {
-            status { isNoContent() }
-        }
+        mockMvc
+            .post("/api/v1/groups/$groupId/reactivate") {
+                contentType = MediaType.APPLICATION_JSON
+            }.andExpect {
+                status { isNoContent() }
+            }
     }
 
     @Test
@@ -263,25 +277,30 @@ class GroupControllerTest {
         val groupId = UUID.randomUUID()
         whenever(groupService.reactivateGroup(groupId)).thenThrow(AccessDeniedException())
 
-        mockMvc.post("/api/v1/groups/$groupId/reactivate") {
-            contentType = MediaType.APPLICATION_JSON
-        }.andExpect {
-            status { isForbidden() }
-            jsonPath("$.error.code") { value("ACCESS_DENIED") }
-        }
+        mockMvc
+            .post("/api/v1/groups/$groupId/reactivate") {
+                contentType = MediaType.APPLICATION_JSON
+            }.andExpect {
+                status { isForbidden() }
+                jsonPath("$.error.code") { value("ACCESS_DENIED") }
+            }
     }
 
-    private fun buildGroupSummaryDTO() = GroupSummaryDTO(
-        id = UUID.randomUUID(),
-        name = "Test Group",
-        description = null,
-        currency = "USD",
-        status = GroupStatus.ACTIVE,
-        memberCount = 2,
-        createdAt = Instant.now()
-    )
+    private fun buildGroupSummaryDTO() =
+        GroupSummaryDTO(
+            id = UUID.randomUUID(),
+            name = "Test Group",
+            description = null,
+            currency = "USD",
+            status = GroupStatus.ACTIVE,
+            memberCount = 2,
+            createdAt = Instant.now(),
+        )
 
-    private fun buildGroupDetailDTO(id: UUID = UUID.randomUUID(), status: GroupStatus = GroupStatus.ACTIVE) = GroupDetailDTO(
+    private fun buildGroupDetailDTO(
+        id: UUID = UUID.randomUUID(),
+        status: GroupStatus = GroupStatus.ACTIVE,
+    ) = GroupDetailDTO(
         id = id,
         name = "Test Group",
         description = null,
@@ -291,19 +310,21 @@ class GroupControllerTest {
         activeMembers = emptyList(),
         createdAt = Instant.now(),
         updatedAt = Instant.now(),
-        createdBy = UserSummaryDTO(
-            id = UUID.randomUUID(),
-            displayName = "Creator User",
-            avatarUrl = null
-        )
+        createdBy =
+            UserSummaryDTO(
+                id = UUID.randomUUID(),
+                displayName = "Creator User",
+                avatarUrl = null,
+            ),
     )
 
-    private fun buildGroupMemberDTO() = GroupMemberDTO(
-        userId = UUID.randomUUID(),
-        displayName = "Test created_by",
-        avatarUrl = null,
-        role = MemberRole.MEMBER,
-        status = MemberStatus.ACTIVE,
-        joinedAt = Instant.now()
-    )
+    private fun buildGroupMemberDTO() =
+        GroupMemberDTO(
+            userId = UUID.randomUUID(),
+            displayName = "Test created_by",
+            avatarUrl = null,
+            role = MemberRole.MEMBER,
+            status = MemberStatus.ACTIVE,
+            joinedAt = Instant.now(),
+        )
 }

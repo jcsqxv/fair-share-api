@@ -1,6 +1,5 @@
 package com.devspace.fairshareapi.audit.domain
 
-
 enum class AuditAction {
     EXPENSE_CREATED,
     EXPENSE_UPDATED,
@@ -19,5 +18,5 @@ enum class AuditAction {
     GROUP_REACTIVATED,
     INVITE_CREATED,
     INVITE_DEACTIVATED,
-    INVITE_DELETED
+    INVITE_DELETED,
 }

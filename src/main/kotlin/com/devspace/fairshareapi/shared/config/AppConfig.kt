@@ -17,12 +17,11 @@ import org.springframework.context.annotation.ScopedProxyMode
 import org.springframework.http.client.JdkClientHttpRequestFactory
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.scheduling.annotation.EnableScheduling
-
 import org.springframework.web.client.RestClient
 import org.springframework.web.context.WebApplicationContext
 import java.net.http.HttpClient
 import java.time.Duration
-import java.util.*
+import java.util.TimeZone
 
 @Configuration
 @EnableConfigurationProperties(CurrencyProperties::class)
@@ -32,27 +31,28 @@ import java.util.*
 class AppConfig(
     @param:Value($$"${app.exchange-rates.cache-ttl-minutes}")
     private val exchangeRateCacheTTLMins: Long,
-    private val jdbcTemplate: JdbcTemplate
+    private val jdbcTemplate: JdbcTemplate,
 ) {
-
     @Bean
     @Scope(value = WebApplicationContext.SCOPE_REQUEST, proxyMode = ScopedProxyMode.TARGET_CLASS)
-    fun requestContext(request: HttpServletRequest): RequestContext {
-        return RequestContext(ipAddress = request.remoteAddr)
-    }
+    fun requestContext(request: HttpServletRequest): RequestContext = RequestContext(ipAddress = request.remoteAddr)
 
     @Bean
     fun restClient(): RestClient {
-        val httpClient = HttpClient.newBuilder()
-            .connectTimeout(Duration.ofSeconds(5))
-            .build()
+        val httpClient =
+            HttpClient
+                .newBuilder()
+                .connectTimeout(Duration.ofSeconds(5))
+                .build()
 
-        val requestFactory = JdkClientHttpRequestFactory(httpClient)
-            .apply {
-                setReadTimeout(Duration.ofSeconds(5))
-            }
+        val requestFactory =
+            JdkClientHttpRequestFactory(httpClient)
+                .apply {
+                    setReadTimeout(Duration.ofSeconds(5))
+                }
 
-        return RestClient.builder()
+        return RestClient
+            .builder()
             .requestFactory(requestFactory)
             .build()
     }
@@ -61,24 +61,28 @@ class AppConfig(
     fun cacheManager(): CacheManager {
         val caffeineCacheManager = CaffeineCacheManager()
         caffeineCacheManager.registerCustomCache(
-            "exchangeRates", Caffeine.newBuilder()
+            "exchangeRates",
+            Caffeine
+                .newBuilder()
                 .expireAfterWrite(Duration.ofMinutes(exchangeRateCacheTTLMins))
-                .build()
+                .build(),
         )
         return caffeineCacheManager
     }
 
     @Bean
     fun lockProvider(): JdbcTemplateLockProvider {
-        val config = JdbcTemplateLockProvider.Configuration.builder()
-            .withJdbcTemplate(jdbcTemplate)
-            .withTableName("shedlock")
-            .withTimeZone(TimeZone.getTimeZone("UTC"))
-            .build()
+        val config =
+            JdbcTemplateLockProvider.Configuration
+                .builder()
+                .withJdbcTemplate(jdbcTemplate)
+                .withTableName("shedlock")
+                .withTimeZone(TimeZone.getTimeZone("UTC"))
+                .build()
         return JdbcTemplateLockProvider(config)
     }
-
-
 }
 
-open class RequestContext(open val ipAddress: String?)
+open class RequestContext(
+    open val ipAddress: String?,
+)

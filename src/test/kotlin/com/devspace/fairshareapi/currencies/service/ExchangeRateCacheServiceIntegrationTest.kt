@@ -1,13 +1,16 @@
 package com.devspace.fairshareapi.currencies.service
 
-
 import com.devspace.fairshareapi.BaseIntegrationTest
 import com.devspace.fairshareapi.currencies.dto.ExchangeRateResponse
 import com.devspace.fairshareapi.shared.exception.ServiceUnavailableException
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
-import org.mockito.kotlin.*
+import org.mockito.kotlin.any
+import org.mockito.kotlin.mock
+import org.mockito.kotlin.times
+import org.mockito.kotlin.verify
+import org.mockito.kotlin.whenever
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.cache.CacheManager
 import org.springframework.test.context.bean.override.mockito.MockitoBean
@@ -16,7 +19,6 @@ import org.springframework.web.client.body
 import java.math.BigDecimal
 
 class ExchangeRateCacheServiceIntegrationTest : BaseIntegrationTest() {
-
     @Autowired
     lateinit var exchangeRateCacheService: ExchangeRateCacheService
 
@@ -30,12 +32,13 @@ class ExchangeRateCacheServiceIntegrationTest : BaseIntegrationTest() {
     fun `getCachedConversionRate caches result and does not call provider again`() {
         val requestSpec: RestClient.RequestHeadersUriSpec<*> = mock()
         val responseSpec: RestClient.ResponseSpec = mock()
-        val expected = ExchangeRateResponse(
-            baseCurrency = "USD",
-            targetCurrency = "GHS",
-            rate = BigDecimal("12.50"),
-            stale = false
-        )
+        val expected =
+            ExchangeRateResponse(
+                baseCurrency = "USD",
+                targetCurrency = "GHS",
+                rate = BigDecimal("12.50"),
+                stale = false,
+            )
 
         whenever(restClient.get()).thenReturn(requestSpec)
         whenever(requestSpec.uri(any<String>())).thenReturn(requestSpec)
@@ -46,8 +49,8 @@ class ExchangeRateCacheServiceIntegrationTest : BaseIntegrationTest() {
                 ExchangeRateCacheService.ProviderAPIResponse(
                     base = "USD",
                     date = "2026-01-01",
-                    rates = mapOf("GHS" to BigDecimal("12.50"))
-                )
+                    rates = mapOf("GHS" to BigDecimal("12.50")),
+                ),
             )
 
         val first = exchangeRateCacheService.getCachedConversionRate("USD", "GHS")
@@ -91,8 +94,8 @@ class ExchangeRateCacheServiceIntegrationTest : BaseIntegrationTest() {
                 ExchangeRateCacheService.ProviderAPIResponse(
                     base = "USD",
                     date = "2026-01-01",
-                    rates = emptyMap()
-                )
+                    rates = emptyMap(),
+                ),
             )
 
         assertThrows<ServiceUnavailableException> {

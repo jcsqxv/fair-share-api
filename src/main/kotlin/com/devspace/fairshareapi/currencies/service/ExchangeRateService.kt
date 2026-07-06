@@ -1,6 +1,5 @@
 package com.devspace.fairshareapi.currencies.service
 
-
 import com.devspace.fairshareapi.currencies.config.Currency
 import com.devspace.fairshareapi.currencies.config.CurrencyProperties
 import com.devspace.fairshareapi.currencies.dto.ExchangeRateResponse
@@ -15,34 +14,36 @@ import org.springframework.web.client.RestClientException
 class ExchangeRateService(
     private val exchangeRateCacheService: ExchangeRateCacheService,
     private val cacheManager: CacheManager,
-    private val currencyProperties: CurrencyProperties
+    private val currencyProperties: CurrencyProperties,
 ) {
-
-    fun getConversionRate(baseCurrency: String, targetCurrency: String): ExchangeRateResponse {
-        return try {
+    fun getConversionRate(
+        baseCurrency: String,
+        targetCurrency: String,
+    ): ExchangeRateResponse =
+        try {
             exchangeRateCacheService.getCachedConversionRate(baseCurrency, targetCurrency)
         } catch (ex: RestClientException) {
             staleFallback(baseCurrency, targetCurrency) ?: throw ex
         } catch (ex: ServiceUnavailableException) {
             staleFallback(baseCurrency, targetCurrency) ?: throw ex
         }
-    }
 
-    private fun staleFallback(baseCurrency: String, targetCurrency: String): ExchangeRateResponse? {
-        val cacheKey = "${baseCurrency}_${targetCurrency}"
-        val cached = cacheManager.getCache("exchangeRates")
-            ?.get<ExchangeRateResponse>(cacheKey)
+    private fun staleFallback(
+        baseCurrency: String,
+        targetCurrency: String,
+    ): ExchangeRateResponse? {
+        val cacheKey = "${baseCurrency}_$targetCurrency"
+        val cached =
+            cacheManager
+                .getCache("exchangeRates")
+                ?.get<ExchangeRateResponse>(cacheKey)
 
         return cached?.copy(stale = true)
     }
 
-    fun getSupportedCurrencies(): List<Currency> {
-        return currencyProperties.supported
-    }
+    fun getSupportedCurrencies(): List<Currency> = currencyProperties.supported
 
-    fun isCurrencySupported(code: String): Boolean {
-        return currencyProperties.supported.any { it.code.equals(code, ignoreCase = true) }
-    }
+    fun isCurrencySupported(code: String): Boolean = currencyProperties.supported.any { it.code.equals(code, ignoreCase = true) }
 
     fun validateCurrencyCode(code: String) {
         if (!isCurrencySupported(code)) {

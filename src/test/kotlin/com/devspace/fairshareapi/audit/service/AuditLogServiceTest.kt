@@ -14,10 +14,9 @@ import org.mockito.kotlin.mock
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 import tools.jackson.databind.ObjectMapper
-import java.util.*
+import java.util.UUID
 
 class AuditLogServiceTest {
-
     private val auditLogRepository: AuditLogRepository = mock()
     private val currentUserProvider: CurrentUserProvider = mock()
     private val objectMapper = ObjectMapper()
@@ -43,7 +42,7 @@ class AuditLogServiceTest {
             resourceType = AuditResourceType.GROUP,
             resourceId = resourceId,
             beforeState = null,
-            afterState = null
+            afterState = null,
         )
 
         val captor = argumentCaptor<AuditLog>()
@@ -70,7 +69,7 @@ class AuditLogServiceTest {
             resourceType = AuditResourceType.GROUP,
             resourceId = resourceId,
             beforeState = null,
-            afterState = null
+            afterState = null,
         )
 
         val captor = argumentCaptor<AuditLog>()
@@ -90,7 +89,7 @@ class AuditLogServiceTest {
             resourceType = AuditResourceType.EXPENSE,
             resourceId = UUID.randomUUID(),
             beforeState = null,
-            afterState = null
+            afterState = null,
         )
 
         val captor = argumentCaptor<AuditLog>()
@@ -114,7 +113,7 @@ class AuditLogServiceTest {
             resourceType = AuditResourceType.GROUP,
             resourceId = UUID.randomUUID(),
             beforeState = beforeState,
-            afterState = afterState
+            afterState = afterState,
         )
 
         val captor = argumentCaptor<AuditLog>()
@@ -138,7 +137,7 @@ class AuditLogServiceTest {
             resourceType = AuditResourceType.MEMBER,
             resourceId = UUID.randomUUID(),
             beforeState = null,
-            afterState = null
+            afterState = null,
         )
 
         val captor = argumentCaptor<AuditLog>()
@@ -160,7 +159,7 @@ class AuditLogServiceTest {
             resourceType = AuditResourceType.EXPENSE,
             resourceId = UUID.randomUUID(),
             beforeState = null,
-            afterState = null
+            afterState = null,
         )
 
         val captor = argumentCaptor<AuditLog>()

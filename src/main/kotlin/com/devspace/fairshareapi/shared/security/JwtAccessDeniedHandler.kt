@@ -12,13 +12,13 @@ class JwtAccessDeniedHandler : AccessDeniedHandler {
     override fun handle(
         request: HttpServletRequest,
         response: HttpServletResponse,
-        accessDeniedException: AccessDeniedException
+        accessDeniedException: AccessDeniedException,
     ) {
         JsonResponseWriter.writeError(
             status = HttpStatus.FORBIDDEN,
             response = response,
             code = "ACCESS_DENIED",
-            message = "Access denied"
+            message = "Access denied",
         )
     }
 }

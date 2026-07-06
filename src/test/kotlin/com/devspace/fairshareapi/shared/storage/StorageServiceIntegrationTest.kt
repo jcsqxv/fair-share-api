@@ -20,19 +20,19 @@ import software.amazon.awssdk.services.s3.S3Client
 import software.amazon.awssdk.services.s3.model.HeadObjectRequest
 import software.amazon.awssdk.services.s3.model.NoSuchKeyException
 import software.amazon.awssdk.services.s3.presigner.S3Presigner
-import java.util.*
+import java.util.UUID
 
 @Testcontainers
 class StorageServiceIntegrationTest {
-
     companion object {
         private const val BUCKET = "test-bucket"
         private const val PRESIGNED_URL_EXPIRY_MINS = 60L
 
         @Container
         @JvmStatic
-        val localStack: LocalStackContainer? = LocalStackContainer(DockerImageName.parse("localstack/localstack:3"))
-            .withServices(S3)
+        val localStack: LocalStackContainer? =
+            LocalStackContainer(DockerImageName.parse("localstack/localstack:3"))
+                .withServices(S3)
     }
 
     private lateinit var s3Client: S3Client
@@ -41,23 +41,28 @@ class StorageServiceIntegrationTest {
 
     @BeforeEach
     fun setup() {
-        val credentials = StaticCredentialsProvider.create(
-            AwsBasicCredentials.create(localStack?.accessKey, localStack?.secretKey)
-        )
+        val credentials =
+            StaticCredentialsProvider.create(
+                AwsBasicCredentials.create(localStack?.accessKey, localStack?.secretKey),
+            )
         val region = Region.of(localStack?.region)
         val endpoint = localStack?.getEndpointOverride(S3)
 
-        s3Client = S3Client.builder()
-            .endpointOverride(endpoint)
-            .region(region)
-            .credentialsProvider(credentials)
-            .build()
+        s3Client =
+            S3Client
+                .builder()
+                .endpointOverride(endpoint)
+                .region(region)
+                .credentialsProvider(credentials)
+                .build()
 
-        s3Presigner = S3Presigner.builder()
-            .endpointOverride(endpoint)
-            .region(region)
-            .credentialsProvider(credentials)
-            .build()
+        s3Presigner =
+            S3Presigner
+                .builder()
+                .endpointOverride(endpoint)
+                .region(region)
+                .credentialsProvider(credentials)
+                .build()
 
         s3Client.createBucket { it.bucket(BUCKET) }
 
@@ -148,7 +153,13 @@ class StorageServiceIntegrationTest {
         storageService.delete(key)
 
         assertThrows<NoSuchKeyException> {
-            s3Client.headObject(HeadObjectRequest.builder().bucket(BUCKET).key(key).build())
+            s3Client.headObject(
+                HeadObjectRequest
+                    .builder()
+                    .bucket(BUCKET)
+                    .key(key)
+                    .build(),
+            )
         }
     }
 }

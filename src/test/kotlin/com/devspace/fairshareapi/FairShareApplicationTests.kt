@@ -10,8 +10,7 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
 @SpringBootTest
-class FairShareApplicationTests: BaseIntegrationTest() {
-
+class FairShareApplicationTests : BaseIntegrationTest() {
     @Autowired
     private lateinit var dataSource: DataSource
 
@@ -34,14 +33,14 @@ class FairShareApplicationTests: BaseIntegrationTest() {
 
     @Test
     fun `flyway migrations are applied`() {
-        val tableExists = jdbcTemplate.queryForObject<Int>(
-            """
-            SELECT COUNT(*) 
-            FROM information_schema.tables 
-            WHERE UPPER(table_name) = 'FLYWAY_SCHEMA_HISTORY'
-            """.trimIndent()
-        )
+        val tableExists =
+            jdbcTemplate.queryForObject<Int>(
+                """
+                SELECT COUNT(*) 
+                FROM information_schema.tables 
+                WHERE UPPER(table_name) = 'FLYWAY_SCHEMA_HISTORY'
+                """.trimIndent(),
+            )
         assertTrue(tableExists!! > 0, "Flyway schema history table should exist")
     }
-
 }

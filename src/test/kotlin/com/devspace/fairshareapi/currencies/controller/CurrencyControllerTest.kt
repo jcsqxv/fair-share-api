@@ -1,6 +1,5 @@
 package com.devspace.fairshareapi.currencies.controller
 
-
 import com.devspace.fairshareapi.currencies.config.Currency
 import com.devspace.fairshareapi.currencies.service.ExchangeRateService
 import com.devspace.fairshareapi.shared.exception.GlobalExceptionHandler
@@ -26,7 +25,6 @@ import org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPat
 @AutoConfigureMockMvc(addFilters = false)
 @Import(GlobalExceptionHandler::class, CurrencyControllerTest.TestSecurityConfig::class)
 class CurrencyControllerTest {
-
     @Autowired
     lateinit var mockMvc: MockMvc
 
@@ -40,46 +38,48 @@ class CurrencyControllerTest {
     class TestSecurityConfig {
         @Bean
         @Order(1)
-        fun testSecurityFilterChain(http: HttpSecurity): SecurityFilterChain {
-            return http
+        fun testSecurityFilterChain(http: HttpSecurity): SecurityFilterChain =
+            http
                 .securityMatcher("/api/v1/currencies/**")
                 .csrf { it.disable() }
                 .authorizeHttpRequests { it.anyRequest().permitAll() }
                 .build()
-        }
     }
 
     @Test
     fun `getSupportedCurrencies returns 200 with currency list`() {
-        val currencies = listOf(
-            Currency(code = "USD", name = "US Dollar", country = "United States"),
-            Currency(code = "GHS", name = "Ghanaian Cedi", country = "Ghana")
-        )
+        val currencies =
+            listOf(
+                Currency(code = "USD", name = "US Dollar", country = "United States"),
+                Currency(code = "GHS", name = "Ghanaian Cedi", country = "Ghana"),
+            )
         whenever(currencyService.getSupportedCurrencies()).thenReturn(currencies)
 
-        mockMvc.get("/api/v1/currencies/supported") {
-            accept(MediaType.APPLICATION_JSON)
-        }.andExpect {
-            status { isOk() }
-            content { contentType(MediaType.APPLICATION_JSON) }
-            jsonPath("$[0].code") { value("USD") }
-            jsonPath("$[0].name") { value("US Dollar") }
-            jsonPath("$[0].country") { value("United States") }
-            jsonPath("$[1].code") { value("GHS") }
-            jsonPath("$").isArray()
-        }
+        mockMvc
+            .get("/api/v1/currencies/supported") {
+                accept(MediaType.APPLICATION_JSON)
+            }.andExpect {
+                status { isOk() }
+                content { contentType(MediaType.APPLICATION_JSON) }
+                jsonPath("$[0].code") { value("USD") }
+                jsonPath("$[0].name") { value("US Dollar") }
+                jsonPath("$[0].country") { value("United States") }
+                jsonPath("$[1].code") { value("GHS") }
+                jsonPath("$").isArray()
+            }
     }
 
     @Test
     fun `getSupportedCurrencies returns empty list when none configured`() {
         whenever(currencyService.getSupportedCurrencies()).thenReturn(emptyList())
 
-        mockMvc.get("/api/v1/currencies/supported") {
-            accept(MediaType.APPLICATION_JSON)
-        }.andExpect {
-            status { isOk() }
-            jsonPath("$") { isArray() }
-            jsonPath("$.length()") { value(0) }
-        }
+        mockMvc
+            .get("/api/v1/currencies/supported") {
+                accept(MediaType.APPLICATION_JSON)
+            }.andExpect {
+                status { isOk() }
+                jsonPath("$") { isArray() }
+                jsonPath("$.length()") { value(0) }
+            }
     }
 }
