@@ -1,5 +1,7 @@
-package com.devspace.fairshareapi.features.notifications.domain
+package com.devspace.fairshareapi.notifications.domain
 
+
+import com.devspace.fairshareapi.shared.UUIDv7
 import jakarta.persistence.*
 import org.springframework.data.annotation.CreatedDate
 import org.springframework.data.jpa.domain.support.AuditingEntityListener
@@ -11,9 +13,8 @@ import java.util.*
 @EntityListeners(AuditingEntityListener::class)
 class Notification(
     @Id
-    @GeneratedValue(strategy = GenerationType.UUID)
     @Column(nullable = false, updatable = false)
-    var id: UUID? = null,
+    var id: UUID = UUIDv7.randomUUID(),
 
     @Column(nullable = false)
     var userId: UUID,

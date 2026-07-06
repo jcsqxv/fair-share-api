@@ -1,7 +1,7 @@
-package com.devspace.fairshareapi.features.notifications.domain
+package com.devspace.fairshareapi.notifications.domain
+
 
 enum class NotificationType {
-    GROUP_INVITATION,
     MEMBER_JOINED,
     MEMBER_LEFT,
     EXPENSE_ADDED,

@@ -1,4 +1,5 @@
-package com.devspace.fairshareapi.features.notifications.domain
+package com.devspace.fairshareapi.notifications.domain
+
 
 enum class ResourceType {
     EXPENSE,
