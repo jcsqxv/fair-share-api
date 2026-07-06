@@ -1,5 +1,8 @@
-package com.devspace.fairshareapi.features.groups.domain
+package com.devspace.fairshareapi.groups.domain
 
+
+import com.devspace.fairshareapi.shared.UUIDv7
+import com.devspace.fairshareapi.users.domain.User
 import jakarta.persistence.*
 import org.springframework.data.annotation.CreatedDate
 import org.springframework.data.annotation.LastModifiedDate
@@ -13,40 +16,33 @@ import java.util.*
 @EntityListeners(AuditingEntityListener::class)
 class Group(
     @Id
-    @GeneratedValue(strategy = GenerationType.UUID)
     @Column(nullable = false, updatable = false)
-    var id: UUID? = null,
+    val id: UUID = UUIDv7.randomUUID(),
 
     @Column(nullable = false, length = 80)
     var name: String,
 
-    @Column(length = 300)
+    @Column(columnDefinition = "TEXT")
     var description: String? = null,
 
     @Column(nullable = false, length = 3)
     var currency: String,
 
-    @Column(nullable = false)
     @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 50)
     var status: GroupStatus = GroupStatus.ACTIVE,
 
     var endDate: LocalDate? = null,
 
-    @Column(nullable = false, length = 6)
-    var inviteCode: String,
-
-    @Column(nullable = false)
-    var inviteLinkToken: String, // Hashed token
-
-    @Column(nullable = false)
-    var createdBy: UUID,
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "created_by", nullable = false, updatable = false)
+    val createdBy: User,
 
     @CreatedDate
     @Column(nullable = false, updatable = false)
-    var createdAt: Instant? = null,
+    var createdAt: Instant = Instant.now(),
 
     @LastModifiedDate
     @Column(nullable = false)
-    var updatedAt: Instant? = null
-
+    var updatedAt: Instant = Instant.now()
 )
