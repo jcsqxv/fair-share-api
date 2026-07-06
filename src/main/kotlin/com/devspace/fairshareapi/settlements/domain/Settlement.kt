@@ -1,0 +1,76 @@
+package com.devspace.fairshareapi.settlements.domain
+
+
+import com.devspace.fairshareapi.groups.domain.Group
+import com.devspace.fairshareapi.shared.UUIDv7
+import com.devspace.fairshareapi.users.domain.User
+import jakarta.persistence.*
+import org.springframework.data.annotation.CreatedDate
+import org.springframework.data.jpa.domain.support.AuditingEntityListener
+import java.time.Instant
+import java.time.LocalDate
+import java.util.*
+
+@Entity
+@Table(name = "settlements")
+@EntityListeners(AuditingEntityListener::class)
+class Settlement(
+    @Id
+    @Column(nullable = false, updatable = false)
+    var id: UUID = UUIDv7.randomUUID(),
+
+    @Column(name = "group_id", nullable = false)
+    var groupId: UUID,
+
+    @Column(name = "payer_id", nullable = false)
+    var payerId: UUID,
+
+    @Column(name = "recipient_id", nullable = false)
+    var recipientId: UUID,
+
+    @Column(nullable = false)
+    var amount: Long,
+
+    @Column(nullable = false)
+    @Enumerated(EnumType.STRING)
+    var status: SettlementStatus = SettlementStatus.PENDING,
+
+    @Column(nullable = false)
+    @Enumerated(EnumType.STRING)
+    var proofType: ProofType,
+
+    var proofImageUrl: String? = null,
+
+    @Column(length = 200)
+    var proofReference: String? = null,
+
+    @Column(columnDefinition = "TEXT")
+    var note: String? = null,
+
+    @Column(length = 500)
+    var disputeReason: String? = null,
+
+    @Column(nullable = false)
+    var settledAt: LocalDate = LocalDate.now(),
+
+    @CreatedDate
+    @Column(nullable = false, updatable = false)
+    var createdAt: Instant = Instant.now(),
+
+    var resolvedAt: Instant? = null
+
+) {
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "group_id", insertable = false, updatable = false)
+    lateinit var group: Group
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "payer_id", insertable = false, updatable = false)
+    lateinit var payer: User
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "recipient_id", insertable = false, updatable = false)
+    lateinit var recipient: User
+
+}

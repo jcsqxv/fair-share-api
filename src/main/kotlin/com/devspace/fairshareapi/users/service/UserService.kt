@@ -1,0 +1,75 @@
+package com.devspace.fairshareapi.users.service
+
+
+import com.devspace.fairshareapi.currencies.service.ExchangeRateService
+import com.devspace.fairshareapi.shared.exception.UnauthorizedException
+import com.devspace.fairshareapi.shared.security.CurrentUserProvider
+import com.devspace.fairshareapi.users.domain.User
+import com.devspace.fairshareapi.users.dto.UpdateAccountRequest
+import com.devspace.fairshareapi.users.dto.UserDetailDTO
+import com.devspace.fairshareapi.users.repository.UserRepository
+import org.slf4j.LoggerFactory
+import org.springframework.stereotype.Service
+import org.springframework.transaction.annotation.Transactional
+import java.util.*
+
+@Service
+class UserService(
+    private val userRepository: UserRepository,
+    private val exchangeRateService: ExchangeRateService,
+    private val currentUserProvider: CurrentUserProvider
+) {
+    private val logger = LoggerFactory.getLogger(this::class.java)
+
+    fun getAuthenticatedUser(): User {
+        val authenticatedUserId = currentUserProvider.getAuthenticatedUserId() ?: throw UnauthorizedException()
+        return userRepository.getReferenceById(authenticatedUserId)
+    }
+
+    fun getAuthenticatedUserId(): UUID {
+        return currentUserProvider.getAuthenticatedUserId() ?: throw UnauthorizedException()
+    }
+
+    @Transactional(readOnly = true)
+    fun getAccountDetails(): UserDetailDTO {
+        val user = getAuthenticatedUser()
+        val providers = userRepository.getLinkedProvidersByUserId(user.id)
+        return UserDetailDTO(user, providers)
+    }
+
+    @Transactional
+    fun updateAccount(request: UpdateAccountRequest): UserDetailDTO {
+        val user = getAuthenticatedUser()
+
+        val hasUpdates = listOf(request.displayName, request.avatarUrl, request.defaultCurrency).any { it != null }
+        if (!hasUpdates) {
+            val providers = userRepository.getLinkedProvidersByUserId(user.id)
+            return UserDetailDTO(user, providers)
+        }
+
+        var profileUpdated = false
+        user.apply {
+            request.displayName?.let { 
+                displayName = it.trim() 
+                profileUpdated = true
+            }
+            request.avatarUrl?.let { 
+                avatarUrl = it.trim() 
+                profileUpdated = true
+            }
+            request.defaultCurrency?.let {
+                val normalizedCurrencyCode = it.trim().uppercase()
+                exchangeRateService.validateCurrencyCode(normalizedCurrencyCode)
+                defaultCurrency = normalizedCurrencyCode
+            }
+        }
+
+        if (profileUpdated) {
+            user.profileLastUpdatedBy = "USER"
+        }
+
+        val updatedUser = userRepository.save(user)
+        val providers = userRepository.getLinkedProvidersByUserId(user.id)
+        return UserDetailDTO(updatedUser, providers)
+    }
+}

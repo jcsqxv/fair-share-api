@@ -1,0 +1,13 @@
+package com.devspace.fairshareapi.shared.exception
+
+open class BadRequestException(val code: String, message: String) : RuntimeException(message)
+
+class BusinessRuleException(message: String) : BadRequestException("BUSINESS_RULE_VIOLATION", message)
+
+class ArchivedGroupException(id: Any) : BadRequestException("GROUP_ARCHIVED", "Group with ID $id is archived and cannot be modified")
+
+class UnsupportedCurrencyException(currency: String) : BadRequestException("UNSUPPORTED_CURRENCY", "Currency '$currency' is not supported")
+
+class InvalidInviteException(reason: String) : BadRequestException("INVALID_INVITE", reason)
+
+class GroupNotActiveException(id: Any) : BadRequestException("GROUP_NOT_ACTIVE", "Group with ID $id is not active")
