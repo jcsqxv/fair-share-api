@@ -85,7 +85,8 @@ class GroupService(
         }
 
         val group = groupRepository.findByIdWithCreatedBy(groupId) ?: throw GroupNotFoundException(groupId)
-        validateAdminAccess(groupId, userId)
+        val activeMembers = getActiveGroupMembers(groupId)
+        validateAdminFromMembers(activeMembers, userId)
         validateGroupStatus(group.status, GroupStatus.ACTIVE)
 
         val beforeSnapshot = group.toSnapshot()
@@ -97,7 +98,7 @@ class GroupService(
         val updatedGroup = groupRepository.save(group)
         auditLog(group, AuditAction.GROUP_UPDATED, beforeSnapshot, updatedGroup.toSnapshot())
 
-        return updatedGroup.toDetailDTO(getActiveGroupMembers(groupId))
+        return updatedGroup.toDetailDTO(activeMembers)
     }
 
     @Transactional
@@ -108,6 +109,68 @@ class GroupService(
     @Transactional
     fun reactivateGroup(groupId: UUID) {
         updateGroupStatus(groupId, GroupStatus.ARCHIVED, GroupStatus.ACTIVE, AuditAction.GROUP_REACTIVATED)
+    }
+
+    @Transactional(readOnly = true)
+    fun getGroupMembers(groupId: UUID): List<GroupMemberDTO> {
+        val userId = userService.getAuthenticatedUserId()
+
+        val allMembers = groupMemberRepository.findAllWithUserByGroupIdSorted(groupId)
+
+        val isActiveMember = allMembers.any { it.user.id == userId && it.status == MemberStatus.ACTIVE }
+        if (!isActiveMember) {
+            throw UnauthorizedException("You are not an active member of this group.")
+        }
+
+        return allMembers.map { it.toDTO() }
+    }
+
+    @Transactional
+    fun updateMemberRole(groupId: UUID, targetUserId: UUID, request: UpdateMemberRoleRequest): GroupMemberDTO {
+        val callerId = userService.getAuthenticatedUserId()
+
+        val group = groupRepository.findById(groupId).orElseThrow { GroupNotFoundException(groupId) }
+        validateGroupStatus(group.status, GroupStatus.ACTIVE)
+
+        val activeMembers = getActiveGroupMembers(groupId)
+
+        // 1. Validate caller is an active ADMIN
+        val callerMember = activeMembers.find { it.user.id == callerId }
+            ?: throw UnauthorizedException("You are not an active member of this group.")
+        if (callerMember.role != MemberRole.ADMIN) {
+            throw UnauthorizedException("Admin access required to modify group details.")
+        }
+
+        // 2. Validate target is an active member
+        val targetMember = activeMembers.find { it.user.id == targetUserId }
+            ?: throw BusinessRuleException("User is not an active member of this group.")
+
+        if (targetMember.role == request.role) {
+            return targetMember.toDTO()
+        }
+
+        // 3. Block demoting the last admin
+        if (targetMember.role == MemberRole.ADMIN && request.role == MemberRole.MEMBER) {
+            val adminCount = activeMembers.count { it.role == MemberRole.ADMIN }
+            if (adminCount <= 1) {
+                throw BusinessRuleException("Cannot demote the last admin of the group.")
+            }
+        }
+
+        val beforeSnapshot = mapOf("role" to targetMember.role.name)
+        targetMember.role = request.role
+        val updatedMember = groupMemberRepository.save(targetMember)
+
+        auditLogService.log(
+            groupId = groupId,
+            action = AuditAction.MEMBER_ROLE_CHANGED,
+            resourceType = AuditResourceType.MEMBER,
+            resourceId = targetMember.user.id,
+            beforeState = beforeSnapshot,
+            afterState = mapOf("role" to updatedMember.role.name)
+        )
+
+        return updatedMember.toDTO()
     }
 
     private fun updateGroupStatus(
@@ -135,6 +198,15 @@ class GroupService(
 
     private fun validateAdminAccess(groupId: UUID, userId: UUID) {
         val member = groupMemberRepository.findByGroupIdAndUserIdAndStatus(groupId, userId, MemberStatus.ACTIVE)
+            ?: throw UnauthorizedException("You are not an active member of this group.")
+
+        if (member.role != MemberRole.ADMIN) {
+            throw UnauthorizedException("Admin access required to modify group details.")
+        }
+    }
+
+    private fun validateAdminFromMembers(activeMembers: List<GroupMember>, userId: UUID) {
+        val member = activeMembers.find { it.user.id == userId }
             ?: throw UnauthorizedException("You are not an active member of this group.")
 
         if (member.role != MemberRole.ADMIN) {

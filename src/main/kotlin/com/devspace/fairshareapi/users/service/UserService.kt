@@ -23,7 +23,7 @@ class UserService(
 
     fun getAuthenticatedUser(): User {
         val authenticatedUserId = currentUserProvider.getAuthenticatedUserId() ?: throw UnauthorizedException()
-        return userRepository.getReferenceById(authenticatedUserId)
+        return userRepository.findByIdWithIdentities(authenticatedUserId) ?: throw UnauthorizedException()
     }
 
     fun getAuthenticatedUserId(): UUID {
@@ -33,7 +33,7 @@ class UserService(
     @Transactional(readOnly = true)
     fun getAccountDetails(): UserDetailDTO {
         val user = getAuthenticatedUser()
-        val providers = userRepository.getLinkedProvidersByUserId(user.id)
+        val providers = user.externalIdentities.map { it.providerName }.toSet()
         return UserDetailDTO(user, providers)
     }
 
@@ -43,7 +43,7 @@ class UserService(
 
         val hasUpdates = listOf(request.displayName, request.avatarUrl, request.defaultCurrency).any { it != null }
         if (!hasUpdates) {
-            val providers = userRepository.getLinkedProvidersByUserId(user.id)
+            val providers = user.externalIdentities.map { it.providerName }.toSet()
             return UserDetailDTO(user, providers)
         }
 
@@ -69,7 +69,7 @@ class UserService(
         }
 
         val updatedUser = userRepository.save(user)
-        val providers = userRepository.getLinkedProvidersByUserId(user.id)
+        val providers = updatedUser.externalIdentities.map { it.providerName }.toSet()
         return UserDetailDTO(updatedUser, providers)
     }
 }

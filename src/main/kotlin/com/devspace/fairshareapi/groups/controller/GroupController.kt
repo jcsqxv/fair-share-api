@@ -1,10 +1,7 @@
 package com.devspace.fairshareapi.groups.controller
 
 
-import com.devspace.fairshareapi.groups.dto.CreateGroupRequest
-import com.devspace.fairshareapi.groups.dto.GroupDetailDTO
-import com.devspace.fairshareapi.groups.dto.GroupSummaryDTO
-import com.devspace.fairshareapi.groups.dto.UpdateGroupRequest
+import com.devspace.fairshareapi.groups.dto.*
 import com.devspace.fairshareapi.groups.service.GroupService
 import jakarta.validation.Valid
 import org.springframework.http.HttpStatus
@@ -48,5 +45,19 @@ class GroupController(
     @ResponseStatus(HttpStatus.NO_CONTENT)
     fun reactivateGroup(@PathVariable groupId: UUID) {
         return groupService.reactivateGroup(groupId)
+    }
+
+    @GetMapping("/{groupId}/members")
+    fun getGroupMembers(@PathVariable groupId: UUID): List<GroupMemberDTO> {
+        return groupService.getGroupMembers(groupId)
+    }
+
+    @PatchMapping("/{groupId}/members/{targetUserId}/role")
+    fun updateMemberRole(
+        @PathVariable groupId: UUID,
+        @PathVariable targetUserId: UUID,
+        @Valid @RequestBody request: UpdateMemberRoleRequest
+    ): GroupMemberDTO {
+        return groupService.updateMemberRole(groupId, targetUserId, request)
     }
 }

@@ -205,13 +205,12 @@ class GroupInviteServiceTest {
     fun `join successfully adds user to group and increments use count`() {
         whenever(userService.getAuthenticatedUser()).thenReturn(user)
         whenever(groupInviteRepository.findByCodeAndActiveTrue("test-code")).thenReturn(activeInvite)
-        whenever(groupMemberRepository.existsByGroupIdAndUserIdAndStatus(group.id, user.id, MemberStatus.ACTIVE))
-            .thenReturn(false)
         
+        whenever(groupMemberRepository.findAllWithUserByGroupIdAndStatus(group.id, MemberStatus.ACTIVE))
+            .thenReturn(listOf(adminMember))
+            
         whenever(groupMemberRepository.save(any<GroupMember>())).thenAnswer { it.arguments[0] as GroupMember }
         whenever(groupInviteRepository.save(any<GroupInvite>())).thenAnswer { it.arguments[0] as GroupInvite }
-        whenever(groupMemberRepository.findAllWithUserByGroupIdAndStatus(group.id, MemberStatus.ACTIVE))
-            .thenReturn(listOf(adminMember, GroupMember(group = group, user = user, role = MemberRole.MEMBER, status = MemberStatus.ACTIVE)))
 
         val initialUseCount = activeInvite.useCount
         val result = service.join("test-code")
@@ -249,8 +248,10 @@ class GroupInviteServiceTest {
     fun `join throws MemberAlreadyExistsException if user is already in group`() {
         whenever(userService.getAuthenticatedUser()).thenReturn(user)
         whenever(groupInviteRepository.findByCodeAndActiveTrue("test-code")).thenReturn(activeInvite)
-        whenever(groupMemberRepository.existsByGroupIdAndUserIdAndStatus(group.id, user.id, MemberStatus.ACTIVE))
-            .thenReturn(true)
+        
+        val existingMember = GroupMember(group = group, user = user, role = MemberRole.MEMBER, status = MemberStatus.ACTIVE)
+        whenever(groupMemberRepository.findAllWithUserByGroupIdAndStatus(group.id, MemberStatus.ACTIVE))
+            .thenReturn(listOf(adminMember, existingMember))
 
         assertThrows<MemberAlreadyExistsException> {
             service.join("test-code")

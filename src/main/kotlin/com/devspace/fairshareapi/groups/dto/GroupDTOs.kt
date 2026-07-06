@@ -18,7 +18,7 @@ data class GroupDetailDTO(
     val currency: String,
     val status: GroupStatus,
     val endDate: LocalDate?,
-    val members: List<GroupMemberDTO>,
+    val activeMembers: List<GroupMemberDTO>,
     val createdBy: UserSummaryDTO,
     val createdAt: Instant,
     val updatedAt: Instant
@@ -31,7 +31,7 @@ fun Group.toDetailDTO(activeMembers: List<GroupMember>) = GroupDetailDTO(
     currency = this.currency,
     status = this.status,
     endDate = this.endDate,
-    members = activeMembers.map { it.toDTO() },
+    activeMembers = activeMembers.map { it.toDTO() },
     createdBy = UserSummaryDTO(this.createdBy),
     createdAt = this.createdAt,
     updatedAt = this.updatedAt
@@ -105,3 +105,8 @@ data class UpdateGroupRequest(
     @field:Future(message = "End date must be in the future.")
     val endDate: LocalDate?
 )
+
+data class UpdateMemberRoleRequest(
+    val role: MemberRole
+)
+
