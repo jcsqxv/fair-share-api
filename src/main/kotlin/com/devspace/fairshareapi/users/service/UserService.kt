@@ -47,14 +47,25 @@ class UserService(
             return UserDetailDTO(user, providers)
         }
 
+        var profileUpdated = false
         user.apply {
-            request.displayName?.let { displayName = it.trim() }
-            request.avatarUrl?.let { avatarUrl = it.trim() }
+            request.displayName?.let { 
+                displayName = it.trim() 
+                profileUpdated = true
+            }
+            request.avatarUrl?.let { 
+                avatarUrl = it.trim() 
+                profileUpdated = true
+            }
             request.defaultCurrency?.let {
                 val normalizedCurrencyCode = it.trim().uppercase()
                 exchangeRateService.validateCurrencyCode(normalizedCurrencyCode)
                 defaultCurrency = normalizedCurrencyCode
             }
+        }
+
+        if (profileUpdated) {
+            user.profileLastUpdatedBy = "USER"
         }
 
         val updatedUser = userRepository.save(user)

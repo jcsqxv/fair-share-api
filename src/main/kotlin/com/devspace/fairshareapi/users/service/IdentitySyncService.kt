@@ -22,7 +22,7 @@ import org.springframework.transaction.annotation.Transactional
 @Service
 class IdentitySyncService(
     private val userRepository: UserRepository,
-    @Value("\${app.security.provider-name:keycloak}") private val providerName: String,
+    @Value("\${app.security.provider-name:keycloak}") private val defaultProviderName: String,
     private val externalIdentityRepository: ExternalIdentityRepository
 ) {
 
@@ -35,12 +35,15 @@ class IdentitySyncService(
     @Transactional
     fun syncUser(jwt: Jwt): User {
         val externalSubject = jwt.subject
+        val actualProvider = jwt.getClaimAsString("identity_provider") 
+            ?: jwt.getClaimAsString("idp") 
+            ?: defaultProviderName
 
         val existingIdentity = externalIdentityRepository
-            .findByProviderNameAndExternalSubject(providerName, externalSubject)
+            .findByProviderNameAndExternalSubject(actualProvider, externalSubject)
 
         return if (existingIdentity != null) {
-            syncProfile(existingIdentity.user, jwt)
+            syncProfile(existingIdentity.user, jwt, actualProvider)
         } else {
             val normalizedEmail = extractEmail(jwt)
             val localUser = userRepository.findByEmail(normalizedEmail)
@@ -48,14 +51,14 @@ class IdentitySyncService(
             if (localUser != null) {
                 val identity = ExternalIdentity(
                     user = localUser,
-                    providerName = providerName,
+                    providerName = actualProvider,
                     externalSubject = externalSubject
                 )
                 localUser.addExternalIdentity(identity)
                 // Also update profile in case name/avatar changed during linking
-                syncProfile(localUser, jwt)
+                syncProfile(localUser, jwt, actualProvider)
             } else {
-                provisionUser(jwt, providerName, externalSubject)
+                provisionUser(jwt, actualProvider, externalSubject)
             }
         }
     }
@@ -93,7 +96,7 @@ class IdentitySyncService(
      * Synchronizes mutable profile fields from the JWT to the local user record.
      * Only writes to the database if at least one field has actually changed.
      */
-    private fun syncProfile(user: User, jwt: Jwt): User {
+    private fun syncProfile(user: User, jwt: Jwt, providerName: String): User {
         val tokenEmail = extractEmail(jwt)
         val tokenDisplayName = extractDisplayName(jwt, tokenEmail)
         val tokenAvatarUrl = jwt.getClaimAsString("picture")
@@ -104,13 +107,16 @@ class IdentitySyncService(
             user.email = tokenEmail
             dirty = true
         }
-        if (tokenDisplayName != user.displayName) {
-            user.displayName = tokenDisplayName
-            dirty = true
-        }
-        if (tokenAvatarUrl != null && tokenAvatarUrl != user.avatarUrl) {
-            user.avatarUrl = tokenAvatarUrl
-            dirty = true
+        
+        if (user.profileLastUpdatedBy != "USER") {
+            if (tokenDisplayName != user.displayName) {
+                user.displayName = tokenDisplayName
+                dirty = true
+            }
+            if (tokenAvatarUrl != null && tokenAvatarUrl != user.avatarUrl) {
+                user.avatarUrl = tokenAvatarUrl
+                dirty = true
+            }
         }
 
         if (dirty) {
