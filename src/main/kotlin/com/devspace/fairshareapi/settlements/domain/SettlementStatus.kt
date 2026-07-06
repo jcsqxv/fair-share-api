@@ -1,4 +1,5 @@
-package com.devspace.fairshareapi.features.settlements.domain
+package com.devspace.fairshareapi.settlements.domain
+
 
 enum class SettlementStatus {
     PENDING,

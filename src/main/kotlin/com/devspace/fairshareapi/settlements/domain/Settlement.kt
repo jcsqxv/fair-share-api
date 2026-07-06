@@ -1,9 +1,12 @@
-package com.devspace.fairshareapi.features.settlements.domain
+package com.devspace.fairshareapi.settlements.domain
 
+
+import com.devspace.fairshareapi.groups.domain.Group
+import com.devspace.fairshareapi.shared.UUIDv7
+import com.devspace.fairshareapi.users.domain.User
 import jakarta.persistence.*
 import org.springframework.data.annotation.CreatedDate
 import org.springframework.data.jpa.domain.support.AuditingEntityListener
-import java.math.BigDecimal
 import java.time.Instant
 import java.time.LocalDate
 import java.util.*
@@ -13,21 +16,20 @@ import java.util.*
 @EntityListeners(AuditingEntityListener::class)
 class Settlement(
     @Id
-    @GeneratedValue(strategy = GenerationType.UUID)
     @Column(nullable = false, updatable = false)
-    var id: UUID? = null,
+    var id: UUID = UUIDv7.randomUUID(),
 
-    @Column(nullable = false)
+    @Column(name = "group_id", nullable = false)
     var groupId: UUID,
 
-    @Column(nullable = false)
+    @Column(name = "payer_id", nullable = false)
     var payerId: UUID,
 
-    @Column(nullable = false)
+    @Column(name = "recipient_id", nullable = false)
     var recipientId: UUID,
 
-    @Column(nullable = false, precision = 12, scale = 2)
-    var amount: BigDecimal,
+    @Column(nullable = false)
+    var amount: Long,
 
     @Column(nullable = false)
     @Enumerated(EnumType.STRING)
@@ -42,7 +44,7 @@ class Settlement(
     @Column(length = 200)
     var proofReference: String? = null,
 
-    @Column(length = 300)
+    @Column(columnDefinition = "TEXT")
     var note: String? = null,
 
     @Column(length = 500)
@@ -53,8 +55,22 @@ class Settlement(
 
     @CreatedDate
     @Column(nullable = false, updatable = false)
-    var createdAt: Instant? = null,
+    var createdAt: Instant = Instant.now(),
 
     var resolvedAt: Instant? = null
 
-)
+) {
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "group_id", insertable = false, updatable = false)
+    lateinit var group: Group
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "payer_id", insertable = false, updatable = false)
+    lateinit var payer: User
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "recipient_id", insertable = false, updatable = false)
+    lateinit var recipient: User
+
+}
