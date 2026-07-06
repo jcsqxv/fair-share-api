@@ -1,5 +1,7 @@
-package com.devspace.fairshareapi.features.account.domain
+package com.devspace.fairshareapi.users.domain
 
+
+import com.devspace.fairshareapi.shared.UUIDv7
 import jakarta.persistence.*
 import org.springframework.data.annotation.CreatedDate
 import org.springframework.data.jpa.domain.support.AuditingEntityListener
@@ -11,25 +13,32 @@ import java.util.*
 @EntityListeners(AuditingEntityListener::class)
 class User(
     @Id
-    @GeneratedValue(strategy = GenerationType.UUID)
     @Column(nullable = false, updatable = false)
-    var id: UUID? = null,
+    val id: UUID = UUIDv7.randomUUID(),
 
-    @Column(nullable = false)
+    @Column(nullable = false, unique = true, length = 255)
     var email: String,
-
-    var passwordHash: String? = null,
 
     @Column(nullable = false, length = 60)
     var displayName: String,
 
+    @Column(length = 255)
     var avatarUrl: String? = null,
 
     @Column(nullable = false, length = 3)
     var defaultCurrency: String = "USD",
 
+    @Column(length = 50)
+    var profileLastUpdatedBy: String? = null,
+
+    @OneToMany(mappedBy = "user", cascade = [CascadeType.ALL], orphanRemoval = true)
+    val externalIdentities: MutableSet<ExternalIdentity> = mutableSetOf(),
+
     @CreatedDate
     @Column(nullable = false, updatable = false)
-    var createdAt: Instant? = null
-
-)
+    var createdAt: Instant = Instant.now()
+) {
+    fun addExternalIdentity(identity: ExternalIdentity) {
+        externalIdentities.add(identity)
+    }
+}
