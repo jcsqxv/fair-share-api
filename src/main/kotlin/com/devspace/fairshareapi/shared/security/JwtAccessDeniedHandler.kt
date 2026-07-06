@@ -1,6 +1,5 @@
-package com.devspace.fairshareapi.core.security.jwt
+package com.devspace.fairshareapi.shared.security
 
-import com.devspace.fairshareapi.core.security.JsonResponseWriter
 import jakarta.servlet.http.HttpServletRequest
 import jakarta.servlet.http.HttpServletResponse
 import org.springframework.http.HttpStatus
