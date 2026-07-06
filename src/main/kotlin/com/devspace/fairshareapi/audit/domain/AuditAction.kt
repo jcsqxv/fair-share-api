@@ -1,4 +1,5 @@
-package com.devspace.fairshareapi.core.audit.domain
+package com.devspace.fairshareapi.audit.domain
+
 
 enum class AuditAction {
     EXPENSE_CREATED,
@@ -8,7 +9,6 @@ enum class AuditAction {
     SETTLEMENT_CONFIRMED,
     SETTLEMENT_DISPUTED,
     SETTLEMENT_CANCELLED,
-    MEMBER_INVITED,
     MEMBER_JOINED,
     MEMBER_LEFT,
     MEMBER_REMOVED,
@@ -16,5 +16,8 @@ enum class AuditAction {
     GROUP_CREATED,
     GROUP_UPDATED,
     GROUP_ARCHIVED,
-    GROUP_REACTIVATED
+    GROUP_REACTIVATED,
+    INVITE_CREATED,
+    INVITE_DEACTIVATED,
+    INVITE_DELETED
 }

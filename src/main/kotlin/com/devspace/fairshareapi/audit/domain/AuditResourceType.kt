@@ -1,8 +1,10 @@
-package com.devspace.fairshareapi.core.audit.domain
+package com.devspace.fairshareapi.audit.domain
+
 
 enum class AuditResourceType {
     EXPENSE,
     SETTLEMENT,
     GROUP,
-    MEMBER
+    MEMBER,
+    INVITE
 }
