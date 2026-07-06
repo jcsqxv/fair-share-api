@@ -1,8 +1,10 @@
-package com.devspace.fairshareapi.core.currency
+package com.devspace.fairshareapi.currencies.service
 
-import com.devspace.fairshareapi.core.currency.service.ExchangeRateCacheService
-import com.devspace.fairshareapi.core.currency.service.ExchangeRateService
-import com.devspace.fairshareapi.core.exception.ServiceUnavailableException
+
+import com.devspace.fairshareapi.currencies.config.Currency
+import com.devspace.fairshareapi.currencies.config.CurrencyProperties
+import com.devspace.fairshareapi.currencies.dto.ExchangeRateResponse
+import com.devspace.fairshareapi.shared.exception.ServiceUnavailableException
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test

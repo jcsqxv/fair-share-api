@@ -1,16 +1,16 @@
-package com.devspace.fairshareapi.core.currency
+package com.devspace.fairshareapi.currencies.controller
 
-import com.devspace.fairshareapi.core.currency.service.ExchangeRateService
-import com.devspace.fairshareapi.core.exception.GlobalExceptionHandler
-import com.devspace.fairshareapi.core.security.jwt.JwtAuthenticationFilter
+
+import com.devspace.fairshareapi.currencies.config.Currency
+import com.devspace.fairshareapi.currencies.service.ExchangeRateService
+import com.devspace.fairshareapi.shared.exception.GlobalExceptionHandler
+import com.devspace.fairshareapi.users.service.IdentitySyncService
 import org.junit.jupiter.api.Test
 import org.mockito.kotlin.whenever
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest
 import org.springframework.context.annotation.Bean
-import org.springframework.context.annotation.ComponentScan
-import org.springframework.context.annotation.FilterType
 import org.springframework.context.annotation.Import
 import org.springframework.core.annotation.Order
 import org.springframework.http.MediaType
@@ -22,13 +22,7 @@ import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.get
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath
 
-@WebMvcTest(
-    controllers = [CurrencyController::class],
-    excludeFilters = [ComponentScan.Filter(
-        type = FilterType.ASSIGNABLE_TYPE,
-        classes = [JwtAuthenticationFilter::class]
-    )]
-)
+@WebMvcTest(controllers = [CurrencyController::class])
 @AutoConfigureMockMvc(addFilters = false)
 @Import(GlobalExceptionHandler::class, CurrencyControllerTest.TestSecurityConfig::class)
 class CurrencyControllerTest {
@@ -38,6 +32,9 @@ class CurrencyControllerTest {
 
     @MockitoBean
     lateinit var currencyService: ExchangeRateService
+
+    @MockitoBean
+    lateinit var identitySyncService: IdentitySyncService
 
     @EnableWebSecurity
     class TestSecurityConfig {
