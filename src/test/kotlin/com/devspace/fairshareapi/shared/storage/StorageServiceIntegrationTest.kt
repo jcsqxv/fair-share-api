@@ -1,8 +1,7 @@
-package com.devspace.fairshareapi.core.storage
+package com.devspace.fairshareapi.shared.storage
 
-import com.devspace.fairshareapi.core.exception.FileTooLargeException
-import com.devspace.fairshareapi.core.exception.UnsupportedFileTypeException
-import com.devspace.fairshareapi.core.storage.service.StorageService
+import com.devspace.fairshareapi.shared.exception.FileTooLargeException
+import com.devspace.fairshareapi.shared.exception.UnsupportedFileTypeException
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach

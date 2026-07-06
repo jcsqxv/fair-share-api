@@ -1,14 +1,13 @@
-package com.devspace.fairshareapi.core.exception
+package com.devspace.fairshareapi.shared.exception
 
-import com.devspace.fairshareapi.core.security.jwt.JwtAuthenticationFilter
-import com.devspace.fairshareapi.core.security.jwt.JwtTokenProvider
+
+import com.devspace.fairshareapi.groups.service.GroupService
+import com.devspace.fairshareapi.users.service.IdentitySyncService
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.TestConfiguration
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest
 import org.springframework.context.annotation.Bean
-import org.springframework.context.annotation.ComponentScan
-import org.springframework.context.annotation.FilterType
 import org.springframework.context.annotation.Import
 import org.springframework.core.annotation.Order
 import org.springframework.http.MediaType
@@ -22,31 +21,28 @@ import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RestController
 
-@WebMvcTest(
-    controllers = [GlobalExceptionHandlerTest.TestController::class], excludeFilters = [
-        ComponentScan.Filter(
-            type = FilterType.ASSIGNABLE_TYPE,
-            classes = [JwtAuthenticationFilter::class]
-        )
-    ]
-)
+@WebMvcTest(controllers = [GlobalExceptionHandlerTest.TestController::class])
 @Import(
     GlobalExceptionHandler::class,
     GlobalExceptionHandlerTest.TestSecurityConfig::class
 )
 class GlobalExceptionHandlerTest {
 
-    @MockitoBean
-    lateinit var jwtTokenProvider: JwtTokenProvider
-
     @Autowired
     lateinit var mockMvc: MockMvc
+
+    @MockitoBean
+    lateinit var groupService: GroupService
+
+    @MockitoBean
+    lateinit var identitySyncService: IdentitySyncService
 
     @RestController
     @RequestMapping("/test")
     class TestController {
+        val testId = java.util.UUID.fromString("123e4567-e89b-12d3-a456-426614174000")
         @GetMapping("/not-found")
-        fun notFound(): String = throw GroupNotFoundException()
+        fun notFound(): String = throw GroupNotFoundException(testId)
 
         @GetMapping("/business-rule")
         fun businessRule(): String = throw BusinessRuleException(message = "Cannot perform this action")
@@ -80,7 +76,7 @@ class GlobalExceptionHandlerTest {
             status { isNotFound() }
             content { contentType(MediaType.APPLICATION_JSON) }
             jsonPath("$.error.code") { value("GROUP_NOT_FOUND") }
-            jsonPath("$.error.message") { value("Group not found") }
+            jsonPath("$.error.message") { value("Group with ID 123e4567-e89b-12d3-a456-426614174000 not found") }
         }
     }
 
