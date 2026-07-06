@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches-ignore:
+    branches:
       - main
       - develop
   pull_request:
@@ -14,7 +14,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ github.head_ref || github.ref_name }}
   cancel-in-progress: true
 
 jobs:
@@ -37,10 +37,5 @@ jobs:
       - name: Configure Testcontainers reuse
         run: echo "testcontainers.reuse.enable=true" >> ~/.testcontainers.properties
 
-      - name: Compile
-        if: github.event_name == 'push'
-        run: ./gradlew classes --no-daemon
-
       - name: Build and Test
-        if: github.event_name == 'pull_request'
         run: ./gradlew build --no-daemon
