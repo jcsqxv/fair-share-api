@@ -9,6 +9,7 @@ import com.devspace.fairshareapi.groups.domain.*
 import com.devspace.fairshareapi.groups.dto.CreateGroupRequest
 import com.devspace.fairshareapi.groups.dto.GroupSummaryDTO
 import com.devspace.fairshareapi.groups.dto.UpdateGroupRequest
+import com.devspace.fairshareapi.groups.dto.UpdateMemberRoleRequest
 import com.devspace.fairshareapi.groups.repository.GroupMemberRepository
 import com.devspace.fairshareapi.groups.repository.GroupRepository
 import com.devspace.fairshareapi.shared.exception.BusinessRuleException
@@ -57,8 +58,8 @@ class GroupServiceTest {
         assertThat(result.id).isEqualTo(savedGroup.id)
         assertThat(result.name).isEqualTo(savedGroup.name)
         assertThat(result.currency).isEqualTo(savedGroup.currency)
-        assertThat(result.members).hasSize(1)
-        assertThat(result.members.first().displayName).isEqualTo(owner.displayName)
+        assertThat(result.activeMembers).hasSize(1)
+        assertThat(result.activeMembers.first().displayName).isEqualTo(owner.displayName)
         assertThat(result.createdBy.displayName).isEqualTo(owner.displayName)
         verify(auditLogService).log(
             eq(savedGroup.id),
@@ -89,7 +90,7 @@ class GroupServiceTest {
 
         val result = service.createGroup(buildRequest())
 
-        assertThat(result.members.first().role).isEqualTo(MemberRole.ADMIN)
+        assertThat(result.activeMembers.first().role).isEqualTo(MemberRole.ADMIN)
     }
 
     @Test
@@ -129,7 +130,7 @@ class GroupServiceTest {
         val result = service.getGroup(group.id)
 
         assertThat(result.id).isEqualTo(group.id)
-        assertThat(result.members).hasSize(1)
+        assertThat(result.activeMembers).hasSize(1)
     }
 
     @Test
@@ -301,6 +302,127 @@ class GroupServiceTest {
 
         assertThrows<BusinessRuleException> {
             service.reactivateGroup(group.id)
+        }
+    }
+
+    @Test
+    fun `getGroupMembers returns all sorted members for active member caller`() {
+        val group = buildGroup()
+        val member1 = buildGroupMember(group, MemberRole.ADMIN, owner)
+        val member2 = buildGroupMember(group, MemberRole.MEMBER, buildUser()).apply { status = MemberStatus.LEFT }
+
+        whenever(groupMemberRepository.findAllWithUserByGroupIdSorted(group.id))
+            .thenReturn(listOf(member1, member2))
+
+        val result = service.getGroupMembers(group.id)
+
+        assertThat(result).hasSize(2)
+        assertThat(result[0].userId).isEqualTo(member1.user.id)
+        assertThat(result[1].userId).isEqualTo(member2.user.id)
+    }
+
+    @Test
+    fun `getGroupMembers throws UnauthorizedException if caller is not active member`() {
+        val group = buildGroup()
+        val leftMember = buildGroupMember(group, MemberRole.MEMBER, owner).apply { status = MemberStatus.LEFT }
+
+        whenever(groupMemberRepository.findAllWithUserByGroupIdSorted(group.id))
+            .thenReturn(listOf(leftMember))
+
+        assertThrows<UnauthorizedException> {
+            service.getGroupMembers(group.id)
+        }
+    }
+
+    @Test
+    fun `updateMemberRole allows admin to promote active member`() {
+        val group = buildGroup()
+        val caller = buildGroupMember(group, MemberRole.ADMIN, owner)
+        val targetUser = buildUser()
+        val targetMember = buildGroupMember(group, MemberRole.MEMBER, targetUser)
+
+        whenever(groupRepository.findById(group.id)).thenReturn(Optional.of(group))
+        whenever(groupMemberRepository.findAllWithUserByGroupIdAndStatus(eq(group.id), eq(MemberStatus.ACTIVE)))
+            .thenReturn(listOf(caller, targetMember))
+        whenever(groupMemberRepository.save(any<GroupMember>())).thenAnswer { it.arguments[0] as GroupMember }
+
+        val request = UpdateMemberRoleRequest(role = MemberRole.ADMIN)
+        val result = service.updateMemberRole(group.id, targetUser.id, request)
+
+        assertThat(result.role).isEqualTo(MemberRole.ADMIN)
+        verify(groupMemberRepository).save(anyOrNull())
+        verify(auditLogService).log(eq(group.id), eq(AuditAction.MEMBER_ROLE_CHANGED), eq(AuditResourceType.MEMBER), eq(targetUser.id), anyOrNull(), anyOrNull())
+    }
+
+    @Test
+    fun `updateMemberRole allows admin to demote another admin when multiple admins exist`() {
+        val group = buildGroup()
+        val caller = buildGroupMember(group, MemberRole.ADMIN, owner)
+        val targetUser = buildUser()
+        val targetMember = buildGroupMember(group, MemberRole.ADMIN, targetUser)
+
+        whenever(groupRepository.findById(group.id)).thenReturn(Optional.of(group))
+        whenever(groupMemberRepository.findAllWithUserByGroupIdAndStatus(eq(group.id), eq(MemberStatus.ACTIVE)))
+            .thenReturn(listOf(caller, targetMember))
+        whenever(groupMemberRepository.save(any<GroupMember>())).thenAnswer { it.arguments[0] as GroupMember }
+
+        val request = UpdateMemberRoleRequest(role = MemberRole.MEMBER)
+        val result = service.updateMemberRole(group.id, targetUser.id, request)
+
+        assertThat(result.role).isEqualTo(MemberRole.MEMBER)
+        verify(groupMemberRepository).save(anyOrNull())
+        verify(auditLogService).log(eq(group.id), eq(AuditAction.MEMBER_ROLE_CHANGED), eq(AuditResourceType.MEMBER), eq(targetUser.id), anyOrNull(), anyOrNull())
+    }
+
+    @Test
+    fun `updateMemberRole prevents demoting last admin`() {
+        val group = buildGroup()
+        val caller = buildGroupMember(group, MemberRole.ADMIN, owner)
+
+        whenever(groupRepository.findById(group.id)).thenReturn(Optional.of(group))
+        whenever(groupMemberRepository.findAllWithUserByGroupIdAndStatus(eq(group.id), eq(MemberStatus.ACTIVE)))
+            .thenReturn(listOf(caller))
+
+        val request = UpdateMemberRoleRequest(role = MemberRole.MEMBER)
+        
+        val ex = assertThrows<BusinessRuleException> {
+            service.updateMemberRole(group.id, owner.id, request)
+        }
+        assertThat(ex.message).contains("Cannot demote the last admin")
+        verify(groupMemberRepository, never()).save(anyOrNull())
+    }
+    
+    @Test
+    fun `updateMemberRole prevents changing role of non-active member`() {
+        val group = buildGroup()
+        val caller = buildGroupMember(group, MemberRole.ADMIN, owner)
+        val targetUser = buildUser()
+
+        whenever(groupRepository.findById(group.id)).thenReturn(Optional.of(group))
+        whenever(groupMemberRepository.findAllWithUserByGroupIdAndStatus(eq(group.id), eq(MemberStatus.ACTIVE)))
+            .thenReturn(listOf(caller))
+
+        val request = UpdateMemberRoleRequest(role = MemberRole.ADMIN)
+        
+        val ex = assertThrows<BusinessRuleException> {
+            service.updateMemberRole(group.id, targetUser.id, request)
+        }
+        assertThat(ex.message).contains("User is not an active member")
+    }
+
+    @Test
+    fun `updateMemberRole throws UnauthorizedException for non-admin caller`() {
+        val group = buildGroup()
+        val caller = buildGroupMember(group, MemberRole.MEMBER, owner)
+        val targetUser = buildUser()
+
+        whenever(groupRepository.findById(group.id)).thenReturn(Optional.of(group))
+        whenever(groupMemberRepository.findAllWithUserByGroupIdAndStatus(eq(group.id), eq(MemberStatus.ACTIVE)))
+            .thenReturn(listOf(caller))
+
+        val request = UpdateMemberRoleRequest(role = MemberRole.ADMIN)
+        assertThrows<UnauthorizedException> {
+            service.updateMemberRole(group.id, targetUser.id, request)
         }
     }
 
