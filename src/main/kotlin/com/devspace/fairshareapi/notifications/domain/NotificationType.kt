@@ -1,6 +1,5 @@
 package com.devspace.fairshareapi.notifications.domain
 
-
 enum class NotificationType {
     MEMBER_JOINED,
     MEMBER_LEFT,
@@ -13,5 +12,5 @@ enum class NotificationType {
     SETTLEMENT_CANCELLED,
     BALANCE_REMINDER,
     GROUP_ARCHIVED,
-    GROUP_REACTIVATED
+    GROUP_REACTIVATED,
 }

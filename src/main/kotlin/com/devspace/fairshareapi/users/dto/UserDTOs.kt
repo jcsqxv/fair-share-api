@@ -1,11 +1,9 @@
 package com.devspace.fairshareapi.users.dto
 
-
 import com.devspace.fairshareapi.users.domain.User
 import jakarta.validation.constraints.Size
 import java.time.Instant
-import java.util.*
-
+import java.util.UUID
 
 data class UserDetailDTO(
     val id: UUID,
@@ -14,7 +12,7 @@ data class UserDetailDTO(
     val avatarUrl: String?,
     val defaultCurrency: String,
     val createdAt: Instant,
-    val linkedProviders: Set<String>
+    val linkedProviders: Set<String>,
 ) {
     constructor(user: User, linkedProviders: Set<String>?) : this(
         id = user.id,
@@ -23,30 +21,26 @@ data class UserDetailDTO(
         avatarUrl = user.avatarUrl,
         defaultCurrency = user.defaultCurrency,
         createdAt = user.createdAt,
-        linkedProviders = linkedProviders ?: emptySet()
+        linkedProviders = linkedProviders ?: emptySet(),
     )
 }
-
 
 data class UserSummaryDTO(
     val id: UUID,
     val displayName: String,
-    val avatarUrl: String?
+    val avatarUrl: String?,
 ) {
     constructor(user: User) : this(
         id = user.id,
         displayName = user.displayName,
-        avatarUrl = user.avatarUrl
+        avatarUrl = user.avatarUrl,
     )
 }
-
 
 data class UpdateAccountRequest(
     @field:Size(min = 3, max = 60)
     val displayName: String?,
-
     val avatarUrl: String?,
-
     @field:Size(min = 3, max = 3)
-    val defaultCurrency: String?
+    val defaultCurrency: String?,
 )

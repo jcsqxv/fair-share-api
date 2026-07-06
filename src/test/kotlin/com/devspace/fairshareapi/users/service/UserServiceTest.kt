@@ -1,6 +1,5 @@
 package com.devspace.fairshareapi.users.service
 
-
 import com.devspace.fairshareapi.currencies.service.ExchangeRateService
 import com.devspace.fairshareapi.shared.exception.BusinessRuleException
 import com.devspace.fairshareapi.shared.exception.UnauthorizedException
@@ -13,12 +12,16 @@ import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
-import org.mockito.kotlin.*
+import org.mockito.kotlin.any
+import org.mockito.kotlin.doNothing
+import org.mockito.kotlin.mock
+import org.mockito.kotlin.never
+import org.mockito.kotlin.verify
+import org.mockito.kotlin.whenever
 import java.time.Instant
-import java.util.*
+import java.util.UUID
 
 class UserServiceTest {
-
     private val userRepository: UserRepository = mock()
     private val exchangeRateService: ExchangeRateService = mock()
     private val currentUserProvider: CurrentUserProvider = mock()
@@ -31,7 +34,6 @@ class UserServiceTest {
         service = UserService(userRepository, exchangeRateService, currentUserProvider)
         whenever(currentUserProvider.getAuthenticatedUserId()).thenReturn(authenticatedUserId)
     }
-
 
     @Test
     fun `getAccountDetails returns user detail dto for authenticated user`() {
@@ -109,11 +111,12 @@ class UserServiceTest {
         verify(userRepository, never()).save(any())
     }
 
-    private fun buildUser(userId: UUID? = null) = User(
-        id = userId ?: UUID.randomUUID(),
-        email = "test@example.com",
-        displayName = "Test User",
-        defaultCurrency = "USD",
-        createdAt = Instant.now()
-    )
+    private fun buildUser(userId: UUID? = null) =
+        User(
+            id = userId ?: UUID.randomUUID(),
+            email = "test@example.com",
+            displayName = "Test User",
+            defaultCurrency = "USD",
+            createdAt = Instant.now(),
+        )
 }

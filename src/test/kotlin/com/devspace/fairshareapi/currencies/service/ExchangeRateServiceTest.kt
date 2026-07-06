@@ -1,6 +1,5 @@
 package com.devspace.fairshareapi.currencies.service
 
-
 import com.devspace.fairshareapi.currencies.config.Currency
 import com.devspace.fairshareapi.currencies.config.CurrencyProperties
 import com.devspace.fairshareapi.currencies.dto.ExchangeRateResponse
@@ -17,7 +16,6 @@ import org.springframework.cache.CacheManager
 import java.math.BigDecimal
 
 class ExchangeRateServiceTest {
-
     private val exchangeRateCacheService: ExchangeRateCacheService = mock()
     private val cacheManager: CacheManager = mock()
     private val cache: Cache = mock()
@@ -32,12 +30,13 @@ class ExchangeRateServiceTest {
 
     @Test
     fun `getConversionRate returns cached rate on success`() {
-        val expected = ExchangeRateResponse(
-            baseCurrency = "USD",
-            targetCurrency = "GHS",
-            rate = BigDecimal("12.50"),
-            stale = false
-        )
+        val expected =
+            ExchangeRateResponse(
+                baseCurrency = "USD",
+                targetCurrency = "GHS",
+                rate = BigDecimal("12.50"),
+                stale = false,
+            )
         whenever(exchangeRateCacheService.getCachedConversionRate("USD", "GHS")).thenReturn(expected)
 
         val result = service.getConversionRate("USD", "GHS")
@@ -50,12 +49,13 @@ class ExchangeRateServiceTest {
 
     @Test
     fun `getConversionRate returns stale cached rate when provider fails`() {
-        val staleResponse = ExchangeRateResponse(
-            baseCurrency = "USD",
-            targetCurrency = "GHS",
-            rate = BigDecimal("12.50"),
-            stale = false
-        )
+        val staleResponse =
+            ExchangeRateResponse(
+                baseCurrency = "USD",
+                targetCurrency = "GHS",
+                rate = BigDecimal("12.50"),
+                stale = false,
+            )
         whenever(exchangeRateCacheService.getCachedConversionRate("USD", "GHS"))
             .thenThrow(ServiceUnavailableException(message = "Provider unavailable"))
         whenever(cacheManager.getCache("exchangeRates")).thenReturn(cache)
@@ -92,10 +92,11 @@ class ExchangeRateServiceTest {
 
     @Test
     fun `getSupportedCurrencies returns list from properties`() {
-        val currencies = listOf(
-            Currency(code = "USD", name = "US Dollar", country = "United States"),
-            Currency(code = "GHS", name = "Ghanaian Cedi", country = "Ghana")
-        )
+        val currencies =
+            listOf(
+                Currency(code = "USD", name = "US Dollar", country = "United States"),
+                Currency(code = "GHS", name = "Ghanaian Cedi", country = "Ghana"),
+            )
         whenever(currencyProperties.supported).thenReturn(currencies)
 
         val result = service.getSupportedCurrencies()
@@ -115,9 +116,10 @@ class ExchangeRateServiceTest {
 
     @Test
     fun `isCurrencySupported returns true when currency code exists`() {
-        val currencies = listOf(
-            Currency(code = "USD", name = "US Dollar", country = "United States")
-        )
+        val currencies =
+            listOf(
+                Currency(code = "USD", name = "US Dollar", country = "United States"),
+            )
         whenever(currencyProperties.supported).thenReturn(currencies)
 
         val result = service.isCurrencySupported("USD")
@@ -127,9 +129,10 @@ class ExchangeRateServiceTest {
 
     @Test
     fun `isCurrencySupported returns false when currency code does not exist`() {
-        val currencies = listOf(
-            Currency(code = "USD", name = "US Dollar", country = "United States")
-        )
+        val currencies =
+            listOf(
+                Currency(code = "USD", name = "US Dollar", country = "United States"),
+            )
         whenever(currencyProperties.supported).thenReturn(currencies)
 
         val result = service.isCurrencySupported("GHS")

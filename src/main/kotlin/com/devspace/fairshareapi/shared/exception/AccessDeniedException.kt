@@ -1,5 +1,5 @@
 package com.devspace.fairshareapi.shared.exception
 
 class AccessDeniedException(
-    message: String = "Access denied"
+    message: String = "Access denied",
 ) : RuntimeException(message)

@@ -12,13 +12,13 @@ class JwtAuthenticationEntryPoint : AuthenticationEntryPoint {
     override fun commence(
         request: HttpServletRequest,
         response: HttpServletResponse,
-        authException: AuthenticationException
+        authException: AuthenticationException,
     ) {
         JsonResponseWriter.writeError(
             status = HttpStatus.UNAUTHORIZED,
             response = response,
             code = "UNAUTHORIZED",
-            message = "Authentication required"
+            message = "Authentication required",
         )
     }
 }

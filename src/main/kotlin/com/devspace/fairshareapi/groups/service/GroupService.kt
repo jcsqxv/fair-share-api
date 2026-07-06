@@ -1,12 +1,22 @@
 package com.devspace.fairshareapi.groups.service
 
-
 import com.devspace.fairshareapi.audit.domain.AuditAction
 import com.devspace.fairshareapi.audit.domain.AuditResourceType
 import com.devspace.fairshareapi.audit.service.AuditLogService
 import com.devspace.fairshareapi.currencies.service.ExchangeRateService
-import com.devspace.fairshareapi.groups.domain.*
-import com.devspace.fairshareapi.groups.dto.*
+import com.devspace.fairshareapi.groups.domain.Group
+import com.devspace.fairshareapi.groups.domain.GroupMember
+import com.devspace.fairshareapi.groups.domain.GroupStatus
+import com.devspace.fairshareapi.groups.domain.MemberRole
+import com.devspace.fairshareapi.groups.domain.MemberStatus
+import com.devspace.fairshareapi.groups.dto.CreateGroupRequest
+import com.devspace.fairshareapi.groups.dto.GroupDetailDTO
+import com.devspace.fairshareapi.groups.dto.GroupMemberDTO
+import com.devspace.fairshareapi.groups.dto.GroupSummaryDTO
+import com.devspace.fairshareapi.groups.dto.UpdateGroupRequest
+import com.devspace.fairshareapi.groups.dto.UpdateMemberRoleRequest
+import com.devspace.fairshareapi.groups.dto.toDTO
+import com.devspace.fairshareapi.groups.dto.toDetailDTO
 import com.devspace.fairshareapi.groups.repository.GroupMemberRepository
 import com.devspace.fairshareapi.groups.repository.GroupRepository
 import com.devspace.fairshareapi.shared.exception.BusinessRuleException
@@ -15,7 +25,7 @@ import com.devspace.fairshareapi.shared.exception.UnauthorizedException
 import com.devspace.fairshareapi.users.service.UserService
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
-import java.util.*
+import java.util.UUID
 
 @Service
 class GroupService(
@@ -23,9 +33,8 @@ class GroupService(
     private val groupMemberRepository: GroupMemberRepository,
     private val userService: UserService,
     private val exchangeRateService: ExchangeRateService,
-    private val auditLogService: AuditLogService
+    private val auditLogService: AuditLogService,
 ) {
-
     @Transactional
     fun createGroup(request: CreateGroupRequest): GroupDetailDTO {
         val normalizedCurrency = request.currency.trim().uppercase()
@@ -33,24 +42,26 @@ class GroupService(
 
         val user = userService.getAuthenticatedUser()
 
-        val group = groupRepository.save(
-            Group(
-                name = request.name.trim(),
-                description = request.description?.trim(),
-                currency = normalizedCurrency,
-                createdBy = user,
-                endDate = request.endDate
+        val group =
+            groupRepository.save(
+                Group(
+                    name = request.name.trim(),
+                    description = request.description?.trim(),
+                    currency = normalizedCurrency,
+                    createdBy = user,
+                    endDate = request.endDate,
+                ),
             )
-        )
 
-        val member = groupMemberRepository.save(
-            GroupMember(
-                group = group,
-                user = user,
-                role = MemberRole.ADMIN,
-                status = MemberStatus.ACTIVE
+        val member =
+            groupMemberRepository.save(
+                GroupMember(
+                    group = group,
+                    user = user,
+                    role = MemberRole.ADMIN,
+                    status = MemberStatus.ACTIVE,
+                ),
             )
-        )
 
         auditLog(group, AuditAction.GROUP_CREATED, null, group.toSnapshot())
         return group.toDetailDTO(listOf(member))
@@ -77,7 +88,10 @@ class GroupService(
     }
 
     @Transactional
-    fun updateGroupInfo(groupId: UUID, request: UpdateGroupRequest): GroupDetailDTO {
+    fun updateGroupInfo(
+        groupId: UUID,
+        request: UpdateGroupRequest,
+    ): GroupDetailDTO {
         val userId = userService.getAuthenticatedUserId()
 
         if (request.name == null && request.description == null && request.endDate == null) {
@@ -126,7 +140,11 @@ class GroupService(
     }
 
     @Transactional
-    fun updateMemberRole(groupId: UUID, targetUserId: UUID, request: UpdateMemberRoleRequest): GroupMemberDTO {
+    fun updateMemberRole(
+        groupId: UUID,
+        targetUserId: UUID,
+        request: UpdateMemberRoleRequest,
+    ): GroupMemberDTO {
         val callerId = userService.getAuthenticatedUserId()
 
         val group = groupRepository.findById(groupId).orElseThrow { GroupNotFoundException(groupId) }
@@ -135,15 +153,17 @@ class GroupService(
         val activeMembers = getActiveGroupMembers(groupId)
 
         // 1. Validate caller is an active ADMIN
-        val callerMember = activeMembers.find { it.user.id == callerId }
-            ?: throw UnauthorizedException("You are not an active member of this group.")
+        val callerMember =
+            activeMembers.find { it.user.id == callerId }
+                ?: throw UnauthorizedException("You are not an active member of this group.")
         if (callerMember.role != MemberRole.ADMIN) {
             throw UnauthorizedException("Admin access required to modify group details.")
         }
 
         // 2. Validate target is an active member
-        val targetMember = activeMembers.find { it.user.id == targetUserId }
-            ?: throw BusinessRuleException("User is not an active member of this group.")
+        val targetMember =
+            activeMembers.find { it.user.id == targetUserId }
+                ?: throw BusinessRuleException("User is not an active member of this group.")
 
         if (targetMember.role == request.role) {
             return targetMember.toDTO()
@@ -167,7 +187,7 @@ class GroupService(
             resourceType = AuditResourceType.MEMBER,
             resourceId = targetMember.user.id,
             beforeState = beforeSnapshot,
-            afterState = mapOf("role" to updatedMember.role.name)
+            afterState = mapOf("role" to updatedMember.role.name),
         )
 
         return updatedMember.toDTO()
@@ -177,7 +197,7 @@ class GroupService(
         groupId: UUID,
         requiredStatus: GroupStatus,
         newStatus: GroupStatus,
-        auditAction: AuditAction
+        auditAction: AuditAction,
     ) {
         val userId = userService.getAuthenticatedUserId()
         val group = groupRepository.findById(groupId).orElseThrow { GroupNotFoundException(groupId) }
@@ -192,51 +212,67 @@ class GroupService(
         auditLog(group, auditAction, beforeSnapshot, updatedGroup.toSnapshot())
     }
 
-    private fun getActiveGroupMembers(groupId: UUID): List<GroupMember> {
-        return groupMemberRepository.findAllWithUserByGroupIdAndStatus(groupId, MemberStatus.ACTIVE)
-    }
+    private fun getActiveGroupMembers(groupId: UUID): List<GroupMember> =
+        groupMemberRepository.findAllWithUserByGroupIdAndStatus(groupId, MemberStatus.ACTIVE)
 
-    private fun validateAdminAccess(groupId: UUID, userId: UUID) {
-        val member = groupMemberRepository.findByGroupIdAndUserIdAndStatus(groupId, userId, MemberStatus.ACTIVE)
-            ?: throw UnauthorizedException("You are not an active member of this group.")
-
-        if (member.role != MemberRole.ADMIN) {
-            throw UnauthorizedException("Admin access required to modify group details.")
-        }
-    }
-
-    private fun validateAdminFromMembers(activeMembers: List<GroupMember>, userId: UUID) {
-        val member = activeMembers.find { it.user.id == userId }
-            ?: throw UnauthorizedException("You are not an active member of this group.")
+    private fun validateAdminAccess(
+        groupId: UUID,
+        userId: UUID,
+    ) {
+        val member =
+            groupMemberRepository.findByGroupIdAndUserIdAndStatus(groupId, userId, MemberStatus.ACTIVE)
+                ?: throw UnauthorizedException("You are not an active member of this group.")
 
         if (member.role != MemberRole.ADMIN) {
             throw UnauthorizedException("Admin access required to modify group details.")
         }
     }
 
-    private fun validateGroupStatus(currentStatus: GroupStatus, requiredStatus: GroupStatus) {
+    private fun validateAdminFromMembers(
+        activeMembers: List<GroupMember>,
+        userId: UUID,
+    ) {
+        val member =
+            activeMembers.find { it.user.id == userId }
+                ?: throw UnauthorizedException("You are not an active member of this group.")
+
+        if (member.role != MemberRole.ADMIN) {
+            throw UnauthorizedException("Admin access required to modify group details.")
+        }
+    }
+
+    private fun validateGroupStatus(
+        currentStatus: GroupStatus,
+        requiredStatus: GroupStatus,
+    ) {
         if (currentStatus != requiredStatus) {
             throw BusinessRuleException("Group must be $requiredStatus to perform this action.")
         }
     }
 
-    private fun auditLog(group: Group, action: AuditAction, before: Map<String, Any?>?, after: Map<String, Any?>?) {
+    private fun auditLog(
+        group: Group,
+        action: AuditAction,
+        before: Map<String, Any?>?,
+        after: Map<String, Any?>?,
+    ) {
         auditLogService.log(
             groupId = group.id,
             action = action,
             resourceType = AuditResourceType.GROUP,
             resourceId = group.id,
             beforeState = before,
-            afterState = after
+            afterState = after,
         )
     }
 
-    private fun Group.toSnapshot(): Map<String, Any?> = mapOf(
-        "id" to this.id,
-        "name" to this.name,
-        "description" to this.description,
-        "currency" to this.currency,
-        "status" to this.status.name,
-        "endDate" to this.endDate?.toString()
-    )
+    private fun Group.toSnapshot(): Map<String, Any?> =
+        mapOf(
+            "id" to this.id,
+            "name" to this.name,
+            "description" to this.description,
+            "currency" to this.currency,
+            "status" to this.status.name,
+            "endDate" to this.endDate?.toString(),
+        )
 }

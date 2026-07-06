@@ -4,11 +4,10 @@ import com.devspace.fairshareapi.users.security.UserPrincipal
 import org.springframework.security.authentication.AnonymousAuthenticationToken
 import org.springframework.security.core.context.SecurityContextHolder
 import org.springframework.stereotype.Component
-import java.util.*
+import java.util.UUID
 
 @Component
 class CurrentUserProvider {
-
     /**
      * Extracts the internal user ID from the authenticated [UserPrincipal]
      * stored on the [org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken.details].
@@ -24,7 +23,7 @@ class CurrentUserProvider {
     fun isAuthenticated(): Boolean {
         val authentication = SecurityContextHolder.getContext().authentication
         return authentication != null &&
-                authentication.isAuthenticated &&
-                authentication !is AnonymousAuthenticationToken
+            authentication.isAuthenticated &&
+            authentication !is AnonymousAuthenticationToken
     }
 }

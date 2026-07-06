@@ -1,11 +1,14 @@
 package com.devspace.fairshareapi.groups.service
 
-
 import com.devspace.fairshareapi.audit.domain.AuditAction
 import com.devspace.fairshareapi.audit.domain.AuditResourceType
 import com.devspace.fairshareapi.audit.service.AuditLogService
 import com.devspace.fairshareapi.currencies.service.ExchangeRateService
-import com.devspace.fairshareapi.groups.domain.*
+import com.devspace.fairshareapi.groups.domain.Group
+import com.devspace.fairshareapi.groups.domain.GroupMember
+import com.devspace.fairshareapi.groups.domain.GroupStatus
+import com.devspace.fairshareapi.groups.domain.MemberRole
+import com.devspace.fairshareapi.groups.domain.MemberStatus
 import com.devspace.fairshareapi.groups.dto.CreateGroupRequest
 import com.devspace.fairshareapi.groups.dto.GroupSummaryDTO
 import com.devspace.fairshareapi.groups.dto.UpdateGroupRequest
@@ -21,12 +24,20 @@ import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
-import org.mockito.kotlin.*
+import org.mockito.kotlin.any
+import org.mockito.kotlin.anyOrNull
+import org.mockito.kotlin.argumentCaptor
+import org.mockito.kotlin.doNothing
+import org.mockito.kotlin.eq
+import org.mockito.kotlin.mock
+import org.mockito.kotlin.never
+import org.mockito.kotlin.verify
+import org.mockito.kotlin.whenever
 import java.time.Instant
-import java.util.*
+import java.util.Optional
+import java.util.UUID
 
 class GroupServiceTest {
-
     private val groupRepository: GroupRepository = mock()
     private val groupMemberRepository: GroupMemberRepository = mock()
     private val userService: UserService = mock()
@@ -49,7 +60,6 @@ class GroupServiceTest {
         whenever(groupRepository.save(any<Group>())).thenAnswer { it.arguments[0] as Group }
         whenever(groupMemberRepository.save(any<GroupMember>())).thenAnswer { it.arguments[0] as GroupMember }
 
-
         val result = service.createGroup(buildRequest())
         val savedGroupCaptor = argumentCaptor<Group>()
         verify(groupRepository).save(savedGroupCaptor.capture())
@@ -67,7 +77,7 @@ class GroupServiceTest {
             eq(AuditResourceType.GROUP),
             eq(savedGroup.id),
             anyOrNull(),
-            anyOrNull()
+            anyOrNull(),
         )
     }
 
@@ -87,7 +97,6 @@ class GroupServiceTest {
         whenever(groupRepository.save(any<Group>())).thenAnswer { it.arguments[0] as Group }
         whenever(groupMemberRepository.save(any<GroupMember>())).thenAnswer { it.arguments[0] as GroupMember }
 
-
         val result = service.createGroup(buildRequest())
 
         assertThat(result.activeMembers.first().role).isEqualTo(MemberRole.ADMIN)
@@ -99,9 +108,11 @@ class GroupServiceTest {
         val member1 = buildGroupMember(group, MemberRole.ADMIN, owner)
         val member2 = buildGroupMember(group, MemberRole.MEMBER, buildUser())
         whenever(groupMemberRepository.findAllWithUserByGroupIdAndStatus(eq(group.id), anyOrNull())).thenReturn(listOf(member1, member2))
-        whenever(groupRepository.findGroupSummariesByUserId(owner.id)).thenReturn(listOf(
-            GroupSummaryDTO(group.id, group.name, group.description, group.currency, group.status, 2L, group.createdAt)
-        ))
+        whenever(groupRepository.findGroupSummariesByUserId(owner.id)).thenReturn(
+            listOf(
+                GroupSummaryDTO(group.id, group.name, group.description, group.currency, group.status, 2L, group.createdAt),
+            ),
+        )
 
         val result = service.getGroups()
 
@@ -177,7 +188,7 @@ class GroupServiceTest {
             eq(AuditResourceType.GROUP),
             eq(group.id),
             anyOrNull(),
-            anyOrNull()
+            anyOrNull(),
         )
     }
 
@@ -351,7 +362,9 @@ class GroupServiceTest {
 
         assertThat(result.role).isEqualTo(MemberRole.ADMIN)
         verify(groupMemberRepository).save(anyOrNull())
-        verify(auditLogService).log(eq(group.id), eq(AuditAction.MEMBER_ROLE_CHANGED), eq(AuditResourceType.MEMBER), eq(targetUser.id), anyOrNull(), anyOrNull())
+        verify(
+            auditLogService,
+        ).log(eq(group.id), eq(AuditAction.MEMBER_ROLE_CHANGED), eq(AuditResourceType.MEMBER), eq(targetUser.id), anyOrNull(), anyOrNull())
     }
 
     @Test
@@ -371,7 +384,9 @@ class GroupServiceTest {
 
         assertThat(result.role).isEqualTo(MemberRole.MEMBER)
         verify(groupMemberRepository).save(anyOrNull())
-        verify(auditLogService).log(eq(group.id), eq(AuditAction.MEMBER_ROLE_CHANGED), eq(AuditResourceType.MEMBER), eq(targetUser.id), anyOrNull(), anyOrNull())
+        verify(
+            auditLogService,
+        ).log(eq(group.id), eq(AuditAction.MEMBER_ROLE_CHANGED), eq(AuditResourceType.MEMBER), eq(targetUser.id), anyOrNull(), anyOrNull())
     }
 
     @Test
@@ -384,14 +399,15 @@ class GroupServiceTest {
             .thenReturn(listOf(caller))
 
         val request = UpdateMemberRoleRequest(role = MemberRole.MEMBER)
-        
-        val ex = assertThrows<BusinessRuleException> {
-            service.updateMemberRole(group.id, owner.id, request)
-        }
+
+        val ex =
+            assertThrows<BusinessRuleException> {
+                service.updateMemberRole(group.id, owner.id, request)
+            }
         assertThat(ex.message).contains("Cannot demote the last admin")
         verify(groupMemberRepository, never()).save(anyOrNull())
     }
-    
+
     @Test
     fun `updateMemberRole prevents changing role of non-active member`() {
         val group = buildGroup()
@@ -403,10 +419,11 @@ class GroupServiceTest {
             .thenReturn(listOf(caller))
 
         val request = UpdateMemberRoleRequest(role = MemberRole.ADMIN)
-        
-        val ex = assertThrows<BusinessRuleException> {
-            service.updateMemberRole(group.id, targetUser.id, request)
-        }
+
+        val ex =
+            assertThrows<BusinessRuleException> {
+                service.updateMemberRole(group.id, targetUser.id, request)
+            }
         assertThat(ex.message).contains("User is not an active member")
     }
 
@@ -426,40 +443,44 @@ class GroupServiceTest {
         }
     }
 
-    private fun buildRequest(currency: String = "USD") = CreateGroupRequest(
-        name = "Test Group",
-        description = null,
-        currency = currency,
-        endDate = null
-    )
+    private fun buildRequest(currency: String = "USD") =
+        CreateGroupRequest(
+            name = "Test Group",
+            description = null,
+            currency = currency,
+            endDate = null,
+        )
 
-
-    private fun buildGroup(id: UUID = UUID.randomUUID(), status: GroupStatus = GroupStatus.ACTIVE) = Group(
+    private fun buildGroup(
+        id: UUID = UUID.randomUUID(),
+        status: GroupStatus = GroupStatus.ACTIVE,
+    ) = Group(
         id = id,
         name = "Test Group",
         currency = "USD",
         createdBy = owner,
         status = status,
         createdAt = Instant.now(),
-        updatedAt = Instant.now()
+        updatedAt = Instant.now(),
     )
 
     private fun buildGroupMember(
         group: Group,
         role: MemberRole = MemberRole.ADMIN,
-        user: User = owner
+        user: User = owner,
     ) = GroupMember(
         id = UUID.randomUUID(),
         group = group,
         user = user,
         role = role,
         status = MemberStatus.ACTIVE,
-        joinedAt = Instant.now()
+        joinedAt = Instant.now(),
     )
 
-    private fun buildUser() = User(
-        id = UUID.randomUUID(),
-        email = "test@example.com",
-        displayName = "Test User"
-    )
+    private fun buildUser() =
+        User(
+            id = UUID.randomUUID(),
+            email = "test@example.com",
+            displayName = "Test User",
+        )
 }

@@ -1,6 +1,5 @@
 package com.devspace.fairshareapi.expenses.repository
 
-
 import com.devspace.fairshareapi.BaseIntegrationTest
 import com.devspace.fairshareapi.expenses.domain.Expense
 import com.devspace.fairshareapi.expenses.domain.SplitType
@@ -16,7 +15,7 @@ import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.transaction.annotation.Transactional
 import java.time.Instant
 import java.time.LocalDate
-import java.util.*
+import java.util.UUID
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
@@ -25,7 +24,6 @@ import kotlin.test.assertTrue
 @SpringBootTest
 @Transactional
 class ExpenseSoftDeleteFilterTest : BaseIntegrationTest() {
-
     @Autowired
     lateinit var expenseRepository: ExpenseRepository
 
@@ -50,21 +48,23 @@ class ExpenseSoftDeleteFilterTest : BaseIntegrationTest() {
         entityManager.flush()
         entityManager.clear()
 
-        val user = userRepository.save(
-            User(
-                email = "test@example.com",
-                displayName = "Test User",
-                defaultCurrency = "USD"
+        val user =
+            userRepository.save(
+                User(
+                    email = "test@example.com",
+                    displayName = "Test User",
+                    defaultCurrency = "USD",
+                ),
             )
-        )
 
-        val group = groupRepository.save(
-            Group(
-                name = "Test Group",
-                currency = "USD",
-                createdBy = user
+        val group =
+            groupRepository.save(
+                Group(
+                    name = "Test Group",
+                    currency = "USD",
+                    createdBy = user,
+                ),
             )
-        )
 
         entityManager.flush()
         entityManager.clear()
@@ -155,17 +155,18 @@ class ExpenseSoftDeleteFilterTest : BaseIntegrationTest() {
         assertEquals(0, results.size)
     }
 
-    private fun buildExpense(deletedAt: Instant?) = Expense(
-        group = testGroup,
-        payer = payer,
-        title = "Test Expense",
-        amount = 5000L,
-        splitType = SplitType.EQUAL,
-        category = null,
-        expenseDate = LocalDate.now(),
-        notes = null,
-        receiptUrl = null,
-        createdBy = createdBy,
-        deletedAt = deletedAt
-    )
+    private fun buildExpense(deletedAt: Instant?) =
+        Expense(
+            group = testGroup,
+            payer = payer,
+            title = "Test Expense",
+            amount = 5000L,
+            splitType = SplitType.EQUAL,
+            category = null,
+            expenseDate = LocalDate.now(),
+            notes = null,
+            receiptUrl = null,
+            createdBy = createdBy,
+            deletedAt = deletedAt,
+        )
 }

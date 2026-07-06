@@ -1,10 +1,14 @@
 package com.devspace.fairshareapi.groups.service
 
-
 import com.devspace.fairshareapi.audit.domain.AuditAction
 import com.devspace.fairshareapi.audit.domain.AuditResourceType
 import com.devspace.fairshareapi.audit.service.AuditLogService
-import com.devspace.fairshareapi.groups.domain.*
+import com.devspace.fairshareapi.groups.domain.GroupInvite
+import com.devspace.fairshareapi.groups.domain.GroupMember
+import com.devspace.fairshareapi.groups.domain.GroupStatus
+import com.devspace.fairshareapi.groups.domain.InviteCodeDuration
+import com.devspace.fairshareapi.groups.domain.MemberRole
+import com.devspace.fairshareapi.groups.domain.MemberStatus
 import com.devspace.fairshareapi.groups.dto.GroupDetailDTO
 import com.devspace.fairshareapi.groups.dto.GroupInviteDTO
 import com.devspace.fairshareapi.groups.dto.GroupInviteEntryDTO
@@ -12,7 +16,12 @@ import com.devspace.fairshareapi.groups.dto.toDetailDTO
 import com.devspace.fairshareapi.groups.repository.GroupInviteRepository
 import com.devspace.fairshareapi.groups.repository.GroupMemberRepository
 import com.devspace.fairshareapi.groups.repository.GroupRepository
-import com.devspace.fairshareapi.shared.exception.*
+import com.devspace.fairshareapi.shared.exception.GroupNotActiveException
+import com.devspace.fairshareapi.shared.exception.GroupNotFoundException
+import com.devspace.fairshareapi.shared.exception.InvalidInviteException
+import com.devspace.fairshareapi.shared.exception.InviteNotFoundException
+import com.devspace.fairshareapi.shared.exception.MemberAlreadyExistsException
+import com.devspace.fairshareapi.shared.exception.UnauthorizedException
 import com.devspace.fairshareapi.users.dto.UserSummaryDTO
 import com.devspace.fairshareapi.users.service.UserService
 import org.springframework.beans.factory.annotation.Value
@@ -21,7 +30,8 @@ import org.springframework.transaction.annotation.Transactional
 import java.security.SecureRandom
 import java.time.Instant
 import java.time.temporal.ChronoUnit
-import java.util.*
+import java.util.Base64
+import java.util.UUID
 
 @Service
 class GroupInviteService(
@@ -30,9 +40,8 @@ class GroupInviteService(
     private val groupRepository: GroupRepository,
     private val auditLogService: AuditLogService,
     private val userService: UserService,
-    @Value($$"${app.frontend.url:http://localhost:3000}") private val frontendUrl: String
+    @Value($$"${app.frontend.url:http://localhost:3000}") private val frontendUrl: String,
 ) {
-
     private val secureRandom = SecureRandom()
 
     @Transactional(readOnly = true)
@@ -42,12 +51,15 @@ class GroupInviteService(
 
         val invites = groupInviteRepository.findAllByGroupId(groupId)
         return GroupInviteDTO(
-            links = invites.map { it.toEntryDTO() }
+            links = invites.map { it.toEntryDTO() },
         )
     }
 
     @Transactional
-    fun activate(groupId: UUID, duration: InviteCodeDuration): GroupInviteEntryDTO {
+    fun activate(
+        groupId: UUID,
+        duration: InviteCodeDuration,
+    ): GroupInviteEntryDTO {
         val user = userService.getAuthenticatedUser()
         val group = groupRepository.findById(groupId).orElseThrow { GroupNotFoundException(groupId) }
 
@@ -60,14 +72,15 @@ class GroupInviteService(
             return existingInvite.toEntryDTO()
         }
 
-        val newInvite = GroupInvite(
-            group = group,
-            duration = duration,
-            code = generateCode(),
-            expiresAt = Instant.now().plus(duration.hours, ChronoUnit.HOURS),
-            active = true,
-            createdBy = user
-        )
+        val newInvite =
+            GroupInvite(
+                group = group,
+                duration = duration,
+                code = generateCode(),
+                expiresAt = Instant.now().plus(duration.hours, ChronoUnit.HOURS),
+                active = true,
+                createdBy = user,
+            )
 
         val savedInvite = groupInviteRepository.save(newInvite)
 
@@ -77,12 +90,16 @@ class GroupInviteService(
     }
 
     @Transactional
-    fun deactivate(groupId: UUID, duration: InviteCodeDuration): GroupInviteEntryDTO {
+    fun deactivate(
+        groupId: UUID,
+        duration: InviteCodeDuration,
+    ): GroupInviteEntryDTO {
         val userId = userService.getAuthenticatedUserId()
         validateAdminAccess(groupId, userId)
 
-        val invite = groupInviteRepository.findByGroupIdAndDurationAndActiveTrue(groupId, duration)
-            ?: throw InviteNotFoundException(groupId.toString())
+        val invite =
+            groupInviteRepository.findByGroupIdAndDurationAndActiveTrue(groupId, duration)
+                ?: throw InviteNotFoundException(groupId.toString())
 
         val beforeSnapshot = invite.toSnapshot()
 
@@ -99,8 +116,9 @@ class GroupInviteService(
         val user = userService.getAuthenticatedUser()
         val now = Instant.now()
 
-        val invite = groupInviteRepository.findByCodeAndActiveTrue(code)
-            ?: throw InviteNotFoundException(code)
+        val invite =
+            groupInviteRepository.findByCodeAndActiveTrue(code)
+                ?: throw InviteNotFoundException(code)
 
         if (invite.expiresAt.isBefore(now)) {
             throw InvalidInviteException("Invite code '$code' has expired.")
@@ -116,12 +134,13 @@ class GroupInviteService(
             throw MemberAlreadyExistsException(user.id)
         }
 
-        val member = GroupMember(
-            group = invite.group,
-            user = user,
-            role = MemberRole.MEMBER,
-            status = MemberStatus.ACTIVE
-        )
+        val member =
+            GroupMember(
+                group = invite.group,
+                user = user,
+                role = MemberRole.MEMBER,
+                status = MemberStatus.ACTIVE,
+            )
         groupMemberRepository.save(member)
 
         invite.useCount++
@@ -132,7 +151,7 @@ class GroupInviteService(
             AuditAction.MEMBER_JOINED,
             member.id,
             null,
-            mapOf("userId" to user.id, "role" to member.role.name)
+            mapOf("userId" to user.id, "role" to member.role.name),
         )
 
         return invite.group.toDetailDTO(existingActiveMembers + member)
@@ -140,9 +159,13 @@ class GroupInviteService(
 
     // ─── Private Helpers ─────────────────────────────────────────────────────
 
-    private fun validateAdminAccess(groupId: UUID, userId: UUID) {
-        val member = groupMemberRepository.findByGroupIdAndUserIdAndStatus(groupId, userId, MemberStatus.ACTIVE)
-            ?: throw UnauthorizedException("You are not a member of this group.")
+    private fun validateAdminAccess(
+        groupId: UUID,
+        userId: UUID,
+    ) {
+        val member =
+            groupMemberRepository.findByGroupIdAndUserIdAndStatus(groupId, userId, MemberStatus.ACTIVE)
+                ?: throw UnauthorizedException("You are not a member of this group.")
 
         if (member.role != MemberRole.ADMIN) {
             throw UnauthorizedException("Admin access required to manage invites.")
@@ -160,7 +183,7 @@ class GroupInviteService(
         action: AuditAction,
         resourceId: UUID,
         before: Map<String, Any?>?,
-        after: Map<String, Any?>?
+        after: Map<String, Any?>?,
     ) {
         auditLogService.log(
             groupId = groupId,
@@ -168,7 +191,7 @@ class GroupInviteService(
             resourceType = AuditResourceType.INVITE,
             resourceId = resourceId,
             beforeState = before,
-            afterState = after
+            afterState = after,
         )
     }
 
@@ -182,17 +205,18 @@ class GroupInviteService(
             active = this.active,
             effectivelyActive = this.active && this.expiresAt.isAfter(now),
             createdBy = UserSummaryDTO(this.createdBy.id, this.createdBy.displayName, this.createdBy.avatarUrl),
-            createdAt = this.createdAt
+            createdAt = this.createdAt,
         )
     }
 
-    private fun GroupInvite.toSnapshot(): Map<String, Any?> = mapOf(
-        "id" to this.id,
-        "groupId" to this.group.id,
-        "duration" to this.duration.name,
-        "code" to this.code,
-        "active" to this.active,
-        "expiresAt" to this.expiresAt.toString(),
-        "useCount" to this.useCount
-    )
+    private fun GroupInvite.toSnapshot(): Map<String, Any?> =
+        mapOf(
+            "id" to this.id,
+            "groupId" to this.group.id,
+            "duration" to this.duration.name,
+            "code" to this.code,
+            "active" to this.active,
+            "expiresAt" to this.expiresAt.toString(),
+            "useCount" to this.useCount,
+        )
 }

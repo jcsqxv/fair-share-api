@@ -1,63 +1,70 @@
 package com.devspace.fairshareapi.groups.controller
 
-
-import com.devspace.fairshareapi.groups.dto.*
+import com.devspace.fairshareapi.groups.dto.CreateGroupRequest
+import com.devspace.fairshareapi.groups.dto.GroupDetailDTO
+import com.devspace.fairshareapi.groups.dto.GroupMemberDTO
+import com.devspace.fairshareapi.groups.dto.GroupSummaryDTO
+import com.devspace.fairshareapi.groups.dto.UpdateGroupRequest
+import com.devspace.fairshareapi.groups.dto.UpdateMemberRoleRequest
 import com.devspace.fairshareapi.groups.service.GroupService
 import jakarta.validation.Valid
 import org.springframework.http.HttpStatus
-import org.springframework.web.bind.annotation.*
-import java.util.*
+import org.springframework.web.bind.annotation.GetMapping
+import org.springframework.web.bind.annotation.PatchMapping
+import org.springframework.web.bind.annotation.PathVariable
+import org.springframework.web.bind.annotation.PostMapping
+import org.springframework.web.bind.annotation.RequestBody
+import org.springframework.web.bind.annotation.RequestMapping
+import org.springframework.web.bind.annotation.ResponseStatus
+import org.springframework.web.bind.annotation.RestController
+import java.util.UUID
 
 @RestController
 @RequestMapping("/api/v1/groups")
 class GroupController(
-    private val groupService: GroupService
+    private val groupService: GroupService,
 ) {
-
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    fun createGroup(@Valid @RequestBody request: CreateGroupRequest): GroupDetailDTO {
-        return groupService.createGroup(request)
-    }
+    fun createGroup(
+        @Valid @RequestBody request: CreateGroupRequest,
+    ): GroupDetailDTO = groupService.createGroup(request)
 
     @GetMapping
-    fun getGroups(): List<GroupSummaryDTO> {
-        return groupService.getGroups()
-    }
+    fun getGroups(): List<GroupSummaryDTO> = groupService.getGroups()
 
     @GetMapping("/{groupId}")
-    fun getGroup(@PathVariable groupId: UUID): GroupDetailDTO {
-        return groupService.getGroup(groupId)
-    }
+    fun getGroup(
+        @PathVariable groupId: UUID,
+    ): GroupDetailDTO = groupService.getGroup(groupId)
 
     @PatchMapping("/{groupId}")
-    fun updateGroupInfo(@PathVariable groupId: UUID, @Valid @RequestBody request: UpdateGroupRequest): GroupDetailDTO {
-        return groupService.updateGroupInfo(groupId, request)
-    }
+    fun updateGroupInfo(
+        @PathVariable groupId: UUID,
+        @Valid @RequestBody request: UpdateGroupRequest,
+    ): GroupDetailDTO = groupService.updateGroupInfo(groupId, request)
 
     @PostMapping("/{groupId}/archive")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    fun archiveGroup(@PathVariable groupId: UUID) {
-        return groupService.archiveGroup(groupId)
-    }
+    fun archiveGroup(
+        @PathVariable groupId: UUID,
+    ) = groupService.archiveGroup(groupId)
 
     @PostMapping("/{groupId}/reactivate")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    fun reactivateGroup(@PathVariable groupId: UUID) {
-        return groupService.reactivateGroup(groupId)
-    }
+    fun reactivateGroup(
+        @PathVariable groupId: UUID,
+    ) = groupService.reactivateGroup(groupId)
 
     @GetMapping("/{groupId}/members")
-    fun getGroupMembers(@PathVariable groupId: UUID): List<GroupMemberDTO> {
-        return groupService.getGroupMembers(groupId)
-    }
+    fun getGroupMembers(
+        @PathVariable groupId: UUID,
+    ): List<GroupMemberDTO> = groupService.getGroupMembers(groupId)
 
     @PatchMapping("/{groupId}/members/{targetUserId}/role")
     fun updateMemberRole(
         @PathVariable groupId: UUID,
         @PathVariable targetUserId: UUID,
-        @Valid @RequestBody request: UpdateMemberRoleRequest
-    ): GroupMemberDTO {
-        return groupService.updateMemberRole(groupId, targetUserId, request)
-    }
+        @Valid @RequestBody request: UpdateMemberRoleRequest,
+    ): GroupMemberDTO = groupService.updateMemberRole(groupId, targetUserId, request)
 }

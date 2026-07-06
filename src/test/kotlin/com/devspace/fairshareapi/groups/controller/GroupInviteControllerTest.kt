@@ -28,13 +28,12 @@ import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.get
 import org.springframework.test.web.servlet.post
 import java.time.Instant
-import java.util.*
+import java.util.UUID
 
 @WebMvcTest(controllers = [GroupInviteController::class])
 @AutoConfigureMockMvc(addFilters = false)
 @Import(GlobalExceptionHandler::class, GroupInviteControllerTest.TestSecurityConfig::class)
 class GroupInviteControllerTest {
-
     @Autowired
     lateinit var mockMvc: MockMvc
 
@@ -48,13 +47,12 @@ class GroupInviteControllerTest {
     class TestSecurityConfig {
         @Bean
         @Order(1)
-        fun testSecurityFilterChain(http: HttpSecurity): SecurityFilterChain {
-            return http
+        fun testSecurityFilterChain(http: HttpSecurity): SecurityFilterChain =
+            http
                 .securityMatcher("/api/v1/groups/**")
                 .csrf { it.disable() }
                 .authorizeHttpRequests { it.anyRequest().permitAll() }
                 .build()
-        }
     }
 
     @Test
@@ -62,14 +60,15 @@ class GroupInviteControllerTest {
         val groupId = UUID.randomUUID()
         whenever(groupInviteService.getInvites(groupId)).thenReturn(GroupInviteDTO(listOf(buildGroupInviteEntryDTO())))
 
-        mockMvc.get("/api/v1/groups/$groupId/invites") {
-            accept(MediaType.APPLICATION_JSON)
-        }.andExpect {
-            status { isOk() }
-            jsonPath("$.links") { isArray() }
-            jsonPath("$.links[0].url") { value("http://localhost:3000/join/test-code") }
-            jsonPath("$.links[0].duration") { value("ONE_DAY") }
-        }
+        mockMvc
+            .get("/api/v1/groups/$groupId/invites") {
+                accept(MediaType.APPLICATION_JSON)
+            }.andExpect {
+                status { isOk() }
+                jsonPath("$.links") { isArray() }
+                jsonPath("$.links[0].url") { value("http://localhost:3000/join/test-code") }
+                jsonPath("$.links[0].duration") { value("ONE_DAY") }
+            }
     }
 
     @Test
@@ -77,12 +76,13 @@ class GroupInviteControllerTest {
         val groupId = UUID.randomUUID()
         whenever(groupInviteService.getInvites(groupId)).thenThrow(UnauthorizedException("Admin access required to manage invites."))
 
-        mockMvc.get("/api/v1/groups/${groupId}/invites") {
-            accept(MediaType.APPLICATION_JSON)
-        }.andExpect {
-            status { isForbidden() }
-            jsonPath("$.error.code") { value("ACCESS_DENIED") }
-        }
+        mockMvc
+            .get("/api/v1/groups/$groupId/invites") {
+                accept(MediaType.APPLICATION_JSON)
+            }.andExpect {
+                status { isForbidden() }
+                jsonPath("$.error.code") { value("ACCESS_DENIED") }
+            }
     }
 
     @Test
@@ -90,14 +90,15 @@ class GroupInviteControllerTest {
         val groupId = UUID.randomUUID()
         whenever(groupInviteService.activate(groupId, InviteCodeDuration.ONE_DAY)).thenReturn(buildGroupInviteEntryDTO())
 
-        mockMvc.post("/api/v1/groups/$groupId/invites/activate") {
-            contentType = MediaType.APPLICATION_JSON
-            content = """{"duration":"ONE_DAY"}"""
-        }.andExpect {
-            status { isOk() }
-            jsonPath("$.url") { value("http://localhost:3000/join/test-code") }
-            jsonPath("$.active") { value(true) }
-        }
+        mockMvc
+            .post("/api/v1/groups/$groupId/invites/activate") {
+                contentType = MediaType.APPLICATION_JSON
+                content = """{"duration":"ONE_DAY"}"""
+            }.andExpect {
+                status { isOk() }
+                jsonPath("$.url") { value("http://localhost:3000/join/test-code") }
+                jsonPath("$.active") { value(true) }
+            }
     }
 
     @Test
@@ -105,13 +106,14 @@ class GroupInviteControllerTest {
         val groupId = UUID.randomUUID()
         whenever(groupInviteService.deactivate(groupId, InviteCodeDuration.ONE_DAY)).thenReturn(buildGroupInviteEntryDTO(active = false))
 
-        mockMvc.post("/api/v1/groups/$groupId/invites/deactivate") {
-            contentType = MediaType.APPLICATION_JSON
-            content = """{"duration":"ONE_DAY"}"""
-        }.andExpect {
-            status { isOk() }
-            jsonPath("$.active") { value(false) }
-        }
+        mockMvc
+            .post("/api/v1/groups/$groupId/invites/deactivate") {
+                contentType = MediaType.APPLICATION_JSON
+                content = """{"duration":"ONE_DAY"}"""
+            }.andExpect {
+                status { isOk() }
+                jsonPath("$.active") { value(false) }
+            }
     }
 
     @Test
@@ -119,13 +121,14 @@ class GroupInviteControllerTest {
         val groupId = UUID.randomUUID()
         whenever(groupInviteService.deactivate(groupId, InviteCodeDuration.ONE_DAY)).thenThrow(InviteNotFoundException(groupId.toString()))
 
-        mockMvc.post("/api/v1/groups/$groupId/invites/deactivate") {
-            contentType = MediaType.APPLICATION_JSON
-            content = """{"duration":"ONE_DAY"}"""
-        }.andExpect {
-            status { isNotFound() }
-            jsonPath("$.error.code") { value("INVITE_NOT_FOUND") }
-        }
+        mockMvc
+            .post("/api/v1/groups/$groupId/invites/deactivate") {
+                contentType = MediaType.APPLICATION_JSON
+                content = """{"duration":"ONE_DAY"}"""
+            }.andExpect {
+                status { isNotFound() }
+                jsonPath("$.error.code") { value("INVITE_NOT_FOUND") }
+            }
     }
 
     @Test
@@ -133,47 +136,54 @@ class GroupInviteControllerTest {
         val groupId = UUID.randomUUID()
         whenever(groupInviteService.join("test-code")).thenReturn(buildGroupDetailDTO(groupId))
 
-        mockMvc.post("/api/v1/groups/join") {
-            contentType = MediaType.APPLICATION_JSON
-            content = """{"code":"test-code"}"""
-        }.andExpect {
-            status { isOk() }
-            jsonPath("$.id") { value(groupId.toString()) }
-            jsonPath("$.name") { value("Test Group") }
-        }
+        mockMvc
+            .post("/api/v1/groups/join") {
+                contentType = MediaType.APPLICATION_JSON
+                content = """{"code":"test-code"}"""
+            }.andExpect {
+                status { isOk() }
+                jsonPath("$.id") { value(groupId.toString()) }
+                jsonPath("$.name") { value("Test Group") }
+            }
     }
 
     @Test
     fun `POST join returns 404 for invalid code`() {
         whenever(groupInviteService.join("bad-code")).thenThrow(InviteNotFoundException("bad-code"))
 
-        mockMvc.post("/api/v1/groups/join") {
-            contentType = MediaType.APPLICATION_JSON
-            content = """{"code":"bad-code"}"""
-        }.andExpect {
-            status { isNotFound() }
-            jsonPath("$.error.code") { value("INVITE_NOT_FOUND") }
-        }
+        mockMvc
+            .post("/api/v1/groups/join") {
+                contentType = MediaType.APPLICATION_JSON
+                content = """{"code":"bad-code"}"""
+            }.andExpect {
+                status { isNotFound() }
+                jsonPath("$.error.code") { value("INVITE_NOT_FOUND") }
+            }
     }
 
     // Helpers
 
-    private fun buildGroupInviteEntryDTO(active: Boolean = true) = GroupInviteEntryDTO(
-        duration = InviteCodeDuration.ONE_DAY,
-        url = "http://localhost:3000/join/test-code",
-        expiresAt = Instant.now().plusSeconds(86400),
-        useCount = 0,
-        active = active,
-        effectivelyActive = active,
-        createdBy = UserSummaryDTO(
-            id = UUID.randomUUID(),
-            displayName = "Creator",
-            avatarUrl = null
-        ),
-        createdAt = Instant.now()
-    )
+    private fun buildGroupInviteEntryDTO(active: Boolean = true) =
+        GroupInviteEntryDTO(
+            duration = InviteCodeDuration.ONE_DAY,
+            url = "http://localhost:3000/join/test-code",
+            expiresAt = Instant.now().plusSeconds(86400),
+            useCount = 0,
+            active = active,
+            effectivelyActive = active,
+            createdBy =
+                UserSummaryDTO(
+                    id = UUID.randomUUID(),
+                    displayName = "Creator",
+                    avatarUrl = null,
+                ),
+            createdAt = Instant.now(),
+        )
 
-    private fun buildGroupDetailDTO(id: UUID = UUID.randomUUID(), status: GroupStatus = GroupStatus.ACTIVE) = GroupDetailDTO(
+    private fun buildGroupDetailDTO(
+        id: UUID = UUID.randomUUID(),
+        status: GroupStatus = GroupStatus.ACTIVE,
+    ) = GroupDetailDTO(
         id = id,
         name = "Test Group",
         description = null,
@@ -183,10 +193,11 @@ class GroupInviteControllerTest {
         activeMembers = emptyList(),
         createdAt = Instant.now(),
         updatedAt = Instant.now(),
-        createdBy = UserSummaryDTO(
-            id = UUID.randomUUID(),
-            displayName = "Creator User",
-            avatarUrl = null
-        )
+        createdBy =
+            UserSummaryDTO(
+                id = UUID.randomUUID(),
+                displayName = "Creator User",
+                avatarUrl = null,
+            ),
     )
 }

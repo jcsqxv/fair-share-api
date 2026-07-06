@@ -15,10 +15,11 @@ abstract class BaseIntegrationTest {
 
     companion object {
         @ServiceConnection
-        val postgresContainer: PostgreSQLContainer<*> = PostgreSQLContainer("postgres:16-alpine")
-            .withDatabaseName("fair_share_test")
-            .withUsername("testUser")
-            .withPassword("testPass")
+        val postgresContainer: PostgreSQLContainer<*> =
+            PostgreSQLContainer("postgres:16-alpine")
+                .withDatabaseName("fair_share_test")
+                .withUsername("testUser")
+                .withPassword("testPass")
 
         init {
             postgresContainer.start()

@@ -14,41 +14,36 @@ import java.net.URI
 class StorageConfig(
     @param:Value($$"${aws.s3.region}")
     private val s3Region: String,
-
     @param:Value($$"${aws.s3.access-key}")
     private val s3AccessKey: String,
-
     @param:Value($$"${aws.s3.secret-key}")
     private val s3SecretKey: String,
-
     @param:Value($$"${aws.s3.endpoint:#{null}}")
-    private val s3Endpoint: String?
+    private val s3Endpoint: String?,
 ) {
-
     @Bean
-    fun s3Client(): S3Client {
-        return S3Client.builder()
+    fun s3Client(): S3Client =
+        S3Client
+            .builder()
             .region(Region.of(s3Region))
             .credentialsProvider(
-                StaticCredentialsProvider.create(createCredentials())
-            )
-            .apply { if (s3Endpoint != null) endpointOverride(URI.create(s3Endpoint)) }
+                StaticCredentialsProvider.create(createCredentials()),
+            ).apply { if (s3Endpoint != null) endpointOverride(URI.create(s3Endpoint)) }
             .build()
-    }
 
     @Bean
-    fun s3Presigner(): S3Presigner {
-        return S3Presigner.builder()
+    fun s3Presigner(): S3Presigner =
+        S3Presigner
+            .builder()
             .region(Region.of(s3Region))
             .credentialsProvider(
-                StaticCredentialsProvider.create(createCredentials())
-            )
-            .apply { if (s3Endpoint != null) endpointOverride(URI.create(s3Endpoint)) }
+                StaticCredentialsProvider.create(createCredentials()),
+            ).apply { if (s3Endpoint != null) endpointOverride(URI.create(s3Endpoint)) }
             .build()
-    }
 
-    private fun createCredentials(): AwsBasicCredentials = AwsBasicCredentials.create(
-        s3AccessKey,
-        s3SecretKey
-    )
+    private fun createCredentials(): AwsBasicCredentials =
+        AwsBasicCredentials.create(
+            s3AccessKey,
+            s3SecretKey,
+        )
 }

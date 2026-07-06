@@ -1,32 +1,54 @@
 package com.devspace.fairshareapi.groups.service
 
 import com.devspace.fairshareapi.audit.service.AuditLogService
-import com.devspace.fairshareapi.groups.domain.*
+import com.devspace.fairshareapi.groups.domain.Group
+import com.devspace.fairshareapi.groups.domain.GroupInvite
+import com.devspace.fairshareapi.groups.domain.GroupMember
+import com.devspace.fairshareapi.groups.domain.GroupStatus
+import com.devspace.fairshareapi.groups.domain.InviteCodeDuration
+import com.devspace.fairshareapi.groups.domain.MemberRole
+import com.devspace.fairshareapi.groups.domain.MemberStatus
 import com.devspace.fairshareapi.groups.repository.GroupInviteRepository
 import com.devspace.fairshareapi.groups.repository.GroupMemberRepository
 import com.devspace.fairshareapi.groups.repository.GroupRepository
-import com.devspace.fairshareapi.shared.exception.*
+import com.devspace.fairshareapi.shared.exception.GroupNotActiveException
+import com.devspace.fairshareapi.shared.exception.InvalidInviteException
+import com.devspace.fairshareapi.shared.exception.InviteNotFoundException
+import com.devspace.fairshareapi.shared.exception.MemberAlreadyExistsException
+import com.devspace.fairshareapi.shared.exception.UnauthorizedException
 import com.devspace.fairshareapi.users.domain.User
 import com.devspace.fairshareapi.users.service.UserService
-import org.junit.jupiter.api.Assertions.*
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNotNull
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import org.junit.jupiter.api.extension.ExtendWith
 import org.mockito.Mock
 import org.mockito.junit.jupiter.MockitoExtension
-import org.mockito.kotlin.*
+import org.mockito.kotlin.any
+import org.mockito.kotlin.anyOrNull
+import org.mockito.kotlin.eq
+import org.mockito.kotlin.never
+import org.mockito.kotlin.verify
+import org.mockito.kotlin.whenever
 import java.time.Instant
 import java.time.temporal.ChronoUnit
-import java.util.*
+import java.util.Optional
+import java.util.UUID
 
 @ExtendWith(MockitoExtension::class)
 class GroupInviteServiceTest {
-
     @Mock private lateinit var groupInviteRepository: GroupInviteRepository
+
     @Mock private lateinit var groupMemberRepository: GroupMemberRepository
+
     @Mock private lateinit var groupRepository: GroupRepository
+
     @Mock private lateinit var auditLogService: AuditLogService
+
     @Mock private lateinit var userService: UserService
 
     private lateinit var service: GroupInviteService
@@ -41,51 +63,57 @@ class GroupInviteServiceTest {
 
     @BeforeEach
     fun setup() {
-        service = GroupInviteService(
-            groupInviteRepository,
-            groupMemberRepository,
-            groupRepository,
-            auditLogService,
-            userService,
-            frontendUrl
-        )
+        service =
+            GroupInviteService(
+                groupInviteRepository,
+                groupMemberRepository,
+                groupRepository,
+                auditLogService,
+                userService,
+                frontendUrl,
+            )
 
-        user = User(
-            id = UUID.randomUUID(),
-            email = "user@example.com",
-            displayName = "User"
-        )
+        user =
+            User(
+                id = UUID.randomUUID(),
+                email = "user@example.com",
+                displayName = "User",
+            )
 
-        adminUser = User(
-            id = UUID.randomUUID(),
-            email = "admin@example.com",
-            displayName = "Admin"
-        )
+        adminUser =
+            User(
+                id = UUID.randomUUID(),
+                email = "admin@example.com",
+                displayName = "Admin",
+            )
 
-        group = Group(
-            id = UUID.randomUUID(),
-            name = "Test Group",
-            currency = "USD",
-            createdBy = adminUser
-        )
+        group =
+            Group(
+                id = UUID.randomUUID(),
+                name = "Test Group",
+                currency = "USD",
+                createdBy = adminUser,
+            )
 
-        adminMember = GroupMember(
-            id = UUID.randomUUID(),
-            group = group,
-            user = adminUser,
-            role = MemberRole.ADMIN,
-            status = MemberStatus.ACTIVE
-        )
+        adminMember =
+            GroupMember(
+                id = UUID.randomUUID(),
+                group = group,
+                user = adminUser,
+                role = MemberRole.ADMIN,
+                status = MemberStatus.ACTIVE,
+            )
 
-        activeInvite = GroupInvite(
-            id = UUID.randomUUID(),
-            group = group,
-            duration = InviteCodeDuration.ONE_DAY,
-            code = "test-code",
-            expiresAt = Instant.now().plus(24, ChronoUnit.HOURS),
-            active = true,
-            createdBy = adminUser
-        )
+        activeInvite =
+            GroupInvite(
+                id = UUID.randomUUID(),
+                group = group,
+                duration = InviteCodeDuration.ONE_DAY,
+                code = "test-code",
+                expiresAt = Instant.now().plus(24, ChronoUnit.HOURS),
+                active = true,
+                createdBy = adminUser,
+            )
     }
 
     // --- getInvites ---
@@ -126,7 +154,7 @@ class GroupInviteServiceTest {
             .thenReturn(adminMember)
         whenever(groupInviteRepository.findByGroupIdAndDurationAndActiveTrue(group.id, InviteCodeDuration.ONE_DAY))
             .thenReturn(null)
-        
+
         whenever(groupInviteRepository.save(any<GroupInvite>())).thenAnswer { it.arguments[0] as GroupInvite }
 
         val result = service.activate(group.id, InviteCodeDuration.ONE_DAY)
@@ -135,7 +163,16 @@ class GroupInviteServiceTest {
         assertTrue(result.active)
         assertEquals(InviteCodeDuration.ONE_DAY, result.duration)
         verify(groupInviteRepository).save(any())
-        verify(auditLogService).log(eq(group.id), eq(com.devspace.fairshareapi.audit.domain.AuditAction.INVITE_CREATED), eq(com.devspace.fairshareapi.audit.domain.AuditResourceType.INVITE), any(), anyOrNull(), anyOrNull())
+        verify(
+            auditLogService,
+        ).log(
+            eq(group.id),
+            eq(com.devspace.fairshareapi.audit.domain.AuditAction.INVITE_CREATED),
+            eq(com.devspace.fairshareapi.audit.domain.AuditResourceType.INVITE),
+            any(),
+            anyOrNull(),
+            anyOrNull(),
+        )
     }
 
     @Test
@@ -183,7 +220,16 @@ class GroupInviteServiceTest {
         assertFalse(result.active)
         assertFalse(activeInvite.active)
         verify(groupInviteRepository).save(activeInvite)
-        verify(auditLogService).log(eq(group.id), eq(com.devspace.fairshareapi.audit.domain.AuditAction.INVITE_DEACTIVATED), eq(com.devspace.fairshareapi.audit.domain.AuditResourceType.INVITE), any(), anyOrNull(), anyOrNull())
+        verify(
+            auditLogService,
+        ).log(
+            eq(group.id),
+            eq(com.devspace.fairshareapi.audit.domain.AuditAction.INVITE_DEACTIVATED),
+            eq(com.devspace.fairshareapi.audit.domain.AuditResourceType.INVITE),
+            any(),
+            anyOrNull(),
+            anyOrNull(),
+        )
     }
 
     @Test
@@ -205,10 +251,10 @@ class GroupInviteServiceTest {
     fun `join successfully adds user to group and increments use count`() {
         whenever(userService.getAuthenticatedUser()).thenReturn(user)
         whenever(groupInviteRepository.findByCodeAndActiveTrue("test-code")).thenReturn(activeInvite)
-        
+
         whenever(groupMemberRepository.findAllWithUserByGroupIdAndStatus(group.id, MemberStatus.ACTIVE))
             .thenReturn(listOf(adminMember))
-            
+
         whenever(groupMemberRepository.save(any<GroupMember>())).thenAnswer { it.arguments[0] as GroupMember }
         whenever(groupInviteRepository.save(any<GroupInvite>())).thenAnswer { it.arguments[0] as GroupInvite }
 
@@ -220,7 +266,16 @@ class GroupInviteServiceTest {
         assertEquals(initialUseCount + 1, activeInvite.useCount)
         verify(groupMemberRepository).save(any())
         verify(groupInviteRepository).save(activeInvite)
-        verify(auditLogService).log(eq(group.id), eq(com.devspace.fairshareapi.audit.domain.AuditAction.MEMBER_JOINED), eq(com.devspace.fairshareapi.audit.domain.AuditResourceType.INVITE), any(), anyOrNull(), anyOrNull())
+        verify(
+            auditLogService,
+        ).log(
+            eq(group.id),
+            eq(com.devspace.fairshareapi.audit.domain.AuditAction.MEMBER_JOINED),
+            eq(com.devspace.fairshareapi.audit.domain.AuditResourceType.INVITE),
+            any(),
+            anyOrNull(),
+            anyOrNull(),
+        )
     }
 
     @Test
@@ -248,7 +303,7 @@ class GroupInviteServiceTest {
     fun `join throws MemberAlreadyExistsException if user is already in group`() {
         whenever(userService.getAuthenticatedUser()).thenReturn(user)
         whenever(groupInviteRepository.findByCodeAndActiveTrue("test-code")).thenReturn(activeInvite)
-        
+
         val existingMember = GroupMember(group = group, user = user, role = MemberRole.MEMBER, status = MemberStatus.ACTIVE)
         whenever(groupMemberRepository.findAllWithUserByGroupIdAndStatus(group.id, MemberStatus.ACTIVE))
             .thenReturn(listOf(adminMember, existingMember))

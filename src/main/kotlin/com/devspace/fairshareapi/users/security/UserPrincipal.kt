@@ -1,10 +1,9 @@
 package com.devspace.fairshareapi.users.security
 
-
 import com.devspace.fairshareapi.users.domain.User
 import org.springframework.security.core.GrantedAuthority
 import org.springframework.security.core.userdetails.UserDetails
-import java.util.*
+import java.util.UUID
 
 /**
  * Wraps the internal [User] entity as a Spring Security principal.
@@ -15,9 +14,8 @@ import java.util.*
  */
 class UserPrincipal(
     private val user: User,
-    private val authorities: Collection<GrantedAuthority> = emptyList()
+    private val authorities: Collection<GrantedAuthority> = emptyList(),
 ) : UserDetails {
-
     fun getUserId(): UUID = user.id
 
     override fun getAuthorities(): Collection<GrantedAuthority> = authorities

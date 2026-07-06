@@ -10,7 +10,7 @@ class JsonResponseWriter {
             status: HttpStatus,
             response: HttpServletResponse,
             code: String,
-            message: String
+            message: String,
         ) {
             response.status = status.value()
             response.contentType = MediaType.APPLICATION_JSON_VALUE
@@ -23,11 +23,15 @@ class JsonResponseWriter {
                         "details": []
                     }
                 }
-                """.trimIndent()
+                """.trimIndent(),
             )
         }
 
-        fun writeSuccess(status: HttpStatus, response: HttpServletResponse, jsonBody: String) {
+        fun writeSuccess(
+            status: HttpStatus,
+            response: HttpServletResponse,
+            jsonBody: String,
+        ) {
             response.status = status.value()
             response.contentType = MediaType.APPLICATION_JSON_VALUE
             response.writer.write(jsonBody)
