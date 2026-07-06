@@ -11,6 +11,8 @@ plugins {
     kotlin("plugin.jpa") version "2.3.0"
     id("org.springframework.boot") version "4.0.2"
     id("io.spring.dependency-management") version "1.1.7"
+    id("org.jlleitschuh.gradle.ktlint") version "12.1.0"
+    jacoco
 }
 
 group = "com.devspace"
@@ -96,4 +98,27 @@ allOpen {
 tasks.withType<Test> {
     useJUnitPlatform()
     maxParallelForks = Runtime.getRuntime().availableProcessors()
+    finalizedBy(tasks.jacocoTestReport)
+}
+
+ktlint {
+    version.set("1.4.0")
+    debug.set(false)
+    verbose.set(true)
+    android.set(false)
+    outputToConsole.set(true)
+    ignoreFailures.set(false)
+    enableExperimentalRules.set(false)
+}
+
+tasks.matching { it.name.contains("KtlintCheckOverKotlinScripts") || it.name.contains("KtlintFormatOverKotlinScripts") }.configureEach {
+    enabled = false
+}
+
+tasks.jacocoTestReport {
+    dependsOn(tasks.test)
+    reports {
+        xml.required.set(true)
+        html.required.set(true)
+    }
 }
