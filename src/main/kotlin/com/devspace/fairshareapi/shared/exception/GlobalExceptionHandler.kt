@@ -26,8 +26,7 @@ class GlobalExceptionHandler {
 
     @ExceptionHandler(
         InvalidTokenException::class,
-        InvalidCredentialsException::class,
-        UnauthorizedException::class
+        InvalidCredentialsException::class
     )
     fun handleUnauthorizedException(ex: RuntimeException): ResponseEntity<ErrorResponse> {
         return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(
@@ -70,7 +69,7 @@ class GlobalExceptionHandler {
         )
     }
 
-    @ExceptionHandler(AccessDeniedException::class, AuthorizationDeniedException::class)
+    @ExceptionHandler(AccessDeniedException::class, AuthorizationDeniedException::class, UnauthorizedException::class)
     fun handleAccessDeniedException(ex: Exception): ResponseEntity<ErrorResponse> {
         return ResponseEntity.status(HttpStatus.FORBIDDEN).body(
             ErrorResponse(ErrorBody(code = "ACCESS_DENIED", message = ex.message ?: "Access denied"))

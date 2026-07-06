@@ -235,12 +235,12 @@ class GroupInviteServiceTest {
     }
 
     @Test
-    fun `join throws GroupNotFoundException if invite is expired`() {
+    fun `join throws InvalidInviteException if invite is expired`() {
         activeInvite.expiresAt = Instant.now().minus(1, ChronoUnit.HOURS)
         whenever(userService.getAuthenticatedUser()).thenReturn(user)
         whenever(groupInviteRepository.findByCodeAndActiveTrue("test-code")).thenReturn(activeInvite)
 
-        assertThrows<GroupNotFoundException> {
+        assertThrows<InvalidInviteException> {
             service.join("test-code")
         }
     }

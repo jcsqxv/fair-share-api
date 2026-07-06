@@ -11,7 +11,6 @@ import com.devspace.fairshareapi.groups.repository.GroupMemberRepository
 import com.devspace.fairshareapi.groups.repository.GroupRepository
 import com.devspace.fairshareapi.shared.exception.BusinessRuleException
 import com.devspace.fairshareapi.shared.exception.GroupNotFoundException
-import com.devspace.fairshareapi.shared.exception.MemberNotFoundException
 import com.devspace.fairshareapi.shared.exception.UnauthorizedException
 import com.devspace.fairshareapi.users.service.UserService
 import org.springframework.stereotype.Service
@@ -71,7 +70,7 @@ class GroupService(
         val activeMembers = getActiveGroupMembers(groupId)
 
         if (activeMembers.none { it.user.id == userId }) {
-            throw MemberNotFoundException(userId)
+            throw UnauthorizedException("You do not have access to view this group.")
         }
 
         return group.toDetailDTO(activeMembers)
@@ -136,7 +135,7 @@ class GroupService(
 
     private fun validateAdminAccess(groupId: UUID, userId: UUID) {
         val member = groupMemberRepository.findByGroupIdAndUserIdAndStatus(groupId, userId, MemberStatus.ACTIVE)
-            ?: throw MemberNotFoundException(userId)
+            ?: throw UnauthorizedException("You are not an active member of this group.")
 
         if (member.role != MemberRole.ADMIN) {
             throw UnauthorizedException("Admin access required to modify group details.")

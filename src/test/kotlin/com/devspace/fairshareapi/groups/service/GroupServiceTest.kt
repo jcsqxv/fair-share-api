@@ -12,7 +12,6 @@ import com.devspace.fairshareapi.groups.dto.UpdateGroupRequest
 import com.devspace.fairshareapi.groups.repository.GroupMemberRepository
 import com.devspace.fairshareapi.groups.repository.GroupRepository
 import com.devspace.fairshareapi.shared.exception.BusinessRuleException
-import com.devspace.fairshareapi.shared.exception.MemberNotFoundException
 import com.devspace.fairshareapi.shared.exception.UnauthorizedException
 import com.devspace.fairshareapi.shared.exception.UnsupportedCurrencyException
 import com.devspace.fairshareapi.users.domain.User
@@ -134,11 +133,11 @@ class GroupServiceTest {
     }
 
     @Test
-    fun `getGroup throws MemberNotFoundException for non-member`() {
+    fun `getGroup throws UnauthorizedException for non-member`() {
         val group = buildGroup()
         whenever(groupRepository.findByIdWithCreatedBy(group.id)).thenReturn(group)
 
-        assertThrows<MemberNotFoundException> {
+        assertThrows<UnauthorizedException> {
             service.getGroup(group.id)
         }
     }
@@ -212,11 +211,11 @@ class GroupServiceTest {
     }
 
     @Test
-    fun `updateGroupInfo throws MemberNotFoundException for non-member`() {
+    fun `updateGroupInfo throws UnauthorizedException for non-member`() {
         val group = buildGroup()
         whenever(groupRepository.findByIdWithCreatedBy(group.id)).thenReturn(group)
 
-        assertThrows<MemberNotFoundException> {
+        assertThrows<UnauthorizedException> {
             service.updateGroupInfo(group.id, UpdateGroupRequest(name = "New Name", null, null))
         }
     }

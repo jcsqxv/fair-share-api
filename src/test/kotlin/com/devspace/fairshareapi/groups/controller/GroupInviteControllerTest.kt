@@ -73,15 +73,15 @@ class GroupInviteControllerTest {
     }
 
     @Test
-    fun `GET invites returns 401 for non-admin`() {
+    fun `GET invites returns 403 for non-admin`() {
         val groupId = UUID.randomUUID()
         whenever(groupInviteService.getInvites(groupId)).thenThrow(UnauthorizedException("Admin access required to manage invites."))
 
-        mockMvc.get("/api/v1/groups/$groupId/invites") {
+        mockMvc.get("/api/v1/groups/${groupId}/invites") {
             accept(MediaType.APPLICATION_JSON)
         }.andExpect {
-            status { isUnauthorized() }
-            jsonPath("$.error.code") { value("UNAUTHORIZED") }
+            status { isForbidden() }
+            jsonPath("$.error.code") { value("ACCESS_DENIED") }
         }
     }
 

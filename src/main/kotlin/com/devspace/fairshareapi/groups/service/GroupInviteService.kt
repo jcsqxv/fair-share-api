@@ -103,7 +103,7 @@ class GroupInviteService(
             ?: throw InviteNotFoundException(code)
 
         if (invite.expiresAt.isBefore(now)) {
-            throw GroupNotFoundException(invite.group.id)
+            throw InvalidInviteException("Invite code '$code' has expired.")
         }
 
         if (invite.group.status != GroupStatus.ACTIVE) {
