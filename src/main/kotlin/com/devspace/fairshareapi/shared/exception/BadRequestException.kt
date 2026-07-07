@@ -24,3 +24,7 @@ class InvalidInviteException(
 class GroupNotActiveException(
     id: Any,
 ) : BadRequestException("GROUP_NOT_ACTIVE", "Group with ID $id is not active")
+
+class UnsettledBalanceException(
+    val balance: Long,
+) : BadRequestException("UNSETTLED_BALANCE", "Member has an unsettled balance of $balance")
