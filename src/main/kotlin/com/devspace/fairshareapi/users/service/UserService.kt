@@ -20,23 +20,28 @@ class UserService(
 ) {
     private val logger = LoggerFactory.getLogger(this::class.java)
 
-    fun getAuthenticatedUser(): User {
+    fun getAuthenticatedUserWithIdentities(): User {
         val authenticatedUserId = currentUserProvider.getAuthenticatedUserId() ?: throw UnauthorizedException()
         return userRepository.findByIdWithIdentities(authenticatedUserId) ?: throw UnauthorizedException()
+    }
+
+    fun getAuthenticatedUser(): User {
+        val authenticatedUserId = currentUserProvider.getAuthenticatedUserId() ?: throw UnauthorizedException()
+        return userRepository.findById(authenticatedUserId).orElseThrow { UnauthorizedException() }
     }
 
     fun getAuthenticatedUserId(): UUID = currentUserProvider.getAuthenticatedUserId() ?: throw UnauthorizedException()
 
     @Transactional(readOnly = true)
     fun getAccountDetails(): UserDetailDTO {
-        val user = getAuthenticatedUser()
+        val user = getAuthenticatedUserWithIdentities()
         val providers = user.externalIdentities.map { it.providerName }.toSet()
         return UserDetailDTO(user, providers)
     }
 
     @Transactional
     fun updateAccount(request: UpdateAccountRequest): UserDetailDTO {
-        val user = getAuthenticatedUser()
+        val user = getAuthenticatedUserWithIdentities()
 
         val hasUpdates = listOf(request.displayName, request.avatarUrl, request.defaultCurrency).any { it != null }
         if (!hasUpdates) {
