@@ -3,6 +3,7 @@ package com.devspace.fairshareapi.notifications.domain
 enum class NotificationType {
     MEMBER_JOINED,
     MEMBER_LEFT,
+    MEMBER_REMOVED,
     EXPENSE_ADDED,
     EXPENSE_EDITED,
     EXPENSE_DELETED,
