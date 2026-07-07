@@ -46,7 +46,7 @@ data class GroupSummaryDTO(
     val description: String?,
     val currency: String,
     val status: GroupStatus,
-    val memberCount: Long,
+    val activeMembers: Long,
     val createdAt: Instant,
 )
 
@@ -57,7 +57,7 @@ fun Group.toSummaryDTO(memberCount: Long) =
         description = this.description,
         currency = this.currency,
         status = this.status,
-        memberCount = memberCount,
+        activeMembers = memberCount,
         createdAt = this.createdAt,
     )
 

@@ -115,7 +115,7 @@ class GroupControllerTest {
                 jsonPath("$") { isArray() }
                 jsonPath("$[0].id") { exists() }
                 jsonPath("$[0].name") { value("Test Group") }
-                jsonPath("$[0].memberCount") { value(2) }
+                jsonPath("$[0].activeMembers") { value(2) }
             }
     }
 
@@ -293,7 +293,7 @@ class GroupControllerTest {
             description = null,
             currency = "USD",
             status = GroupStatus.ACTIVE,
-            memberCount = 2,
+            activeMembers = 2,
             createdAt = Instant.now(),
         )
 
