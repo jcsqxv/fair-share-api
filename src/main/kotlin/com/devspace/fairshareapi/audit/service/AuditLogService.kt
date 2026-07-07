@@ -51,19 +51,26 @@ class AuditLogService(
 
     private fun toStateMap(value: Any?): Map<String, Any>? =
         when (value) {
-            null -> null
+            null -> {
+                null
+            }
+
             is Map<*, *> -> {
                 @Suppress("UNCHECKED_CAST")
                 value as Map<String, Any>
             }
 
-            is String, is Number, is Boolean, is Enum<*> -> mapOf("value" to value)
-            else ->
+            is String, is Number, is Boolean, is Enum<*> -> {
+                mapOf("value" to value)
+            }
+
+            else -> {
                 try {
                     objectMapper.convertValue(value, object : TypeReference<Map<String, Any>>() {})
                 } catch (e: Exception) {
                     logger.warn("Conversion to audit Map failed: ${e.message}", e)
                     null
                 }
+            }
         }
 }

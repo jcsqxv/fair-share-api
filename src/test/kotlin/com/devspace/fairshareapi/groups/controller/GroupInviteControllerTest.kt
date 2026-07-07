@@ -74,7 +74,9 @@ class GroupInviteControllerTest {
     @Test
     fun `GET invites returns 403 for non-admin`() {
         val groupId = UUID.randomUUID()
-        whenever(groupInviteService.getInvites(groupId)).thenThrow(UnauthorizedException("Admin access required to manage invites."))
+        whenever(
+            groupInviteService.getInvites(groupId),
+        ).thenThrow(UnauthorizedException("Admin access required to manage invites."))
 
         mockMvc
             .get("/api/v1/groups/$groupId/invites") {
@@ -88,7 +90,9 @@ class GroupInviteControllerTest {
     @Test
     fun `POST activate invite returns 200 with active invite`() {
         val groupId = UUID.randomUUID()
-        whenever(groupInviteService.activate(groupId, InviteCodeDuration.ONE_DAY)).thenReturn(buildGroupInviteEntryDTO())
+        whenever(
+            groupInviteService.activate(groupId, InviteCodeDuration.ONE_DAY),
+        ).thenReturn(buildGroupInviteEntryDTO())
 
         mockMvc
             .post("/api/v1/groups/$groupId/invites/activate") {
@@ -104,7 +108,9 @@ class GroupInviteControllerTest {
     @Test
     fun `POST deactivate invite returns 200 with deactivated invite`() {
         val groupId = UUID.randomUUID()
-        whenever(groupInviteService.deactivate(groupId, InviteCodeDuration.ONE_DAY)).thenReturn(buildGroupInviteEntryDTO(active = false))
+        whenever(
+            groupInviteService.deactivate(groupId, InviteCodeDuration.ONE_DAY),
+        ).thenReturn(buildGroupInviteEntryDTO(active = false))
 
         mockMvc
             .post("/api/v1/groups/$groupId/invites/deactivate") {
@@ -119,7 +125,9 @@ class GroupInviteControllerTest {
     @Test
     fun `POST deactivate invite returns 404 if invite not found`() {
         val groupId = UUID.randomUUID()
-        whenever(groupInviteService.deactivate(groupId, InviteCodeDuration.ONE_DAY)).thenThrow(InviteNotFoundException(groupId.toString()))
+        whenever(
+            groupInviteService.deactivate(groupId, InviteCodeDuration.ONE_DAY),
+        ).thenThrow(InviteNotFoundException(groupId.toString()))
 
         mockMvc
             .post("/api/v1/groups/$groupId/invites/deactivate") {
