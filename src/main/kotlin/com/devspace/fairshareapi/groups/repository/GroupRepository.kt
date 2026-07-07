@@ -12,19 +12,18 @@ interface GroupRepository : JpaRepository<Group, UUID> {
     @Query(
         """
         SELECT new com.devspace.fairshareapi.groups.dto.GroupSummaryDTO(
-            g.id, 
-            g.name, 
-            g.description, 
-            g.currency, 
-            g.status, 
-            COUNT(m.id), 
+            g.id,
+            g.name,
+            g.description,
+            g.currency,
+            g.status,
+            (SELECT COUNT(m2.id) FROM GroupMember m2 WHERE m2.group.id = g.id AND m2.status = 'ACTIVE'),
             g.createdAt
         )
-        FROM Group g 
+        FROM Group g
         JOIN GroupMember m ON m.group.id = g.id
-        WHERE m.user.id = :userId 
-        AND m.status = 'ACTIVE' 
-        GROUP BY g.id, g.name, g.description, g.currency, g.status, g.createdAt
+        WHERE m.user.id = :userId
+        AND m.status = 'ACTIVE'
     """,
     )
     fun findGroupSummariesByUserId(
