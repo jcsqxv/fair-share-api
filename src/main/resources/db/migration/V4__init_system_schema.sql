@@ -1,13 +1,13 @@
 -- 1. Create the partitioned parent table
 CREATE TABLE audit_logs
 (
-    id            UUID             NOT NULL,
-    timestamp     TIMESTAMPTZ      NOT NULL DEFAULT now(),
-    actor_id      UUID             NOT NULL,
+    id            UUID         NOT NULL,
+    timestamp     TIMESTAMPTZ  NOT NULL DEFAULT now(),
+    actor_id      UUID         NOT NULL,
     group_id      UUID,
-    action        VARCHAR(255)     NOT NULL,
-    resource_type VARCHAR(255)     NOT NULL,
-    resource_id   UUID             NOT NULL,
+    action        VARCHAR(255) NOT NULL,
+    resource_type VARCHAR(255) NOT NULL,
+    resource_id   UUID         NOT NULL,
     before        JSONB,
     after         JSONB,
     ip_address    VARCHAR(255),
@@ -18,7 +18,7 @@ CREATE TABLE notifications
 (
     id            UUID PRIMARY KEY NOT NULL,
     user_id       UUID             NOT NULL REFERENCES users (id) ON DELETE CASCADE,
-    group_id      UUID                      REFERENCES groups (id) ON DELETE CASCADE,
+    group_id      UUID REFERENCES groups (id) ON DELETE CASCADE,
     type          VARCHAR(100)     NOT NULL,
     title         VARCHAR(255)     NOT NULL,
     body          VARCHAR(500),

@@ -10,10 +10,12 @@
 DROP TABLE IF EXISTS refresh_tokens;
 
 -- 2. Drop password_hash from users (authentication is external)
-ALTER TABLE users DROP COLUMN IF EXISTS password_hash;
+ALTER TABLE users
+    DROP COLUMN IF EXISTS password_hash;
 
 -- 3. Add profile sync tracking column
-ALTER TABLE users ADD COLUMN IF NOT EXISTS profile_last_updated_by VARCHAR(50);
+ALTER TABLE users
+    ADD COLUMN IF NOT EXISTS profile_last_updated_by VARCHAR(50);
 
 -- 4. Drop old oauth_accounts table
 DROP TABLE IF EXISTS oauth_accounts;
