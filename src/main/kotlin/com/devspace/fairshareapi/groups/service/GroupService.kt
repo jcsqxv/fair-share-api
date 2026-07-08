@@ -4,6 +4,7 @@ import com.devspace.fairshareapi.audit.domain.AuditAction
 import com.devspace.fairshareapi.audit.domain.AuditResourceType
 import com.devspace.fairshareapi.audit.service.AuditLogService
 import com.devspace.fairshareapi.currencies.service.ExchangeRateService
+import com.devspace.fairshareapi.expenses.balances.service.BalanceService
 import com.devspace.fairshareapi.groups.domain.Group
 import com.devspace.fairshareapi.groups.domain.GroupMember
 import com.devspace.fairshareapi.groups.domain.GroupStatus
@@ -19,12 +20,17 @@ import com.devspace.fairshareapi.groups.dto.toDTO
 import com.devspace.fairshareapi.groups.dto.toDetailDTO
 import com.devspace.fairshareapi.groups.repository.GroupMemberRepository
 import com.devspace.fairshareapi.groups.repository.GroupRepository
+import com.devspace.fairshareapi.notifications.domain.NotificationType
+import com.devspace.fairshareapi.notifications.domain.ResourceType
+import com.devspace.fairshareapi.notifications.service.NotificationService
 import com.devspace.fairshareapi.shared.exception.BusinessRuleException
 import com.devspace.fairshareapi.shared.exception.GroupNotFoundException
 import com.devspace.fairshareapi.shared.exception.UnauthorizedException
+import com.devspace.fairshareapi.shared.exception.UnsettledBalanceException
 import com.devspace.fairshareapi.users.service.UserService
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
+import java.time.Instant
 import java.util.UUID
 
 @Service
@@ -34,6 +40,8 @@ class GroupService(
     private val userService: UserService,
     private val exchangeRateService: ExchangeRateService,
     private val auditLogService: AuditLogService,
+    private val balanceService: BalanceService,
+    private val notificationService: NotificationService,
 ) {
     @Transactional
     fun createGroup(request: CreateGroupRequest): GroupDetailDTO {
@@ -147,23 +155,14 @@ class GroupService(
     ): GroupMemberDTO {
         val callerId = userService.getAuthenticatedUserId()
 
-        val group = groupRepository.findById(groupId).orElseThrow { GroupNotFoundException(groupId) }
-        validateGroupStatus(group.status, GroupStatus.ACTIVE)
-
+        getGroupAndValidateStatus(groupId)
         val activeMembers = getActiveGroupMembers(groupId)
 
         // 1. Validate caller is an active ADMIN
-        val callerMember =
-            activeMembers.find { it.user.id == callerId }
-                ?: throw UnauthorizedException("You are not an active member of this group.")
-        if (callerMember.role != MemberRole.ADMIN) {
-            throw UnauthorizedException("Admin access required to modify group details.")
-        }
+        validateAdminFromMembers(activeMembers, callerId)
 
         // 2. Validate target is an active member
-        val targetMember =
-            activeMembers.find { it.user.id == targetUserId }
-                ?: throw BusinessRuleException("User is not an active member of this group.")
+        val targetMember = getTargetMember(activeMembers, targetUserId)
 
         if (targetMember.role == request.role) {
             return targetMember.toDTO()
@@ -193,6 +192,94 @@ class GroupService(
         return updatedMember.toDTO()
     }
 
+    @Transactional
+    fun removeMember(
+        groupId: UUID,
+        targetUserId: UUID,
+    ) {
+        val callerId = userService.getAuthenticatedUserId()
+
+        getGroupAndValidateStatus(groupId)
+        val activeMembers = getActiveGroupMembers(groupId)
+
+        // 1. Validate caller is an active ADMIN
+        validateAdminFromMembers(activeMembers, callerId)
+
+        // 2. Validate target is an active member
+        val targetMember = getTargetMember(activeMembers, targetUserId)
+
+        // 3. Block if target has non-zero derived balance
+        validateZeroBalance(groupId, targetUserId)
+
+        targetMember.status = MemberStatus.REMOVED
+        targetMember.leftAt = Instant.now()
+        groupMemberRepository.save(targetMember)
+
+        auditLogService.log(
+            groupId = groupId,
+            action = AuditAction.MEMBER_REMOVED,
+            resourceType = AuditResourceType.MEMBER,
+            resourceId = targetUserId,
+            beforeState = mapOf("status" to MemberStatus.ACTIVE.name),
+            afterState = mapOf("status" to MemberStatus.REMOVED.name),
+        )
+
+        notificationService.sendNotification(
+            userId = targetUserId,
+            type = NotificationType.MEMBER_REMOVED,
+            resourceId = groupId,
+            resourceType = ResourceType.GROUP,
+            inApp = false,
+            email = true,
+        )
+    }
+
+    @Transactional
+    fun leaveGroup(groupId: UUID) {
+        val callerId = userService.getAuthenticatedUserId()
+
+        getGroupAndValidateStatus(groupId)
+        val activeMembers = getActiveGroupMembers(groupId)
+
+        val callerMember = getCallerMember(activeMembers, callerId)
+
+        // 1. Block if caller is the last admin
+        if (callerMember.role == MemberRole.ADMIN) {
+            val adminCount = activeMembers.count { it.role == MemberRole.ADMIN }
+            if (adminCount <= 1) {
+                throw BusinessRuleException("The last Admin cannot leave without first promoting another member.")
+            }
+        }
+
+        // 2. Block if caller has non-zero derived balance
+        validateZeroBalance(groupId, callerId)
+
+        callerMember.status = MemberStatus.LEFT
+        callerMember.leftAt = Instant.now()
+        groupMemberRepository.save(callerMember)
+
+        auditLogService.log(
+            groupId = groupId,
+            action = AuditAction.MEMBER_LEFT,
+            resourceType = AuditResourceType.MEMBER,
+            resourceId = callerId,
+            beforeState = mapOf("status" to MemberStatus.ACTIVE.name),
+            afterState = mapOf("status" to MemberStatus.LEFT.name),
+        )
+
+        val remainingMembers = activeMembers.filter { it.user.id != callerId }
+        remainingMembers.forEach { member ->
+            notificationService.sendNotification(
+                userId = member.user.id,
+                type = NotificationType.MEMBER_LEFT,
+                resourceId = groupId,
+                resourceType = ResourceType.GROUP,
+                inApp = true,
+                email = true,
+            )
+        }
+    }
+
     private fun updateGroupStatus(
         groupId: UUID,
         requiredStatus: GroupStatus,
@@ -200,10 +287,9 @@ class GroupService(
         auditAction: AuditAction,
     ) {
         val userId = userService.getAuthenticatedUserId()
-        val group = groupRepository.findById(groupId).orElseThrow { GroupNotFoundException(groupId) }
+        val group = getGroupAndValidateStatus(groupId, requiredStatus)
 
         validateAdminAccess(groupId, userId)
-        validateGroupStatus(group.status, requiredStatus)
 
         val beforeSnapshot = group.toSnapshot()
         group.status = newStatus
@@ -231,14 +317,13 @@ class GroupService(
     private fun validateAdminFromMembers(
         activeMembers: List<GroupMember>,
         userId: UUID,
-    ) {
-        val member =
-            activeMembers.find { it.user.id == userId }
-                ?: throw UnauthorizedException("You are not an active member of this group.")
+    ): GroupMember {
+        val member = getCallerMember(activeMembers, userId)
 
         if (member.role != MemberRole.ADMIN) {
             throw UnauthorizedException("Admin access required to modify group details.")
         }
+        return member
     }
 
     private fun validateGroupStatus(
@@ -247,6 +332,39 @@ class GroupService(
     ) {
         if (currentStatus != requiredStatus) {
             throw BusinessRuleException("Group must be $requiredStatus to perform this action.")
+        }
+    }
+
+    private fun getGroupAndValidateStatus(
+        groupId: UUID,
+        requiredStatus: GroupStatus = GroupStatus.ACTIVE,
+    ): Group {
+        val group = groupRepository.findById(groupId).orElseThrow { GroupNotFoundException(groupId) }
+        validateGroupStatus(group.status, requiredStatus)
+        return group
+    }
+
+    private fun getCallerMember(
+        activeMembers: List<GroupMember>,
+        callerId: UUID,
+    ): GroupMember =
+        activeMembers.find { it.user.id == callerId }
+            ?: throw UnauthorizedException("You are not an active member of this group.")
+
+    private fun getTargetMember(
+        activeMembers: List<GroupMember>,
+        targetUserId: UUID,
+    ): GroupMember =
+        activeMembers.find { it.user.id == targetUserId }
+            ?: throw BusinessRuleException("User is not an active member of this group.")
+
+    private fun validateZeroBalance(
+        groupId: UUID,
+        userId: UUID,
+    ) {
+        val balance = balanceService.getDerivedBalance(groupId, userId)
+        if (balance != 0L) {
+            throw UnsettledBalanceException(balance)
         }
     }
 

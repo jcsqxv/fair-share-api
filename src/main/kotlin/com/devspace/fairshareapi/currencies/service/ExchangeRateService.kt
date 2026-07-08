@@ -43,7 +43,10 @@ class ExchangeRateService(
 
     fun getSupportedCurrencies(): List<Currency> = currencyProperties.supported
 
-    fun isCurrencySupported(code: String): Boolean = currencyProperties.supported.any { it.code.equals(code, ignoreCase = true) }
+    fun isCurrencySupported(code: String): Boolean =
+        currencyProperties.supported.any {
+            it.code.equals(code, ignoreCase = true)
+        }
 
     fun validateCurrencyCode(code: String) {
         if (!isCurrencySupported(code)) {

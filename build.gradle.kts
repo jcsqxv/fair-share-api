@@ -84,7 +84,7 @@ kotlin {
         jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_25
         freeCompilerArgs.addAll(
             "-Xjsr305=strict",
-            "-Xannotation-default-target=param-property"
+            "-Xannotation-default-target=param-property",
         )
     }
 }
@@ -111,9 +111,12 @@ ktlint {
     enableExperimentalRules.set(false)
 }
 
-tasks.matching { it.name.contains("KtlintCheckOverKotlinScripts") || it.name.contains("KtlintFormatOverKotlinScripts") }.configureEach {
-    enabled = false
-}
+tasks
+    .matching {
+        it.name.contains("KtlintCheckOverKotlinScripts") || it.name.contains("KtlintFormatOverKotlinScripts")
+    }.configureEach {
+        enabled = false
+    }
 
 tasks.jacocoTestReport {
     dependsOn(tasks.test)

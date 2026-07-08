@@ -16,6 +16,6 @@ interface GroupInviteRepository : JpaRepository<GroupInvite, UUID> {
         duration: InviteCodeDuration,
     ): GroupInvite?
 
-    @EntityGraph(attributePaths = ["group", "createdBy"])
+    @EntityGraph(attributePaths = ["createdBy"])
     fun findAllByGroupId(groupId: UUID): List<GroupInvite>
 }

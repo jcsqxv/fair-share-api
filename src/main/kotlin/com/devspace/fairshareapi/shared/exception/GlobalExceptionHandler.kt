@@ -45,6 +45,18 @@ class GlobalExceptionHandler {
             ErrorResponse(ErrorBody(code = ex.code, message = ex.message ?: "Resource already exists")),
         )
 
+    @ExceptionHandler(UnsettledBalanceException::class)
+    fun handleUnsettledBalanceException(ex: UnsettledBalanceException): ResponseEntity<ErrorResponse> =
+        ResponseEntity.badRequest().body(
+            ErrorResponse(
+                ErrorBody(
+                    code = ex.code,
+                    message = ex.message ?: "Unsettled balance",
+                    details = listOf(ErrorDetail(field = "balance", message = ex.balance.toString())),
+                ),
+            ),
+        )
+
     @ExceptionHandler(BadRequestException::class)
     fun handleBadRequestExceptions(ex: BadRequestException): ResponseEntity<ErrorResponse> =
         ResponseEntity.badRequest().body(

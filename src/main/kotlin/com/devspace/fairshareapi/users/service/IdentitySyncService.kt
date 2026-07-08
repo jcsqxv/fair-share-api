@@ -42,11 +42,12 @@ class IdentitySyncService(
             externalIdentityRepository
                 .findByProviderNameAndExternalSubject(actualProvider, externalSubject)
 
+        val profile = extractProfile(jwt)
+
         return if (existingIdentity != null) {
-            syncProfile(existingIdentity.user, jwt, actualProvider)
+            syncProfile(existingIdentity.user, profile, actualProvider)
         } else {
-            val normalizedEmail = extractEmail(jwt)
-            val localUser = userRepository.findByEmail(normalizedEmail)
+            val localUser = userRepository.findByEmail(profile.email)
 
             if (localUser != null) {
                 val identity =
@@ -57,9 +58,9 @@ class IdentitySyncService(
                     )
                 localUser.addExternalIdentity(identity)
                 // Also update profile in case name/avatar changed during linking
-                syncProfile(localUser, jwt, actualProvider)
+                syncProfile(localUser, profile, actualProvider)
             } else {
-                provisionUser(jwt, actualProvider, externalSubject)
+                provisionUser(profile, actualProvider, externalSubject)
             }
         }
     }
@@ -69,19 +70,15 @@ class IdentitySyncService(
      * [ExternalIdentity] link for future lookups.
      */
     private fun provisionUser(
-        jwt: Jwt,
+        profile: JwtProfile,
         providerName: String,
         externalSubject: String,
     ): User {
-        val email = extractEmail(jwt)
-        val displayName = extractDisplayName(jwt, email)
-        val avatarUrl = jwt.getClaimAsString("picture")
-
         val user =
             User(
-                email = email,
-                displayName = displayName,
-                avatarUrl = avatarUrl,
+                email = profile.email,
+                displayName = profile.displayName,
+                avatarUrl = profile.avatarUrl,
                 profileLastUpdatedBy = providerName,
             )
 
@@ -105,27 +102,23 @@ class IdentitySyncService(
      */
     private fun syncProfile(
         user: User,
-        jwt: Jwt,
+        profile: JwtProfile,
         providerName: String,
     ): User {
-        val tokenEmail = extractEmail(jwt)
-        val tokenDisplayName = extractDisplayName(jwt, tokenEmail)
-        val tokenAvatarUrl = jwt.getClaimAsString("picture")
-
         var dirty = false
 
-        if (tokenEmail != user.email) {
-            user.email = tokenEmail
+        if (profile.email != user.email) {
+            user.email = profile.email
             dirty = true
         }
 
         if (user.profileLastUpdatedBy != "USER") {
-            if (tokenDisplayName != user.displayName) {
-                user.displayName = tokenDisplayName
+            if (profile.displayName != user.displayName) {
+                user.displayName = profile.displayName
                 dirty = true
             }
-            if (tokenAvatarUrl != null && tokenAvatarUrl != user.avatarUrl) {
-                user.avatarUrl = tokenAvatarUrl
+            if (profile.avatarUrl != null && profile.avatarUrl != user.avatarUrl) {
+                user.avatarUrl = profile.avatarUrl
                 dirty = true
             }
         }
@@ -154,4 +147,19 @@ class IdentitySyncService(
                 jwt.getClaimAsString("family_name")?.let { "$givenName $it" } ?: givenName
             }
             ?: email.substringBefore('@')
+
+    private fun extractProfile(jwt: Jwt): JwtProfile {
+        val email = extractEmail(jwt)
+        return JwtProfile(
+            email = email,
+            displayName = extractDisplayName(jwt, email),
+            avatarUrl = jwt.getClaimAsString("picture"),
+        )
+    }
+
+    private data class JwtProfile(
+        val email: String,
+        val displayName: String,
+        val avatarUrl: String?,
+    )
 }

@@ -1,6 +1,7 @@
 -- 1. Remove the unnecessary primary key from the append-only audit_logs table
 -- This removes the B-Tree index overhead and satisfies the optimized JPA mapping
-ALTER TABLE audit_logs DROP CONSTRAINT audit_logs_pkey;
+ALTER TABLE audit_logs
+    DROP CONSTRAINT audit_logs_pkey;
 
 -- 2. Pre-create partitions for the next several years to provide operational runway
 CREATE TABLE audit_logs_2027 PARTITION OF audit_logs

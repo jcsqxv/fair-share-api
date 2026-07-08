@@ -128,7 +128,11 @@ class GroupInviteService(
             throw GroupNotActiveException(invite.group.id)
         }
 
-        val existingActiveMembers = groupMemberRepository.findAllWithUserByGroupIdAndStatus(invite.group.id, MemberStatus.ACTIVE)
+        val existingActiveMembers =
+            groupMemberRepository.findAllWithUserByGroupIdAndStatus(
+                invite.group.id,
+                MemberStatus.ACTIVE,
+            )
 
         if (existingActiveMembers.any { it.user.id == user.id }) {
             throw MemberAlreadyExistsException(user.id)

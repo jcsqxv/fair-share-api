@@ -41,15 +41,20 @@ import java.util.UUID
 
 @ExtendWith(MockitoExtension::class)
 class GroupInviteServiceTest {
-    @Mock private lateinit var groupInviteRepository: GroupInviteRepository
+    @Mock
+    private lateinit var groupInviteRepository: GroupInviteRepository
 
-    @Mock private lateinit var groupMemberRepository: GroupMemberRepository
+    @Mock
+    private lateinit var groupMemberRepository: GroupMemberRepository
 
-    @Mock private lateinit var groupRepository: GroupRepository
+    @Mock
+    private lateinit var groupRepository: GroupRepository
 
-    @Mock private lateinit var auditLogService: AuditLogService
+    @Mock
+    private lateinit var auditLogService: AuditLogService
 
-    @Mock private lateinit var userService: UserService
+    @Mock
+    private lateinit var userService: UserService
 
     private lateinit var service: GroupInviteService
 
@@ -304,7 +309,8 @@ class GroupInviteServiceTest {
         whenever(userService.getAuthenticatedUser()).thenReturn(user)
         whenever(groupInviteRepository.findByCodeAndActiveTrue("test-code")).thenReturn(activeInvite)
 
-        val existingMember = GroupMember(group = group, user = user, role = MemberRole.MEMBER, status = MemberStatus.ACTIVE)
+        val existingMember =
+            GroupMember(group = group, user = user, role = MemberRole.MEMBER, status = MemberStatus.ACTIVE)
         whenever(groupMemberRepository.findAllWithUserByGroupIdAndStatus(group.id, MemberStatus.ACTIVE))
             .thenReturn(listOf(adminMember, existingMember))
 

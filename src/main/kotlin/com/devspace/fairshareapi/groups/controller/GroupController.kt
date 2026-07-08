@@ -9,6 +9,7 @@ import com.devspace.fairshareapi.groups.dto.UpdateMemberRoleRequest
 import com.devspace.fairshareapi.groups.service.GroupService
 import jakarta.validation.Valid
 import org.springframework.http.HttpStatus
+import org.springframework.web.bind.annotation.DeleteMapping
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PatchMapping
 import org.springframework.web.bind.annotation.PathVariable
@@ -67,4 +68,17 @@ class GroupController(
         @PathVariable targetUserId: UUID,
         @Valid @RequestBody request: UpdateMemberRoleRequest,
     ): GroupMemberDTO = groupService.updateMemberRole(groupId, targetUserId, request)
+
+    @DeleteMapping("/{groupId}/members/{targetUserId}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    fun removeMember(
+        @PathVariable groupId: UUID,
+        @PathVariable targetUserId: UUID,
+    ) = groupService.removeMember(groupId, targetUserId)
+
+    @PostMapping("/{groupId}/leave")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    fun leaveGroup(
+        @PathVariable groupId: UUID,
+    ) = groupService.leaveGroup(groupId)
 }
