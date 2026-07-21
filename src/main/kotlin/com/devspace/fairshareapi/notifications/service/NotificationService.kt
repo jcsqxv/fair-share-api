@@ -43,4 +43,37 @@ class NotificationService(
             logger.info("Sending email notification of type $type to user $userId for resource $resourceId")
         }
     }
+
+    @Transactional
+    fun sendBulkNotifications(
+        userIds: List<UUID>,
+        type: NotificationType,
+        resourceId: UUID,
+        resourceType: ResourceType,
+        inApp: Boolean = true,
+        email: Boolean = false,
+    ) {
+        if (inApp) {
+            val notifications =
+                userIds.map { userId ->
+                    Notification(
+                        userId = userId,
+                        type = type,
+                        title = "New Notification",
+                        resourceId = resourceId,
+                        resourceType = resourceType,
+                        read = false,
+                    )
+                }
+            notificationRepository.saveAll(notifications)
+            logger.info("Saved ${notifications.size} in-app notifications of type $type for users $userIds")
+        }
+
+        if (email) {
+            userIds.forEach { userId ->
+                // Stub for email sending logic
+                logger.info("Sending email notification of type $type to user $userId for resource $resourceId")
+            }
+        }
+    }
 }
