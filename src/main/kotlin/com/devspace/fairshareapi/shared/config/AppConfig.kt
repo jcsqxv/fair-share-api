@@ -1,12 +1,12 @@
 package com.devspace.fairshareapi.shared.config
 
-import com.devspace.fairshareapi.currencies.config.CurrencyProperties
+import com.devspace.fairshareapi.currencies.dto.Currency
 import com.github.benmanes.caffeine.cache.Caffeine
+import com.github.benmanes.caffeine.cache.Expiry
 import jakarta.servlet.http.HttpServletRequest
 import net.javacrumbs.shedlock.provider.jdbctemplate.JdbcTemplateLockProvider
 import net.javacrumbs.shedlock.spring.annotation.EnableSchedulerLock
 import org.springframework.beans.factory.annotation.Value
-import org.springframework.boot.context.properties.EnableConfigurationProperties
 import org.springframework.cache.CacheManager
 import org.springframework.cache.annotation.EnableCaching
 import org.springframework.cache.caffeine.CaffeineCacheManager
@@ -21,10 +21,12 @@ import org.springframework.web.client.RestClient
 import org.springframework.web.context.WebApplicationContext
 import java.net.http.HttpClient
 import java.time.Duration
+import java.time.Instant
+import java.time.LocalTime
+import java.time.ZoneOffset
 import java.util.TimeZone
 
 @Configuration
-@EnableConfigurationProperties(CurrencyProperties::class)
 @EnableCaching
 @EnableScheduling
 @EnableSchedulerLock(defaultLockAtMostFor = "10m")
@@ -67,6 +69,49 @@ class AppConfig(
                 .expireAfterWrite(Duration.ofMinutes(exchangeRateCacheTTLMins))
                 .build(),
         )
+        caffeineCacheManager.registerCustomCache(
+            "supportedCurrencies",
+            Caffeine
+                .newBuilder()
+                .expireAfter(
+                    object : Expiry<Any, Any> {
+                        override fun expireAfterCreate(
+                            key: Any,
+                            value: Any,
+                            currentTime: Long,
+                        ): Long {
+                            if (value is List<*>) {
+                                val firstCurrency = value.firstOrNull() as? Currency
+                                if (firstCurrency != null) {
+                                    val expiration =
+                                        firstCurrency.endDate
+                                            .atTime(LocalTime.MAX)
+                                            .toInstant(ZoneOffset.UTC)
+
+                                    val duration = Duration.between(Instant.now(), expiration)
+                                    return if (duration.isNegative) Duration.ofHours(1).toNanos() else duration.toNanos()
+                                }
+                            }
+                            return Duration.ofHours(24).toNanos()
+                        }
+
+                        override fun expireAfterUpdate(
+                            key: Any,
+                            value: Any,
+                            currentTime: Long,
+                            currentDuration: Long,
+                        ) = expireAfterCreate(key, value, currentTime)
+
+                        override fun expireAfterRead(
+                            key: Any,
+                            value: Any,
+                            currentTime: Long,
+                            currentDuration: Long,
+                        ) = currentDuration
+                    },
+                ).build(),
+        )
+
         return caffeineCacheManager
     }
 
