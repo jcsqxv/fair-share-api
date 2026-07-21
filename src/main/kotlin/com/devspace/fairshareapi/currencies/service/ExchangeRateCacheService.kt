@@ -1,13 +1,17 @@
 package com.devspace.fairshareapi.currencies.service
 
+import com.devspace.fairshareapi.currencies.dto.Currency
 import com.devspace.fairshareapi.currencies.dto.ExchangeRateResponse
 import com.devspace.fairshareapi.shared.exception.ServiceUnavailableException
+import com.fasterxml.jackson.annotation.JsonProperty
 import org.springframework.beans.factory.annotation.Value
 import org.springframework.cache.annotation.Cacheable
+import org.springframework.core.ParameterizedTypeReference
 import org.springframework.stereotype.Service
 import org.springframework.web.client.RestClient
 import org.springframework.web.client.body
 import java.math.BigDecimal
+import java.time.LocalDate
 
 @Service
 class ExchangeRateCacheService(
@@ -28,7 +32,7 @@ class ExchangeRateCacheService(
         val response =
             restClient
                 .get()
-                .uri("$providerUrl/latest?base=$baseCurrency&symbols=$targetCurrency")
+                .uri("$providerUrl/rate/$baseCurrency/$targetCurrency")
                 .retrieve()
                 .body<ProviderAPIResponse>()
 
@@ -36,21 +40,46 @@ class ExchangeRateCacheService(
             throw ServiceUnavailableException(message = "Provider service not available")
         }
 
-        val rate =
-            response.rates[targetCurrency]
-                ?: throw ServiceUnavailableException(message = "Provider returned no rate for $targetCurrency")
-
         return ExchangeRateResponse(
             baseCurrency = response.base,
-            targetCurrency = targetCurrency,
-            rate = rate,
+            targetCurrency = response.quote,
+            rate = response.rate,
             stale = false,
         )
     }
 
+    @Cacheable("supportedCurrencies")
+    fun fetchSupportedCurrencies(): List<Currency> {
+        val response =
+            restClient
+                .get()
+                .uri("$providerUrl/currencies")
+                .retrieve()
+                .body(object : ParameterizedTypeReference<List<ProviderCurrencyDTO>>() {})
+                ?: emptyList()
+
+        return response.map {
+            Currency(
+                code = it.isoCode,
+                name = it.name,
+                endDate = it.endDate,
+            )
+        }
+    }
+
     data class ProviderAPIResponse(
-        val base: String,
         val date: String,
-        val rates: Map<String, BigDecimal>,
+        val base: String,
+        val quote: String,
+        val rate: BigDecimal,
+    )
+
+    data class ProviderCurrencyDTO(
+        @JsonProperty("iso_code") val isoCode: String,
+        @JsonProperty("iso_numeric") val isoNumeric: String,
+        val name: String,
+        val symbol: String?,
+        @JsonProperty("start_date") val startDate: LocalDate?,
+        @JsonProperty("end_date") val endDate: LocalDate,
     )
 }

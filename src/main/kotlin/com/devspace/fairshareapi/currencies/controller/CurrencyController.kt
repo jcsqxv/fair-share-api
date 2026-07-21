@@ -1,6 +1,6 @@
 package com.devspace.fairshareapi.currencies.controller
 
-import com.devspace.fairshareapi.currencies.config.Currency
+import com.devspace.fairshareapi.currencies.dto.Currency
 import com.devspace.fairshareapi.currencies.service.ExchangeRateService
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.RequestMapping

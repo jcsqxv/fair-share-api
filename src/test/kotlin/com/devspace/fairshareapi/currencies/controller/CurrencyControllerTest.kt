@@ -1,6 +1,6 @@
 package com.devspace.fairshareapi.currencies.controller
 
-import com.devspace.fairshareapi.currencies.config.Currency
+import com.devspace.fairshareapi.currencies.dto.Currency
 import com.devspace.fairshareapi.currencies.service.ExchangeRateService
 import com.devspace.fairshareapi.shared.exception.GlobalExceptionHandler
 import com.devspace.fairshareapi.users.service.IdentitySyncService
@@ -20,6 +20,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean
 import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.get
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath
+import java.time.LocalDate
 
 @WebMvcTest(controllers = [CurrencyController::class])
 @AutoConfigureMockMvc(addFilters = false)
@@ -50,8 +51,8 @@ class CurrencyControllerTest {
     fun `getSupportedCurrencies returns 200 with currency list`() {
         val currencies =
             listOf(
-                Currency(code = "USD", name = "US Dollar", country = "United States"),
-                Currency(code = "GHS", name = "Ghanaian Cedi", country = "Ghana"),
+                Currency(code = "USD", name = "US Dollar", endDate = LocalDate.now()),
+                Currency(code = "GHS", name = "Ghanaian Cedi", endDate = LocalDate.now()),
             )
         whenever(currencyService.getSupportedCurrencies()).thenReturn(currencies)
 
@@ -63,7 +64,7 @@ class CurrencyControllerTest {
                 content { contentType(MediaType.APPLICATION_JSON) }
                 jsonPath("$[0].code") { value("USD") }
                 jsonPath("$[0].name") { value("US Dollar") }
-                jsonPath("$[0].country") { value("United States") }
+                jsonPath("$[0].endDate") { value(LocalDate.now().toString()) }
                 jsonPath("$[1].code") { value("GHS") }
                 jsonPath("$").isArray()
             }

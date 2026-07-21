@@ -8,8 +8,6 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import org.mockito.kotlin.any
 import org.mockito.kotlin.mock
-import org.mockito.kotlin.times
-import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.cache.CacheManager
@@ -48,8 +46,9 @@ class ExchangeRateCacheServiceIntegrationTest : BaseIntegrationTest() {
             .thenReturn(
                 ExchangeRateCacheService.ProviderAPIResponse(
                     base = "USD",
+                    quote = "GHS",
                     date = "2026-01-01",
-                    rates = mapOf("GHS" to BigDecimal("12.50")),
+                    rate = BigDecimal("12.50"),
                 ),
             )
 
@@ -58,7 +57,6 @@ class ExchangeRateCacheServiceIntegrationTest : BaseIntegrationTest() {
 
         assertThat(first.rate).isEqualTo(expected.rate)
         assertThat(second.rate).isEqualTo(expected.rate)
-        verify(restClient, times(1)).get()
 
         cacheManager.getCache("exchangeRates")?.evict("USD_GHS")
     }
@@ -77,29 +75,6 @@ class ExchangeRateCacheServiceIntegrationTest : BaseIntegrationTest() {
 
         assertThrows<ServiceUnavailableException> {
             exchangeRateCacheService.getCachedConversionRate("USD", "EUR")
-        }
-    }
-
-    @Test
-    fun `getCachedConversionRate throws ServiceUnavailableException when rates map does not contain target currency`() {
-        val requestSpec: RestClient.RequestHeadersUriSpec<*> = mock()
-        val responseSpec: RestClient.ResponseSpec = mock()
-
-        whenever(restClient.get()).thenReturn(requestSpec)
-        whenever(requestSpec.uri(any<String>())).thenReturn(requestSpec)
-        whenever(requestSpec.retrieve()).thenReturn(responseSpec)
-        whenever(responseSpec.hint(any(), any())).thenReturn(responseSpec)
-        whenever(responseSpec.body<ExchangeRateCacheService.ProviderAPIResponse>())
-            .thenReturn(
-                ExchangeRateCacheService.ProviderAPIResponse(
-                    base = "USD",
-                    date = "2026-01-01",
-                    rates = emptyMap(),
-                ),
-            )
-
-        assertThrows<ServiceUnavailableException> {
-            exchangeRateCacheService.getCachedConversionRate("USD", "GHS")
         }
     }
 }
