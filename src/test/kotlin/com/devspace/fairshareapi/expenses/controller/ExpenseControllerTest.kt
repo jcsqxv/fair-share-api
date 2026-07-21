@@ -1,0 +1,171 @@
+package com.devspace.fairshareapi.expenses.controller
+
+import com.devspace.fairshareapi.expenses.domain.SplitType
+import com.devspace.fairshareapi.expenses.dto.ExpenseDetailDTO
+import com.devspace.fairshareapi.expenses.service.ExpenseService
+import com.devspace.fairshareapi.shared.exception.BusinessRuleException
+import com.devspace.fairshareapi.shared.exception.GlobalExceptionHandler
+import com.devspace.fairshareapi.users.service.IdentitySyncService
+import org.junit.jupiter.api.Test
+import org.mockito.kotlin.any
+import org.mockito.kotlin.whenever
+import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc
+import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest
+import org.springframework.context.annotation.Bean
+import org.springframework.context.annotation.Import
+import org.springframework.core.annotation.Order
+import org.springframework.http.MediaType
+import org.springframework.security.config.annotation.web.builders.HttpSecurity
+import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity
+import org.springframework.security.web.SecurityFilterChain
+import org.springframework.test.context.bean.override.mockito.MockitoBean
+import org.springframework.test.web.servlet.MockMvc
+import org.springframework.test.web.servlet.post
+import java.time.Instant
+import java.time.LocalDate
+import java.util.UUID
+
+@WebMvcTest(controllers = [ExpenseController::class])
+@AutoConfigureMockMvc(addFilters = false)
+@Import(GlobalExceptionHandler::class, ExpenseControllerTest.TestSecurityConfig::class)
+class ExpenseControllerTest {
+    @Autowired
+    lateinit var mockMvc: MockMvc
+
+    @MockitoBean
+    lateinit var expenseService: ExpenseService
+
+    @MockitoBean
+    lateinit var identitySyncService: IdentitySyncService
+
+    @EnableWebSecurity
+    class TestSecurityConfig {
+        @Bean
+        @Order(1)
+        fun testSecurityFilterChain(http: HttpSecurity): SecurityFilterChain =
+            http
+                .securityMatcher("/api/v1/groups/**")
+                .csrf { it.disable() }
+                .authorizeHttpRequests { it.anyRequest().permitAll() }
+                .build()
+    }
+
+    @Test
+    fun `POST expenses returns 201 with expense detail`() {
+        val groupId = UUID.randomUUID()
+        whenever(expenseService.createExpense(any(), any())).thenReturn(buildExpenseDetailDTO(groupId))
+
+        val payerId = UUID.randomUUID()
+        val splitUserId = UUID.randomUUID()
+        val expenseDate = LocalDate.now().toString()
+
+        val jsonRequest =
+            """
+            {
+                "title": "Dinner",
+                "amount": 100,
+                "payerId": "$payerId",
+                "expenseDate": "$expenseDate",
+                "splitType": "EQUAL",
+                "splits": [
+                    {
+                        "userId": "$splitUserId"
+                    }
+                ]
+            }
+            """.trimIndent()
+
+        mockMvc
+            .post("/api/v1/groups/$groupId/expenses") {
+                contentType = MediaType.APPLICATION_JSON
+                content = jsonRequest
+            }.andExpect {
+                status { isCreated() }
+                jsonPath("$.id") { exists() }
+                jsonPath("$.title") { value("Dinner") }
+                jsonPath("$.amount") { value(100) }
+                jsonPath("$.splitType") { value("EQUAL") }
+                jsonPath("$.groupId") { value(groupId.toString()) }
+            }
+    }
+
+    @Test
+    fun `POST expenses returns 400 for validation failure`() {
+        val groupId = UUID.randomUUID()
+
+        // Missing title and negative amount
+        val jsonRequest =
+            """
+            {
+                "title": "",
+                "amount": -10,
+                "payerId": "${UUID.randomUUID()}",
+                "expenseDate": "${LocalDate.now()}",
+                "splitType": "EQUAL",
+                "splits": []
+            }
+            """.trimIndent()
+
+        mockMvc
+            .post("/api/v1/groups/$groupId/expenses") {
+                contentType = MediaType.APPLICATION_JSON
+                content = jsonRequest
+            }.andExpect {
+                status { isBadRequest() }
+                jsonPath("$.error.code") { value("VALIDATION_ERROR") }
+            }
+    }
+
+    @Test
+    fun `POST expenses returns 400 for business rule violation`() {
+        val groupId = UUID.randomUUID()
+        whenever(expenseService.createExpense(any(), any())).thenThrow(BusinessRuleException("Invalid something"))
+
+        val payerId = UUID.randomUUID()
+        val splitUserId = UUID.randomUUID()
+
+        val jsonRequest =
+            """
+            {
+                "title": "Dinner",
+                "amount": 100,
+                "payerId": "$payerId",
+                "expenseDate": "${LocalDate.now()}",
+                "splitType": "EQUAL",
+                "splits": [
+                    {
+                        "userId": "$splitUserId"
+                    }
+                ]
+            }
+            """.trimIndent()
+
+        mockMvc
+            .post("/api/v1/groups/$groupId/expenses") {
+                contentType = MediaType.APPLICATION_JSON
+                content = jsonRequest
+            }.andExpect {
+                status { isBadRequest() }
+                jsonPath("$.error.code") { value("BUSINESS_RULE_VIOLATION") }
+            }
+    }
+
+    private fun buildExpenseDetailDTO(groupId: UUID) =
+        ExpenseDetailDTO(
+            id = UUID.randomUUID(),
+            groupId = groupId,
+            payerId = UUID.randomUUID(),
+            title = "Dinner",
+            amount = 100L,
+            splitType = SplitType.EQUAL,
+            category = null,
+            expenseDate = LocalDate.now(),
+            notes = null,
+            receiptUrl = null,
+            createdBy = UUID.randomUUID(),
+            createdAt = Instant.now(),
+            updatedAt = Instant.now(),
+            splits = emptyList(),
+        )
+}

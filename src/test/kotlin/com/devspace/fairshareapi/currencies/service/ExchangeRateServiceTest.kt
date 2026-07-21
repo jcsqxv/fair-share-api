@@ -1,7 +1,6 @@
 package com.devspace.fairshareapi.currencies.service
 
-import com.devspace.fairshareapi.currencies.config.Currency
-import com.devspace.fairshareapi.currencies.config.CurrencyProperties
+import com.devspace.fairshareapi.currencies.dto.Currency
 import com.devspace.fairshareapi.currencies.dto.ExchangeRateResponse
 import com.devspace.fairshareapi.shared.exception.ServiceUnavailableException
 import org.assertj.core.api.Assertions.assertThat
@@ -14,18 +13,18 @@ import org.mockito.kotlin.whenever
 import org.springframework.cache.Cache
 import org.springframework.cache.CacheManager
 import java.math.BigDecimal
+import java.time.LocalDate
 
 class ExchangeRateServiceTest {
     private val exchangeRateCacheService: ExchangeRateCacheService = mock()
     private val cacheManager: CacheManager = mock()
     private val cache: Cache = mock()
-    private val currencyProperties: CurrencyProperties = mock()
 
     private lateinit var service: ExchangeRateService
 
     @BeforeEach
     fun setup() {
-        service = ExchangeRateService(exchangeRateCacheService, cacheManager, currencyProperties)
+        service = ExchangeRateService(exchangeRateCacheService, cacheManager)
     }
 
     @Test
@@ -91,13 +90,13 @@ class ExchangeRateServiceTest {
     }
 
     @Test
-    fun `getSupportedCurrencies returns list from properties`() {
+    fun `getSupportedCurrencies returns list from provider`() {
         val currencies =
             listOf(
-                Currency(code = "USD", name = "US Dollar", country = "United States"),
-                Currency(code = "GHS", name = "Ghanaian Cedi", country = "Ghana"),
+                Currency(code = "USD", name = "US Dollar", endDate = LocalDate.now()),
+                Currency(code = "GHS", name = "Ghanaian Cedi", endDate = LocalDate.now()),
             )
-        whenever(currencyProperties.supported).thenReturn(currencies)
+        whenever(exchangeRateCacheService.fetchSupportedCurrencies()).thenReturn(currencies)
 
         val result = service.getSupportedCurrencies()
 
@@ -107,7 +106,7 @@ class ExchangeRateServiceTest {
 
     @Test
     fun `getSupportedCurrencies returns empty list when no currencies configured`() {
-        whenever(currencyProperties.supported).thenReturn(emptyList())
+        whenever(exchangeRateCacheService.fetchSupportedCurrencies()).thenReturn(emptyList())
 
         val result = service.getSupportedCurrencies()
 
@@ -118,9 +117,9 @@ class ExchangeRateServiceTest {
     fun `isCurrencySupported returns true when currency code exists`() {
         val currencies =
             listOf(
-                Currency(code = "USD", name = "US Dollar", country = "United States"),
+                Currency(code = "USD", name = "US Dollar", endDate = LocalDate.now()),
             )
-        whenever(currencyProperties.supported).thenReturn(currencies)
+        whenever(exchangeRateCacheService.fetchSupportedCurrencies()).thenReturn(currencies)
 
         val result = service.isCurrencySupported("USD")
 
@@ -131,9 +130,9 @@ class ExchangeRateServiceTest {
     fun `isCurrencySupported returns false when currency code does not exist`() {
         val currencies =
             listOf(
-                Currency(code = "USD", name = "US Dollar", country = "United States"),
+                Currency(code = "USD", name = "US Dollar", endDate = LocalDate.now()),
             )
-        whenever(currencyProperties.supported).thenReturn(currencies)
+        whenever(exchangeRateCacheService.fetchSupportedCurrencies()).thenReturn(currencies)
 
         val result = service.isCurrencySupported("GHS")
 

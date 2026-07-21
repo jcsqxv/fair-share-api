@@ -28,3 +28,7 @@ class GroupNotActiveException(
 class UnsettledBalanceException(
     val balance: Long,
 ) : BadRequestException("UNSETTLED_BALANCE", "Member has an unsettled balance of $balance")
+
+class SplitAmountMismatchException(
+    message: String = "The sum of the exact splits does not match the total expense amount.",
+) : BadRequestException("SPLIT_AMOUNT_MISMATCH", message)

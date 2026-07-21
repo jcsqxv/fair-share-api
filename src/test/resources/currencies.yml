@@ -1,5 +1,0 @@
-currencies:
-  supported:
-    - code: TST
-      name: Test Currency
-      country: Test

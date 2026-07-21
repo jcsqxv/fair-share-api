@@ -37,7 +37,6 @@ import org.mockito.kotlin.whenever
 import java.time.Instant
 import java.time.temporal.ChronoUnit
 import java.util.Optional
-import java.util.UUID
 
 @ExtendWith(MockitoExtension::class)
 class GroupInviteServiceTest {
@@ -80,21 +79,18 @@ class GroupInviteServiceTest {
 
         user =
             User(
-                id = UUID.randomUUID(),
                 email = "user@example.com",
                 displayName = "User",
             )
 
         adminUser =
             User(
-                id = UUID.randomUUID(),
                 email = "admin@example.com",
                 displayName = "Admin",
             )
 
         group =
             Group(
-                id = UUID.randomUUID(),
                 name = "Test Group",
                 currency = "USD",
                 createdBy = adminUser,
@@ -102,7 +98,6 @@ class GroupInviteServiceTest {
 
         adminMember =
             GroupMember(
-                id = UUID.randomUUID(),
                 group = group,
                 user = adminUser,
                 role = MemberRole.ADMIN,
@@ -111,7 +106,6 @@ class GroupInviteServiceTest {
 
         activeInvite =
             GroupInvite(
-                id = UUID.randomUUID(),
                 group = group,
                 duration = InviteCodeDuration.ONE_DAY,
                 code = "test-code",

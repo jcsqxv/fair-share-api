@@ -37,13 +37,12 @@ class UserServiceTest {
 
     @Test
     fun `getAccountDetails returns user detail dto for authenticated user`() {
-        val user = buildUser(authenticatedUserId)
+        val user = buildUser()
         user.addExternalIdentity(ExternalIdentity(user = user, providerName = "keycloak", externalSubject = "sub"))
         whenever(userRepository.findByIdWithIdentities(authenticatedUserId)).thenReturn(user)
 
         val result = service.getAccountDetails()
 
-        assertThat(result.id).isEqualTo(authenticatedUserId)
         assertThat(result.email).isEqualTo(user.email)
         assertThat(result.linkedProviders).containsExactly("keycloak")
     }
@@ -59,7 +58,7 @@ class UserServiceTest {
 
     @Test
     fun `updateAccount updates displayName when provided`() {
-        val user = buildUser(authenticatedUserId)
+        val user = buildUser()
         whenever(userRepository.findByIdWithIdentities(authenticatedUserId)).thenReturn(user)
         whenever(userRepository.save(any<User>())).thenAnswer { it.arguments[0] as User }
 
@@ -71,7 +70,7 @@ class UserServiceTest {
 
     @Test
     fun `updateAccount updates defaultCurrency when valid code provided`() {
-        val user = buildUser(authenticatedUserId)
+        val user = buildUser()
         whenever(userRepository.findByIdWithIdentities(authenticatedUserId)).thenReturn(user)
         whenever(userRepository.save(any<User>())).thenAnswer { it.arguments[0] as User }
         doNothing().`when`(exchangeRateService).validateCurrencyCode("GHS")
@@ -84,7 +83,7 @@ class UserServiceTest {
 
     @Test
     fun `updateAccount throws BusinessRuleException for unsupported currency`() {
-        val user = buildUser(authenticatedUserId)
+        val user = buildUser()
         whenever(userRepository.findByIdWithIdentities(authenticatedUserId)).thenReturn(user)
         whenever(exchangeRateService.validateCurrencyCode("XYZ"))
             .thenThrow(BusinessRuleException("Currency not supported"))
@@ -100,7 +99,7 @@ class UserServiceTest {
 
     @Test
     fun `updateAccount does not modify fields when request values are null`() {
-        val user = buildUser(authenticatedUserId)
+        val user = buildUser()
         whenever(userRepository.findByIdWithIdentities(authenticatedUserId)).thenReturn(user)
 
         val request = UpdateAccountRequest(displayName = null, avatarUrl = null, defaultCurrency = null)
@@ -111,9 +110,8 @@ class UserServiceTest {
         verify(userRepository, never()).save(any())
     }
 
-    private fun buildUser(userId: UUID? = null) =
+    private fun buildUser() =
         User(
-            id = userId ?: UUID.randomUUID(),
             email = "test@example.com",
             displayName = "Test User",
             defaultCurrency = "USD",

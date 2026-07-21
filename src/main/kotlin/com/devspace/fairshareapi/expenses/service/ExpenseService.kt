@@ -1,0 +1,246 @@
+package com.devspace.fairshareapi.expenses.service
+
+import com.devspace.fairshareapi.audit.domain.AuditAction
+import com.devspace.fairshareapi.audit.domain.AuditResourceType
+import com.devspace.fairshareapi.audit.service.AuditLogService
+import com.devspace.fairshareapi.currencies.service.ExchangeRateService
+import com.devspace.fairshareapi.expenses.domain.Expense
+import com.devspace.fairshareapi.expenses.domain.ExpenseSplit
+import com.devspace.fairshareapi.expenses.domain.SplitType
+import com.devspace.fairshareapi.expenses.dto.CreateExpenseRequest
+import com.devspace.fairshareapi.expenses.dto.ExpenseDetailDTO
+import com.devspace.fairshareapi.expenses.dto.toDetailDTO
+import com.devspace.fairshareapi.expenses.repository.ExpenseRepository
+import com.devspace.fairshareapi.expenses.repository.ExpenseSplitRepository
+import com.devspace.fairshareapi.groups.domain.Group
+import com.devspace.fairshareapi.groups.domain.GroupMember
+import com.devspace.fairshareapi.groups.domain.GroupStatus
+import com.devspace.fairshareapi.groups.service.GroupService
+import com.devspace.fairshareapi.notifications.domain.NotificationType
+import com.devspace.fairshareapi.notifications.domain.ResourceType
+import com.devspace.fairshareapi.notifications.service.NotificationService
+import com.devspace.fairshareapi.shared.exception.ArchivedGroupException
+import com.devspace.fairshareapi.shared.exception.BusinessRuleException
+import com.devspace.fairshareapi.shared.exception.SplitAmountMismatchException
+import com.devspace.fairshareapi.users.domain.User
+import com.devspace.fairshareapi.users.service.UserService
+import org.springframework.stereotype.Service
+import org.springframework.transaction.annotation.Transactional
+import java.math.BigDecimal
+import java.time.LocalDate
+import java.util.UUID
+
+@Service
+class ExpenseService(
+    private val expenseRepository: ExpenseRepository,
+    private val expenseSplitRepository: ExpenseSplitRepository,
+    private val groupService: GroupService,
+    private val userService: UserService,
+    private val auditLogService: AuditLogService,
+    private val notificationService: NotificationService,
+    private val exchangeRateService: ExchangeRateService,
+) {
+    @Transactional
+    fun createExpense(
+        groupId: UUID,
+        request: CreateExpenseRequest,
+    ): ExpenseDetailDTO {
+        val user = userService.getAuthenticatedUser()
+
+        val group = groupService.internalGetGroupAndValidateStatus(groupId)
+        if (group.status == GroupStatus.ARCHIVED) {
+            throw ArchivedGroupException(groupId)
+        }
+
+        val activeMembers = groupService.internalGetActiveGroupMembers(groupId)
+
+        validateExpenseRequest(request, activeMembers)
+
+        val payer = activeMembers.first { it.user.id == request.payerId }.user
+
+        val expense = saveExpense(group, payer, user, request)
+        val splits = buildAndSaveSplits(expense, request, activeMembers)
+
+        dispatchAuditLog(expense)
+        dispatchNotifications(expense, activeMembers)
+
+        return expense.toDetailDTO(splits)
+    }
+
+    private fun validateExpenseRequest(
+        request: CreateExpenseRequest,
+        activeMembers: List<GroupMember>,
+    ) {
+        if (request.expenseDate.isAfter(LocalDate.now().plusDays(1))) {
+            throw BusinessRuleException("Expense date cannot be more than 1 day in the future.")
+        }
+
+        val activeMemberIds = activeMembers.map { it.user.id }.toSet()
+
+        if (!activeMemberIds.contains(request.payerId)) {
+            throw BusinessRuleException("Payer must be an active member of the group.")
+        }
+
+        if (request.splits.isEmpty()) {
+            throw BusinessRuleException("At least one participant is required.")
+        }
+
+        request.splits.forEach {
+            if (!activeMemberIds.contains(it.userId)) {
+                throw BusinessRuleException("Participant '${it.userId}' is not an active member of the group.")
+            }
+        }
+    }
+
+    private fun saveExpense(
+        group: Group,
+        payer: User,
+        createdBy: User,
+        request: CreateExpenseRequest,
+    ): Expense {
+        val expense =
+            Expense(
+                group = group,
+                payer = payer,
+                title = request.title.trim(),
+                amount = request.amount,
+                splitType = request.splitType,
+                category = request.category?.trim(),
+                expenseDate = request.expenseDate,
+                notes = request.notes?.trim(),
+                receiptUrl = request.receiptUrl?.trim(),
+                createdBy = createdBy,
+                deletedAt = null,
+            )
+        return expenseRepository.save(expense)
+    }
+
+    private fun buildAndSaveSplits(
+        expense: Expense,
+        request: CreateExpenseRequest,
+        activeMembers: List<GroupMember>,
+    ): List<ExpenseSplit> {
+        val participantIds = request.splits.map { it.userId }.toSet()
+        val exchangeRateMap = resolveExchangeRates(expense.group.currency, activeMembers, participantIds)
+
+        val splits =
+            when (request.splitType) {
+                SplitType.EQUAL -> buildEqualSplits(expense, request, activeMembers, exchangeRateMap)
+                SplitType.EXACT -> buildExactSplits(expense, request, activeMembers, exchangeRateMap)
+            }
+        return expenseSplitRepository.saveAll(splits)
+    }
+
+    private fun resolveExchangeRates(
+        groupCurrency: String,
+        activeMembers: List<GroupMember>,
+        participantIds: Set<UUID>,
+    ): Map<String, BigDecimal> {
+        val targetCurrencies =
+            activeMembers
+                .filter { participantIds.contains(it.user.id) }
+                .map { it.user.defaultCurrency }
+                .toSet()
+
+        return targetCurrencies.associateWith { targetCurrency ->
+            exchangeRateService.getMinorUnitMultiplier(groupCurrency, targetCurrency)
+        }
+    }
+
+    private fun buildEqualSplits(
+        expense: Expense,
+        request: CreateExpenseRequest,
+        activeMembers: List<GroupMember>,
+        exchangeRateMap: Map<String, BigDecimal>,
+    ): List<ExpenseSplit> {
+        val splits = mutableListOf<ExpenseSplit>()
+        val participantsCount = request.splits.size
+        val baseAmount = request.amount / participantsCount
+        val remainder = (request.amount % participantsCount).toInt()
+
+        request.splits.forEachIndexed { index, splitRequest ->
+            val memberUser = activeMembers.first { it.user.id == splitRequest.userId }.user
+            val finalAmount = if (index < remainder) baseAmount + 1 else baseAmount
+
+            val targetCurrency = memberUser.defaultCurrency
+            val exchangeRate = exchangeRateMap[targetCurrency] ?: BigDecimal.ONE
+
+            splits.add(
+                ExpenseSplit(
+                    expense = expense,
+                    user = memberUser,
+                    amount = finalAmount,
+                    targetCurrency = targetCurrency,
+                    exchangeRate = exchangeRate,
+                ),
+            )
+        }
+        return splits
+    }
+
+    private fun buildExactSplits(
+        expense: Expense,
+        request: CreateExpenseRequest,
+        activeMembers: List<GroupMember>,
+        exchangeRateMap: Map<String, BigDecimal>,
+    ): List<ExpenseSplit> {
+        val splits = mutableListOf<ExpenseSplit>()
+        var sum: Long = 0
+
+        request.splits.forEach { splitRequest ->
+            val amount = splitRequest.amount ?: throw BusinessRuleException("Amount is required for exact splits.")
+            if (amount < 0) {
+                throw BusinessRuleException("Split amount cannot be negative.")
+            }
+            sum += amount
+
+            val memberUser = activeMembers.first { it.user.id == splitRequest.userId }.user
+            val targetCurrency = memberUser.defaultCurrency
+            val exchangeRate = exchangeRateMap[targetCurrency] ?: BigDecimal.ONE
+
+            splits.add(
+                ExpenseSplit(
+                    expense = expense,
+                    user = memberUser,
+                    amount = amount,
+                    targetCurrency = targetCurrency,
+                    exchangeRate = exchangeRate,
+                ),
+            )
+        }
+
+        if (sum != request.amount) {
+            throw SplitAmountMismatchException(
+                "Exact split amounts must sum to the total expense amount. Expected ${request.amount}, but got $sum.",
+            )
+        }
+
+        return splits
+    }
+
+    private fun dispatchAuditLog(expense: Expense) {
+        auditLogService.log(
+            groupId = expense.group.id,
+            action = AuditAction.EXPENSE_CREATED,
+            resourceType = AuditResourceType.EXPENSE,
+            resourceId = expense.id,
+            beforeState = null,
+            afterState = mapOf("amount" to expense.amount, "title" to expense.title),
+        )
+    }
+
+    private fun dispatchNotifications(
+        expense: Expense,
+        activeMembers: List<GroupMember>,
+    ) {
+        val userIds = activeMembers.map { it.user.id }
+        notificationService.sendBulkNotifications(
+            userIds = userIds,
+            type = NotificationType.EXPENSE_ADDED,
+            resourceId = expense.id,
+            resourceType = ResourceType.EXPENSE,
+            inApp = true,
+            email = true,
+        )
+    }
+}
