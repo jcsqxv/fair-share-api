@@ -1,6 +1,6 @@
 package com.devspace.fairshareapi.groups.domain
 
-import com.devspace.fairshareapi.shared.UUIDv7
+import com.devspace.fairshareapi.shared.domain.BaseEntity
 import com.devspace.fairshareapi.users.domain.User
 import jakarta.persistence.Column
 import jakarta.persistence.Entity
@@ -8,7 +8,6 @@ import jakarta.persistence.EntityListeners
 import jakarta.persistence.EnumType
 import jakarta.persistence.Enumerated
 import jakarta.persistence.FetchType
-import jakarta.persistence.Id
 import jakarta.persistence.JoinColumn
 import jakarta.persistence.ManyToOne
 import jakarta.persistence.Table
@@ -16,15 +15,11 @@ import org.springframework.data.annotation.CreatedDate
 import org.springframework.data.annotation.LastModifiedDate
 import org.springframework.data.jpa.domain.support.AuditingEntityListener
 import java.time.Instant
-import java.util.UUID
 
 @Entity
 @Table(name = "group_invites")
 @EntityListeners(AuditingEntityListener::class)
 class GroupInvite(
-    @Id
-    @Column(nullable = false, updatable = false)
-    val id: UUID = UUIDv7.randomUUID(),
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "group_id", nullable = false, updatable = false)
     val group: Group,
@@ -48,4 +43,4 @@ class GroupInvite(
     @LastModifiedDate
     @Column(nullable = false)
     var updatedAt: Instant = Instant.now(),
-)
+) : BaseEntity()

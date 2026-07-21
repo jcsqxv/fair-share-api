@@ -1,11 +1,10 @@
 package com.devspace.fairshareapi.audit.domain
 
-import com.devspace.fairshareapi.shared.UUIDv7
+import com.devspace.fairshareapi.shared.domain.BaseEntity
 import jakarta.persistence.Column
 import jakarta.persistence.Entity
 import jakarta.persistence.EnumType
 import jakarta.persistence.Enumerated
-import jakarta.persistence.Id
 import jakarta.persistence.Table
 import org.hibernate.annotations.JdbcTypeCode
 import org.hibernate.type.SqlTypes
@@ -15,9 +14,6 @@ import java.util.UUID
 @Entity
 @Table(name = "audit_logs")
 class AuditLog(
-    @Id
-    @Column(nullable = false, updatable = false)
-    val id: UUID = UUIDv7.randomUUID(),
     @Column(nullable = false, updatable = false)
     val timestamp: Instant = Instant.now(),
     @Column(nullable = false, updatable = false)
@@ -40,4 +36,4 @@ class AuditLog(
     val afterState: Map<String, Any>?,
     @Column(length = 255, updatable = false)
     val ipAddress: String?,
-)
+) : BaseEntity()
