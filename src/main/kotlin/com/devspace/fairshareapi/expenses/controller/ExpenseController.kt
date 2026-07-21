@@ -1,0 +1,27 @@
+package com.devspace.fairshareapi.expenses.controller
+
+import com.devspace.fairshareapi.expenses.dto.CreateExpenseRequest
+import com.devspace.fairshareapi.expenses.dto.ExpenseDetailDTO
+import com.devspace.fairshareapi.expenses.service.ExpenseService
+import jakarta.validation.Valid
+import org.springframework.http.HttpStatus
+import org.springframework.web.bind.annotation.PathVariable
+import org.springframework.web.bind.annotation.PostMapping
+import org.springframework.web.bind.annotation.RequestBody
+import org.springframework.web.bind.annotation.RequestMapping
+import org.springframework.web.bind.annotation.ResponseStatus
+import org.springframework.web.bind.annotation.RestController
+import java.util.UUID
+
+@RestController
+@RequestMapping("/api/v1/groups/{groupId}/expenses")
+class ExpenseController(
+    private val expenseService: ExpenseService,
+) {
+    @PostMapping
+    @ResponseStatus(HttpStatus.CREATED)
+    fun createExpense(
+        @PathVariable groupId: UUID,
+        @Valid @RequestBody request: CreateExpenseRequest,
+    ): ExpenseDetailDTO = expenseService.createExpense(groupId, request)
+}
