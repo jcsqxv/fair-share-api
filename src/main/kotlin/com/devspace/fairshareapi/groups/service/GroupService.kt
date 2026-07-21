@@ -86,7 +86,7 @@ class GroupService(
         val userId = userService.getAuthenticatedUserId()
         val group = groupRepository.findByIdWithCreatedBy(groupId) ?: throw GroupNotFoundException(groupId)
 
-        val activeMembers = getActiveGroupMembers(groupId)
+        val activeMembers = internalGetActiveGroupMembers(groupId)
 
         if (activeMembers.none { it.user.id == userId }) {
             throw UnauthorizedException("You do not have access to view this group.")
@@ -107,7 +107,7 @@ class GroupService(
         }
 
         val group = groupRepository.findByIdWithCreatedBy(groupId) ?: throw GroupNotFoundException(groupId)
-        val activeMembers = getActiveGroupMembers(groupId)
+        val activeMembers = internalGetActiveGroupMembers(groupId)
         validateAdminFromMembers(activeMembers, userId)
         validateGroupStatus(group.status, GroupStatus.ACTIVE)
 
@@ -155,8 +155,8 @@ class GroupService(
     ): GroupMemberDTO {
         val callerId = userService.getAuthenticatedUserId()
 
-        getGroupAndValidateStatus(groupId)
-        val activeMembers = getActiveGroupMembers(groupId)
+        internalGetGroupAndValidateStatus(groupId)
+        val activeMembers = internalGetActiveGroupMembers(groupId)
 
         // 1. Validate caller is an active ADMIN
         validateAdminFromMembers(activeMembers, callerId)
@@ -199,8 +199,8 @@ class GroupService(
     ) {
         val callerId = userService.getAuthenticatedUserId()
 
-        getGroupAndValidateStatus(groupId)
-        val activeMembers = getActiveGroupMembers(groupId)
+        internalGetGroupAndValidateStatus(groupId)
+        val activeMembers = internalGetActiveGroupMembers(groupId)
 
         // 1. Validate caller is an active ADMIN
         validateAdminFromMembers(activeMembers, callerId)
@@ -238,8 +238,8 @@ class GroupService(
     fun leaveGroup(groupId: UUID) {
         val callerId = userService.getAuthenticatedUserId()
 
-        getGroupAndValidateStatus(groupId)
-        val activeMembers = getActiveGroupMembers(groupId)
+        internalGetGroupAndValidateStatus(groupId)
+        val activeMembers = internalGetActiveGroupMembers(groupId)
 
         val callerMember = getCallerMember(activeMembers, callerId)
 
@@ -268,16 +268,14 @@ class GroupService(
         )
 
         val remainingMembers = activeMembers.filter { it.user.id != callerId }
-        remainingMembers.forEach { member ->
-            notificationService.sendNotification(
-                userId = member.user.id,
-                type = NotificationType.MEMBER_LEFT,
-                resourceId = groupId,
-                resourceType = ResourceType.GROUP,
-                inApp = true,
-                email = true,
-            )
-        }
+        notificationService.sendBulkNotifications(
+            userIds = remainingMembers.map { it.user.id },
+            type = NotificationType.MEMBER_LEFT,
+            resourceId = groupId,
+            resourceType = ResourceType.GROUP,
+            inApp = true,
+            email = true,
+        )
     }
 
     private fun updateGroupStatus(
@@ -287,7 +285,7 @@ class GroupService(
         auditAction: AuditAction,
     ) {
         val userId = userService.getAuthenticatedUserId()
-        val group = getGroupAndValidateStatus(groupId, requiredStatus)
+        val group = internalGetGroupAndValidateStatus(groupId, requiredStatus)
 
         validateAdminAccess(groupId, userId)
 
@@ -298,7 +296,7 @@ class GroupService(
         auditLog(group, auditAction, beforeSnapshot, updatedGroup.toSnapshot())
     }
 
-    private fun getActiveGroupMembers(groupId: UUID): List<GroupMember> =
+    internal fun internalGetActiveGroupMembers(groupId: UUID): List<GroupMember> =
         groupMemberRepository.findAllWithUserByGroupIdAndStatus(groupId, MemberStatus.ACTIVE)
 
     private fun validateAdminAccess(
@@ -335,7 +333,7 @@ class GroupService(
         }
     }
 
-    private fun getGroupAndValidateStatus(
+    internal fun internalGetGroupAndValidateStatus(
         groupId: UUID,
         requiredStatus: GroupStatus = GroupStatus.ACTIVE,
     ): Group {
