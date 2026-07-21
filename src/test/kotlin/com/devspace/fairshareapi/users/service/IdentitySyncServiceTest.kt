@@ -15,7 +15,6 @@ import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 import org.springframework.security.oauth2.jwt.Jwt
 import java.time.Instant
-import java.util.UUID
 
 class IdentitySyncServiceTest {
     private val userRepository: UserRepository = mock()
@@ -175,12 +174,10 @@ class IdentitySyncServiceTest {
     }
 
     private fun buildUser(
-        id: UUID = UUID.randomUUID(),
         email: String = "test@example.com",
         displayName: String = "Test User",
         avatarUrl: String? = null,
     ) = User(
-        id = id,
         email = email,
         displayName = displayName,
         avatarUrl = avatarUrl,

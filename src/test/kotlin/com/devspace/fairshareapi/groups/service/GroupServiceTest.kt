@@ -38,7 +38,6 @@ import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 import java.time.Instant
 import java.util.Optional
-import java.util.UUID
 
 class GroupServiceTest {
     private val groupRepository: GroupRepository = mock()
@@ -602,25 +601,21 @@ class GroupServiceTest {
             endDate = null,
         )
 
-    private fun buildGroup(
-        id: UUID = UUID.randomUUID(),
-        status: GroupStatus = GroupStatus.ACTIVE,
-    ) = Group(
-        id = id,
-        name = "Test Group",
-        currency = "USD",
-        createdBy = owner,
-        status = status,
-        createdAt = Instant.now(),
-        updatedAt = Instant.now(),
-    )
+    private fun buildGroup(status: GroupStatus = GroupStatus.ACTIVE) =
+        Group(
+            name = "Test Group",
+            currency = "USD",
+            createdBy = owner,
+            status = status,
+            createdAt = Instant.now(),
+            updatedAt = Instant.now(),
+        )
 
     private fun buildGroupMember(
         group: Group,
         role: MemberRole = MemberRole.ADMIN,
         user: User = owner,
     ) = GroupMember(
-        id = UUID.randomUUID(),
         group = group,
         user = user,
         role = role,
@@ -630,7 +625,6 @@ class GroupServiceTest {
 
     private fun buildUser() =
         User(
-            id = UUID.randomUUID(),
             email = "test@example.com",
             displayName = "Test User",
         )
