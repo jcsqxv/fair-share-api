@@ -228,6 +228,41 @@ class ExpenseListIntegrationTest : BaseIntegrationTest() {
     }
 
     @Test
+    fun `returns empty page when no expenses match the filter`() {
+        saveExpense("Groceries", 5000L, member1, category = "Food")
+
+        entityManager.flush()
+        entityManager.clear()
+
+        val emptyPage =
+            expenseService.getExpenses(
+                groupId = group.id,
+                filter = ExpenseFilterRequest(category = "NonExistentCategory"),
+                pageable = PageRequest.of(0, 20),
+            )
+
+        assertTrue(emptyPage.isEmpty)
+        assertEquals(0, emptyPage.totalElements)
+    }
+
+    @Test
+    fun `ignores blank category filter`() {
+        saveExpense("Groceries", 5000L, member1, category = "Food")
+
+        entityManager.flush()
+        entityManager.clear()
+
+        val page =
+            expenseService.getExpenses(
+                groupId = group.id,
+                filter = ExpenseFilterRequest(category = "   "),
+                pageable = PageRequest.of(0, 20),
+            )
+
+        assertEquals(1, page.totalElements)
+    }
+
+    @Test
     fun `throws UnauthorizedException when user is not an active member`() {
         whenever(currentUserProvider.getAuthenticatedUserId()).thenReturn(nonMember.id)
 

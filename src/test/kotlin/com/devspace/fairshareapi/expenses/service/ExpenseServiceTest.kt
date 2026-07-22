@@ -196,7 +196,7 @@ class ExpenseServiceTest {
     @Test
     fun `createExpense throws ArchivedGroupException for archived group`() {
         val group = buildGroup(status = GroupStatus.ARCHIVED)
-        whenever(groupService.internalGetGroupAndValidateStatus(group.id)).thenReturn(group)
+        whenever(groupService.internalGetGroupAndValidateStatus(group.id)).thenThrow(ArchivedGroupException(group.id))
 
         val request =
             CreateExpenseRequest(
