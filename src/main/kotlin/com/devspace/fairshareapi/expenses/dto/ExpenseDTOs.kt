@@ -9,10 +9,21 @@ import jakarta.validation.constraints.NotBlank
 import jakarta.validation.constraints.NotEmpty
 import jakarta.validation.constraints.NotNull
 import jakarta.validation.constraints.Size
+import org.springframework.format.annotation.DateTimeFormat
 import java.math.BigDecimal
 import java.time.Instant
 import java.time.LocalDate
 import java.util.UUID
+
+data class ExpenseFilterRequest(
+    val category: String? = null,
+    val payerId: UUID? = null,
+    @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
+    val fromDate: LocalDate? = null,
+    @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
+    val toDate: LocalDate? = null,
+    val includeDeleted: Boolean = false,
+)
 
 data class CreateExpenseRequest(
     @field:NotBlank(message = "Title is required.")
@@ -94,3 +105,50 @@ fun ExpenseSplit.toDTO(): ExpenseSplitDTO =
         targetCurrency = this.targetCurrency,
         exchangeRate = this.exchangeRate,
     )
+
+data class ExpenseSummaryDTO(
+    val id: UUID,
+    val groupId: UUID,
+    val payerId: UUID,
+    val title: String,
+    val category: String?,
+    val expenseDate: LocalDate,
+    val amount: Long,
+    val splitType: SplitType,
+    val notes: String?,
+    val yourShare: Long,
+    val yourShareCurrency: String,
+    val receiptUrl: String?,
+    val createdBy: UUID,
+    val createdAt: Instant,
+    val updatedAt: Instant,
+    val deleted: Boolean,
+)
+
+fun Expense.toSummaryDTO(split: ExpenseSplit?): ExpenseSummaryDTO {
+    val shareAmount =
+        split?.let {
+            (it.amount.toBigDecimal() * it.exchangeRate).toLong()
+        } ?: 0L
+
+    val shareCurrency = split?.targetCurrency ?: ""
+
+    return ExpenseSummaryDTO(
+        id = this.id,
+        groupId = this.group.id,
+        payerId = this.payer.id,
+        title = this.title,
+        category = this.category,
+        expenseDate = this.expenseDate,
+        amount = this.amount,
+        splitType = this.splitType,
+        notes = this.notes,
+        yourShare = shareAmount,
+        yourShareCurrency = shareCurrency,
+        receiptUrl = this.receiptUrl,
+        createdBy = this.createdBy.id,
+        createdAt = this.createdAt,
+        updatedAt = this.updatedAt,
+        deleted = this.deletedAt != null,
+    )
+}
