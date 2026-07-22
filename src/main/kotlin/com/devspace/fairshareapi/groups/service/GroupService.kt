@@ -299,6 +299,11 @@ class GroupService(
     internal fun internalGetActiveGroupMembers(groupId: UUID): List<GroupMember> =
         groupMemberRepository.findAllWithUserByGroupIdAndStatus(groupId, MemberStatus.ACTIVE)
 
+    internal fun isActiveMember(
+        groupId: UUID,
+        userId: UUID,
+    ): Boolean = groupMemberRepository.existsByGroupIdAndUserIdAndStatus(groupId, userId, MemberStatus.ACTIVE)
+
     private fun validateAdminAccess(
         groupId: UUID,
         userId: UUID,

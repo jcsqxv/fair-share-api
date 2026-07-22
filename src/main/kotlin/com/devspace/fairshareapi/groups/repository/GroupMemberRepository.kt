@@ -30,4 +30,10 @@ interface GroupMemberRepository : JpaRepository<GroupMember, UUID> {
     fun findAllWithUserByGroupIdSorted(
         @Param("groupId") groupId: UUID,
     ): List<GroupMember>
+
+    fun existsByGroupIdAndUserIdAndStatus(
+        groupId: UUID,
+        userId: UUID,
+        status: MemberStatus,
+    ): Boolean
 }
