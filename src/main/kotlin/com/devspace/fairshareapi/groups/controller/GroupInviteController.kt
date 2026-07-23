@@ -7,7 +7,6 @@ import com.devspace.fairshareapi.groups.dto.InviteDurationRequest
 import com.devspace.fairshareapi.groups.dto.JoinGroupRequest
 import com.devspace.fairshareapi.groups.service.GroupInviteService
 import jakarta.validation.Valid
-import org.springframework.http.ResponseEntity
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.PostMapping
@@ -24,34 +23,22 @@ class GroupInviteController(
     @GetMapping("/{groupId}/invites")
     fun getInvites(
         @PathVariable groupId: UUID,
-    ): ResponseEntity<GroupInviteDTO> {
-        val response = groupInviteService.getInvites(groupId)
-        return ResponseEntity.ok(response)
-    }
+    ): GroupInviteDTO = groupInviteService.getInvites(groupId)
 
     @PostMapping("/{groupId}/invites/activate")
     fun activateInvite(
         @PathVariable groupId: UUID,
         @Valid @RequestBody request: InviteDurationRequest,
-    ): ResponseEntity<GroupInviteEntryDTO> {
-        val response = groupInviteService.activate(groupId, request.duration!!)
-        return ResponseEntity.ok(response)
-    }
+    ): GroupInviteEntryDTO = groupInviteService.activate(groupId, request.duration!!)
 
     @PostMapping("/{groupId}/invites/deactivate")
     fun deactivateInvite(
         @PathVariable groupId: UUID,
         @Valid @RequestBody request: InviteDurationRequest,
-    ): ResponseEntity<GroupInviteEntryDTO> {
-        val response = groupInviteService.deactivate(groupId, request.duration!!)
-        return ResponseEntity.ok(response)
-    }
+    ): GroupInviteEntryDTO = groupInviteService.deactivate(groupId, request.duration!!)
 
     @PostMapping("/join")
     fun joinGroup(
         @Valid @RequestBody request: JoinGroupRequest,
-    ): ResponseEntity<GroupDetailDTO> {
-        val response = groupInviteService.join(request.code)
-        return ResponseEntity.ok(response)
-    }
+    ): GroupDetailDTO = groupInviteService.join(request.code)
 }

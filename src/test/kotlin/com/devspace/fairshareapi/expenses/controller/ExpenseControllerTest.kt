@@ -2,12 +2,14 @@ package com.devspace.fairshareapi.expenses.controller
 
 import com.devspace.fairshareapi.expenses.domain.SplitType
 import com.devspace.fairshareapi.expenses.dto.ExpenseDetailDTO
+import com.devspace.fairshareapi.expenses.dto.ExpenseSummaryDTO
 import com.devspace.fairshareapi.expenses.service.ExpenseService
 import com.devspace.fairshareapi.shared.exception.BusinessRuleException
 import com.devspace.fairshareapi.shared.exception.GlobalExceptionHandler
 import com.devspace.fairshareapi.users.service.IdentitySyncService
 import org.junit.jupiter.api.Test
 import org.mockito.kotlin.any
+import org.mockito.kotlin.eq
 import org.mockito.kotlin.whenever
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc
@@ -15,12 +17,14 @@ import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Import
 import org.springframework.core.annotation.Order
+import org.springframework.data.domain.PageImpl
 import org.springframework.http.MediaType
 import org.springframework.security.config.annotation.web.builders.HttpSecurity
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity
 import org.springframework.security.web.SecurityFilterChain
 import org.springframework.test.context.bean.override.mockito.MockitoBean
 import org.springframework.test.web.servlet.MockMvc
+import org.springframework.test.web.servlet.get
 import org.springframework.test.web.servlet.post
 import java.time.Instant
 import java.time.LocalDate
@@ -151,6 +155,32 @@ class ExpenseControllerTest {
             }
     }
 
+    @Test
+    fun `GET expenses returns 200 with paginated expense summaries`() {
+        val groupId = UUID.randomUUID()
+        val summaryDTO = buildExpenseSummaryDTO(groupId)
+        whenever(
+            expenseService.getExpenses(
+                groupId = eq(groupId),
+                filter = any(),
+                pageable = any(),
+            ),
+        ).thenReturn(PageImpl(listOf(summaryDTO)))
+
+        mockMvc
+            .get("/api/v1/groups/$groupId/expenses") {
+                param("category", "Food")
+                param("includeDeleted", "true")
+            }.andExpect {
+                status { isOk() }
+                jsonPath("$.content[0].id") { value(summaryDTO.id.toString()) }
+                jsonPath("$.content[0].title") { value("Dinner") }
+                jsonPath("$.content[0].yourShare") { value(50) }
+                jsonPath("$.content[0].deleted") { value(false) }
+                jsonPath("$.totalElements") { value(1) }
+            }
+    }
+
     private fun buildExpenseDetailDTO(groupId: UUID) =
         ExpenseDetailDTO(
             id = UUID.randomUUID(),
@@ -167,5 +197,25 @@ class ExpenseControllerTest {
             createdAt = Instant.now(),
             updatedAt = Instant.now(),
             splits = emptyList(),
+        )
+
+    private fun buildExpenseSummaryDTO(groupId: UUID) =
+        ExpenseSummaryDTO(
+            id = UUID.randomUUID(),
+            groupId = groupId,
+            payerId = UUID.randomUUID(),
+            title = "Dinner",
+            amount = 100L,
+            splitType = SplitType.EQUAL,
+            category = "Food",
+            expenseDate = LocalDate.now(),
+            notes = null,
+            receiptUrl = null,
+            createdBy = UUID.randomUUID(),
+            createdAt = Instant.now(),
+            updatedAt = Instant.now(),
+            deleted = false,
+            yourShare = 50L,
+            yourShareCurrency = "USD",
         )
 }

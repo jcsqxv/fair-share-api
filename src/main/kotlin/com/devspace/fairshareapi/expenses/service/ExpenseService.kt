@@ -9,21 +9,27 @@ import com.devspace.fairshareapi.expenses.domain.ExpenseSplit
 import com.devspace.fairshareapi.expenses.domain.SplitType
 import com.devspace.fairshareapi.expenses.dto.CreateExpenseRequest
 import com.devspace.fairshareapi.expenses.dto.ExpenseDetailDTO
+import com.devspace.fairshareapi.expenses.dto.ExpenseFilterRequest
+import com.devspace.fairshareapi.expenses.dto.ExpenseSummaryDTO
 import com.devspace.fairshareapi.expenses.dto.toDetailDTO
+import com.devspace.fairshareapi.expenses.dto.toSummaryDTO
 import com.devspace.fairshareapi.expenses.repository.ExpenseRepository
 import com.devspace.fairshareapi.expenses.repository.ExpenseSplitRepository
 import com.devspace.fairshareapi.groups.domain.Group
 import com.devspace.fairshareapi.groups.domain.GroupMember
-import com.devspace.fairshareapi.groups.domain.GroupStatus
 import com.devspace.fairshareapi.groups.service.GroupService
 import com.devspace.fairshareapi.notifications.domain.NotificationType
 import com.devspace.fairshareapi.notifications.domain.ResourceType
 import com.devspace.fairshareapi.notifications.service.NotificationService
-import com.devspace.fairshareapi.shared.exception.ArchivedGroupException
+import com.devspace.fairshareapi.shared.PageableSanitizer
 import com.devspace.fairshareapi.shared.exception.BusinessRuleException
 import com.devspace.fairshareapi.shared.exception.SplitAmountMismatchException
+import com.devspace.fairshareapi.shared.exception.UnauthorizedException
 import com.devspace.fairshareapi.users.domain.User
 import com.devspace.fairshareapi.users.service.UserService
+import org.springframework.data.domain.Page
+import org.springframework.data.domain.PageImpl
+import org.springframework.data.domain.Pageable
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import java.math.BigDecimal
@@ -48,9 +54,6 @@ class ExpenseService(
         val user = userService.getAuthenticatedUser()
 
         val group = groupService.internalGetGroupAndValidateStatus(groupId)
-        if (group.status == GroupStatus.ARCHIVED) {
-            throw ArchivedGroupException(groupId)
-        }
 
         val activeMembers = groupService.internalGetActiveGroupMembers(groupId)
 
@@ -243,4 +246,61 @@ class ExpenseService(
             email = true,
         )
     }
+
+    @Transactional(readOnly = true)
+    fun getExpenses(
+        groupId: UUID,
+        filter: ExpenseFilterRequest,
+        pageable: Pageable,
+    ): Page<ExpenseSummaryDTO> {
+        val userId = userService.getAuthenticatedUserId()
+
+        if (!groupService.isActiveMember(groupId, userId)) {
+            throw UnauthorizedException("You do not have access to view this group.")
+        }
+
+        val sanitizedPageable =
+            PageableSanitizer.sanitize(
+                pageable,
+                propertyToColumn = expensePropertyToColumn,
+            )
+
+        val expensesPage =
+            expenseRepository.findExpenses(
+                groupId = groupId,
+                category = filter.category?.ifBlank { null },
+                payerId = filter.payerId,
+                fromDate = filter.fromDate,
+                toDate = filter.toDate,
+                includeDeleted = filter.includeDeleted,
+                pageable = sanitizedPageable,
+            )
+
+        if (expensesPage.isEmpty) {
+            return PageImpl(emptyList(), sanitizedPageable, expensesPage.totalElements)
+        }
+
+        val expenseIds = expensesPage.content.map { it.id }
+        val splits = expenseSplitRepository.findByExpenseIdInAndUserIdIncludingDeleted(expenseIds, userId)
+        val splitMap = splits.associateBy { it.expense.id }
+
+        val dtos =
+            expensesPage.content.map { expense ->
+                expense.toSummaryDTO(splitMap[expense.id])
+            }
+
+        return PageImpl(dtos, sanitizedPageable, expensesPage.totalElements)
+    }
+
+    private val expensePropertyToColumn =
+        mapOf(
+            "expenseDate" to "expense_date",
+            "createdAt" to "created_at",
+            "updatedAt" to "updated_at",
+            "splitType" to "split_type",
+            "payerId" to "payer_id",
+            "groupId" to "group_id",
+            "receiptUrl" to "receipt_url",
+            "deletedAt" to "deleted_at",
+        )
 }
