@@ -1,8 +1,6 @@
 val awsSdkVersion = "2.41.31"
 val testContainersVersion = "1.20.4"
 val mockitoKotlinVersion = "6.2.3"
-val jacksonBomVersion = "3.0.2"
-val caffeineVersion = "3.2.3"
 val shedLockVersion = "6.6.1"
 
 plugins {
@@ -44,7 +42,6 @@ dependencies {
 
     // --- Kotlin Integrations ---
     implementation("org.jetbrains.kotlin:kotlin-reflect")
-    implementation(platform("tools.jackson:jackson-bom:$jacksonBomVersion"))
     implementation("tools.jackson.module:jackson-module-kotlin")
 
     // --- Database ---
@@ -57,7 +54,7 @@ dependencies {
     implementation("software.amazon.awssdk:s3")
 
     // --- Caffeine ---
-    implementation("com.github.ben-manes.caffeine:caffeine:$caffeineVersion")
+    implementation("com.github.ben-manes.caffeine:caffeine")
 
     // --- ShedLock ---
     implementation("net.javacrumbs.shedlock:shedlock-spring:$shedLockVersion")
