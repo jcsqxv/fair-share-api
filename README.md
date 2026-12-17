@@ -216,7 +216,7 @@ The application can be configured via environment variables or standard `applica
 | `S3_SECRET_KEY` | `aws.s3.secret-key` | `test` | S3 secret access key |
 | `MAIL_HOST` | `spring.mail.host` | `localhost` | SMTP mail host |
 | `MAIL_PORT` | `spring.mail.port` | `1025` | SMTP mail port |
-| `EXCHANGE_RATE_API_URL`| `app.exchange-rates.provider-url` | `https://api.frankfurter.dev/v1` | Exchange rate API provider URL |
+| `EXCHANGE_RATE_API_URL`| `app.exchange-rates.provider-url` | `https://api.frankfurter.dev/v2` | Exchange rate API provider URL (Frankfurter v2; v1 is not compatible) |
 | `EXCHANGE_RATE_CACHE_TTL_MIN` | `app.exchange-rates.cache-ttl-minutes` | `60` | Dynamic exchange rate cache TTL (minutes) |
 | `BALANCE_REMINDER_CRON` | `app.scheduler.balance-reminder.cron` | `0 0 0 * * 0` | ShedLock cron expression for weekly balance summary job |
 | `FRONTEND_URL` | `app.frontend.url` | `http://localhost:3000` | Web client URL for CORS and invite redirection |
