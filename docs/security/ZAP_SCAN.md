@@ -101,6 +101,36 @@ curl -sf -H "Authorization: Bearer $TOKEN" \
 
 This lists the API's paths. `build/` is ignored by git.
 
+### Fill in real IDs
+
+The description has placeholders such as `{groupId}`, and ZAP would send them
+as literal text, so group endpoints would reject every request as an invalid
+ID and never reach their logic. Create a group for the test user and put its
+ID, and the user's own ID, into a copy of the description:
+
+```bash
+GROUP_ID=$(curl -sf -X POST -H "Authorization: Bearer $TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"name": "ZAP scan group", "currency": "USD"}' \
+  http://localhost:8086/api/v1/groups | jq -r .id)
+USER_ID=$(curl -sf -H "Authorization: Bearer $TOKEN" \
+  http://localhost:8086/api/v1/account | jq -r .id)
+echo "group=$GROUP_ID user=$USER_ID"
+
+jq --arg g "$GROUP_ID" --arg u "$USER_ID" \
+  '.paths |= with_entries(.key |= (gsub("\\{groupId\\}"; $g) | gsub("\\{targetUserId\\}"; $u)))' \
+  build/zap/openapi.json > build/zap/openapi-ids.json
+jq -r '.paths | keys[]' build/zap/openapi-ids.json | grep -q '{' \
+  && echo "placeholders left: check the IDs" || echo "all placeholders filled"
+```
+
+Both IDs must print as UUIDs. If `GROUP_ID` is empty, creating the group
+failed: check that `EXCHANGE_RATE_API_URL` is unset or points at the
+Frankfurter v2 API (the API logs a warning at startup if it doesn't).
+
+The test user is the group's only admin, so the scan exercises the admin
+paths. It may rename or archive this group; that's expected.
+
 ## 4. Run the scan
 
 ```bash
@@ -112,7 +142,7 @@ docker run --rm \
   -e ZAP_AUTH_HEADER_SITE=host.docker.internal \
   zaproxy/zap-stable \
   zap-api-scan.py \
-    -t openapi.json -f openapi \
+    -t openapi-ids.json -f openapi \
     -O http://host.docker.internal:8086 \
     -r zap-report.html -J zap-report.json -w zap-report.md
 ```
