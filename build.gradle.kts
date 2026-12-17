@@ -1,5 +1,5 @@
 val awsSdkVersion = "2.41.31"
-val testContainersVersion = "1.20.4"
+val testContainersVersion = "2.0.5"
 val mockitoKotlinVersion = "6.2.3"
 val jacksonBomVersion = "3.0.2"
 val caffeineVersion = "3.2.3"
