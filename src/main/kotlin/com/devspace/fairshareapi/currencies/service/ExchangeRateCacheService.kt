@@ -4,11 +4,13 @@ import com.devspace.fairshareapi.currencies.dto.Currency
 import com.devspace.fairshareapi.currencies.dto.ExchangeRateResponse
 import com.devspace.fairshareapi.shared.exception.ServiceUnavailableException
 import com.fasterxml.jackson.annotation.JsonProperty
+import org.slf4j.LoggerFactory
 import org.springframework.beans.factory.annotation.Value
 import org.springframework.cache.annotation.Cacheable
 import org.springframework.core.ParameterizedTypeReference
 import org.springframework.stereotype.Service
 import org.springframework.web.client.RestClient
+import org.springframework.web.client.RestClientException
 import org.springframework.web.client.body
 import java.math.BigDecimal
 import java.time.LocalDate
@@ -19,6 +21,8 @@ class ExchangeRateCacheService(
     @param:Value($$"${app.exchange-rates.provider-url}")
     private val providerUrl: String,
 ) {
+    private val logger = LoggerFactory.getLogger(this::class.java)
+
     @Cacheable(value = ["exchangeRates"], key = "#baseCurrency + '_' + #targetCurrency")
     fun getCachedConversionRate(
         baseCurrency: String,
@@ -48,23 +52,40 @@ class ExchangeRateCacheService(
         )
     }
 
+    /**
+     * Failures and empty lists throw [ServiceUnavailableException] (503). A thrown
+     * exception is never cached, so the next request tries the provider again
+     * instead of treating every currency as unsupported until the cache expires.
+     */
     @Cacheable("supportedCurrencies")
     fun fetchSupportedCurrencies(): List<Currency> {
         val response =
-            restClient
-                .get()
-                .uri("$providerUrl/currencies")
-                .retrieve()
-                .body(object : ParameterizedTypeReference<List<ProviderCurrencyDTO>>() {})
-                ?: emptyList()
+            try {
+                restClient
+                    .get()
+                    .uri("$providerUrl/currencies")
+                    .retrieve()
+                    .body(object : ParameterizedTypeReference<List<ProviderCurrencyDTO>>() {})
+            } catch (ex: RestClientException) {
+                logger.warn("Currency provider request failed: {}", ex.message)
+                throw ServiceUnavailableException(message = "Currency list is temporarily unavailable.")
+            }
 
-        return response.filter { it.isConvertible() }.map {
-            Currency(
-                code = it.isoCode,
-                name = it.name,
-                endDate = it.endDate,
-            )
+        val currencies =
+            response.orEmpty().filter { it.isConvertible() }.map {
+                Currency(
+                    code = it.isoCode,
+                    name = it.name,
+                    endDate = it.endDate,
+                )
+            }
+
+        if (currencies.isEmpty()) {
+            logger.warn("Currency provider returned no usable currencies")
+            throw ServiceUnavailableException(message = "Currency list is temporarily unavailable.")
         }
+
+        return currencies
     }
 
     data class ProviderAPIResponse(

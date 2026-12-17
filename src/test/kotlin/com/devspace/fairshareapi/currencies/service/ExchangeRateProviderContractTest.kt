@@ -1,9 +1,11 @@
 package com.devspace.fairshareapi.currencies.service
 
+import com.devspace.fairshareapi.shared.exception.ServiceUnavailableException
 import com.sun.net.httpserver.HttpServer
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertThrows
 import org.springframework.web.client.RestClient
 import java.io.File
 import java.math.BigDecimal
@@ -73,6 +75,20 @@ class ExchangeRateProviderContractTest {
         assertThat(rate.targetCurrency).isEqualTo("GHS")
         assertThat(rate.rate).isEqualByComparingTo(BigDecimal("11.8929"))
         assertThat(rate.stale).isFalse()
+    }
+
+    @Test
+    fun `provider error on currencies is reported as service unavailable`() {
+        respond("/currencies", 500, """{"message": "boom"}""")
+
+        assertThrows<ServiceUnavailableException> { service.fetchSupportedCurrencies() }
+    }
+
+    @Test
+    fun `empty currency list is reported as service unavailable so it is never cached`() {
+        respond("/currencies", 200, "[]")
+
+        assertThrows<ServiceUnavailableException> { service.fetchSupportedCurrencies() }
     }
 
     @Test
