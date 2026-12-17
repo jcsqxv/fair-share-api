@@ -8,7 +8,7 @@ plugins {
     kotlin("plugin.jpa") version "2.3.21"
     id("org.springframework.boot") version "4.0.2"
     id("io.spring.dependency-management") version "1.1.7"
-    id("org.jlleitschuh.gradle.ktlint") version "12.1.0"
+    id("org.jlleitschuh.gradle.ktlint") version "15.0.1"
     jacoco
 }
 
@@ -100,7 +100,7 @@ tasks.withType<Test> {
 }
 
 ktlint {
-    version.set("1.4.0")
+    version.set("1.8.0")
     debug.set(false)
     verbose.set(true)
     android.set(false)
