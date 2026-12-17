@@ -7,6 +7,7 @@ import com.devspace.fairshareapi.users.repository.UserRepository
 import org.slf4j.LoggerFactory
 import org.springframework.beans.factory.annotation.Value
 import org.springframework.security.oauth2.jwt.Jwt
+import org.springframework.security.oauth2.server.resource.InvalidBearerTokenException
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 
@@ -15,8 +16,12 @@ import org.springframework.transaction.annotation.Transactional
  *
  * On every authenticated request, this service:
  * 1. Resolves the JWT's `iss` + `sub` claims to a local [User] via [ExternalIdentity].
- * 2. If no mapping exists, JIT-provisions a new user and links the external identity.
+ * 2. If no mapping exists, links the identity to the local user with the same email,
+ *    or JIT-provisions a new user. Both require a verified email (`email_verified: true`);
+ *    otherwise anyone who registers an address at the IdP could take over, or squat on,
+ *    the matching local account.
  * 3. Synchronizes profile attributes (email, name, avatar) from the JWT to the local record.
+ *    The stored email is only replaced by a verified one.
  */
 @Service
 class IdentitySyncService(
@@ -47,6 +52,14 @@ class IdentitySyncService(
         return if (existingIdentity != null) {
             syncProfile(existingIdentity.user, profile, actualProvider)
         } else {
+            if (!profile.emailVerified) {
+                logger.warn(
+                    "Rejected unknown identity from provider={}: email is not verified",
+                    actualProvider,
+                )
+                throw InvalidBearerTokenException("Email address must be verified")
+            }
+
             val localUser = userRepository.findByEmail(profile.email)
 
             if (localUser != null) {
@@ -107,7 +120,7 @@ class IdentitySyncService(
     ): User {
         var dirty = false
 
-        if (profile.email != user.email) {
+        if (profile.emailVerified && profile.email != user.email) {
             user.email = profile.email
             dirty = true
         }
@@ -154,12 +167,17 @@ class IdentitySyncService(
             email = email,
             displayName = extractDisplayName(jwt, email),
             avatarUrl = jwt.getClaimAsString("picture"),
+            emailVerified = isEmailVerified(jwt),
         )
     }
+
+    /** Only a JSON boolean `true` counts; a missing or malformed claim is unverified. */
+    private fun isEmailVerified(jwt: Jwt): Boolean = jwt.getClaim<Any?>("email_verified") == true
 
     private data class JwtProfile(
         val email: String,
         val displayName: String,
         val avatarUrl: String?,
+        val emailVerified: Boolean,
     )
 }

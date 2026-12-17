@@ -14,6 +14,7 @@ import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 import org.springframework.security.oauth2.jwt.Jwt
+import org.springframework.security.oauth2.server.resource.InvalidBearerTokenException
 import java.time.Instant
 
 class IdentitySyncServiceTest {
@@ -68,6 +69,7 @@ class IdentitySyncServiceTest {
                 claims =
                     mapOf(
                         "email" to "test@example.com",
+                        "email_verified" to true,
                         "name" to "Same Name",
                         "picture" to "http://avatar.png",
                     ),
@@ -96,6 +98,7 @@ class IdentitySyncServiceTest {
                 claims =
                     mapOf(
                         "email" to "new@example.com",
+                        "email_verified" to true,
                         "name" to "New User",
                         "picture" to "http://new-avatar.png",
                     ),
@@ -161,6 +164,147 @@ class IdentitySyncServiceTest {
         assertThat(ex.message).contains("missing the 'email' claim")
     }
 
+    @Test
+    fun `syncUser rejects unverified email matching an existing user without linking`() {
+        val jwt =
+            mockJwt(
+                subject = "attacker-sub",
+                claims =
+                    mapOf(
+                        "email" to "test@example.com",
+                        "email_verified" to false,
+                        "name" to "Attacker",
+                    ),
+            )
+        val victim = buildUser()
+
+        whenever(externalIdentityRepository.findByProviderNameAndExternalSubject(defaultProviderName, "attacker-sub"))
+            .thenReturn(null)
+        whenever(userRepository.findByEmail("test@example.com")).thenReturn(victim)
+
+        assertThrows<InvalidBearerTokenException> { service.syncUser(jwt) }
+
+        assertThat(victim.externalIdentities).isEmpty()
+        verify(userRepository, never()).save(any())
+    }
+
+    @Test
+    fun `syncUser rejects unverified email with no matching user without provisioning`() {
+        val jwt =
+            mockJwt(
+                subject = "attacker-sub",
+                claims =
+                    mapOf(
+                        "email" to "unclaimed@example.com",
+                        "email_verified" to false,
+                        "name" to "Attacker",
+                    ),
+            )
+
+        whenever(externalIdentityRepository.findByProviderNameAndExternalSubject(defaultProviderName, "attacker-sub"))
+            .thenReturn(null)
+        whenever(userRepository.findByEmail("unclaimed@example.com")).thenReturn(null)
+
+        assertThrows<InvalidBearerTokenException> { service.syncUser(jwt) }
+
+        verify(userRepository, never()).save(any())
+    }
+
+    @Test
+    fun `syncUser treats a missing email_verified claim as unverified`() {
+        val jwt =
+            mockJwt(
+                subject = "attacker-sub",
+                claims =
+                    mapOf(
+                        "email" to "test@example.com",
+                        "name" to "Attacker",
+                    ),
+            )
+        val victim = buildUser()
+
+        whenever(externalIdentityRepository.findByProviderNameAndExternalSubject(defaultProviderName, "attacker-sub"))
+            .thenReturn(null)
+        whenever(userRepository.findByEmail("test@example.com")).thenReturn(victim)
+
+        assertThrows<InvalidBearerTokenException> { service.syncUser(jwt) }
+
+        assertThat(victim.externalIdentities).isEmpty()
+        verify(userRepository, never()).save(any())
+    }
+
+    @Test
+    fun `syncUser treats a non-boolean email_verified claim as unverified`() {
+        val jwt =
+            mockJwt(
+                subject = "attacker-sub",
+                claims =
+                    mapOf(
+                        "email" to "unclaimed@example.com",
+                        "email_verified" to "yes",
+                        "name" to "Attacker",
+                    ),
+            )
+
+        whenever(externalIdentityRepository.findByProviderNameAndExternalSubject(defaultProviderName, "attacker-sub"))
+            .thenReturn(null)
+        whenever(userRepository.findByEmail("unclaimed@example.com")).thenReturn(null)
+
+        assertThrows<InvalidBearerTokenException> { service.syncUser(jwt) }
+
+        verify(userRepository, never()).save(any())
+    }
+
+    @Test
+    fun `syncUser keeps stored email when known identity sends an unverified changed email`() {
+        val jwt =
+            mockJwt(
+                subject = "sub-123",
+                claims =
+                    mapOf(
+                        "email" to "changed@example.com",
+                        "email_verified" to false,
+                        "name" to "Test User",
+                    ),
+            )
+        val user = buildUser(email = "test@example.com", displayName = "Test User")
+        val identity = ExternalIdentity(user = user, providerName = defaultProviderName, externalSubject = "sub-123")
+
+        whenever(externalIdentityRepository.findByProviderNameAndExternalSubject(defaultProviderName, "sub-123"))
+            .thenReturn(identity)
+
+        val result = service.syncUser(jwt)
+
+        assertThat(result.id).isEqualTo(user.id)
+        assertThat(result.email).isEqualTo("test@example.com")
+        verify(userRepository, never()).save(any())
+    }
+
+    @Test
+    fun `syncUser updates stored email when known identity sends a verified changed email`() {
+        val jwt =
+            mockJwt(
+                subject = "sub-123",
+                claims =
+                    mapOf(
+                        "email" to "changed@example.com",
+                        "email_verified" to true,
+                        "name" to "Test User",
+                    ),
+            )
+        val user = buildUser(email = "test@example.com", displayName = "Test User")
+        val identity = ExternalIdentity(user = user, providerName = defaultProviderName, externalSubject = "sub-123")
+
+        whenever(externalIdentityRepository.findByProviderNameAndExternalSubject(defaultProviderName, "sub-123"))
+            .thenReturn(identity)
+        whenever(userRepository.save(any<User>())).thenAnswer { it.arguments[0] }
+
+        val result = service.syncUser(jwt)
+
+        assertThat(result.email).isEqualTo("changed@example.com")
+        verify(userRepository).save(user)
+    }
+
     private fun mockJwt(
         subject: String,
         claims: Map<String, Any?>,
@@ -169,6 +313,7 @@ class IdentitySyncServiceTest {
         whenever(jwt.subject).thenReturn(subject)
         claims.forEach { (key, value) ->
             whenever(jwt.getClaimAsString(key)).thenReturn(value?.toString())
+            whenever(jwt.getClaim<Any>(key)).thenReturn(value)
         }
         return jwt
     }
