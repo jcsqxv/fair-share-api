@@ -41,3 +41,6 @@ out/
 
 ### FairShare ###
 .env
+
+### macOS ###
+.DS_Store

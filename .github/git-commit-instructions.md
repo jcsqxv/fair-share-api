@@ -8,6 +8,7 @@ Format: `<type>(<scope>): <subject>`
 - **Header Line:** The entire first line (type + scope + subject) must be <= 72 characters.
 - **Subject:** Imperative tone ("add", not "adds" or "added"), lowercase start, no trailing period.
 - **Restrictions:** No emojis, no "wip", no vague descriptions. No ticket IDs in the subject line (place them in the footer if necessary).
+- **Attribution:** No AI attribution. Do not add `Co-Authored-By` trailers for AI tools to commits, or "Generated with" footers to pull request descriptions.
 - **Body:** Use a body only when the change is non-obvious. Wrap at 72 characters. Prefer bullet points for multiple items.
 
 ### Breaking Changes
@@ -18,6 +19,6 @@ Footer: `BREAKING CHANGE: <explanation>`
 ### Examples
 feat(expenses): add exact split validation
 fix(settlements): prevent double confirmation
-refactor(balances): extract debt simplifier service
-docs(core): document local setup
-chore: bump kotlin to 1.9.20
+refactor(expenses): extract debt simplifier service
+docs: document local setup
+build: bump kotlin to 2.3.0
