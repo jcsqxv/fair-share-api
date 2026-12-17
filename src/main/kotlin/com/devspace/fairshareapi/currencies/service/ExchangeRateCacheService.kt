@@ -74,10 +74,13 @@ class ExchangeRateCacheService(
         val rate: BigDecimal,
     )
 
+    // Frankfurter v2 /currencies entry. Crypto, metal and some regional entries
+    // have no ISO numeric code, so it is nullable.
     data class ProviderCurrencyDTO(
         @JsonProperty("iso_code") val isoCode: String,
-        @JsonProperty("iso_numeric") val isoNumeric: String,
+        @JsonProperty("iso_numeric") val isoNumeric: String?,
         val name: String,
+        val type: String?,
         val symbol: String?,
         @JsonProperty("start_date") val startDate: LocalDate?,
         @JsonProperty("end_date") val endDate: LocalDate,

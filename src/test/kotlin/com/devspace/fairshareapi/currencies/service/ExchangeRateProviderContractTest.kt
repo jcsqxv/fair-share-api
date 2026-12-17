@@ -1,0 +1,73 @@
+package com.devspace.fairshareapi.currencies.service
+
+import com.sun.net.httpserver.HttpServer
+import org.assertj.core.api.Assertions.assertThat
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.Test
+import org.springframework.web.client.RestClient
+import java.io.File
+import java.math.BigDecimal
+import java.net.InetAddress
+import java.net.InetSocketAddress
+import java.util.Properties
+
+/**
+ * Runs [ExchangeRateCacheService] against a local server that replays real
+ * Frankfurter v2 responses (src/test/resources/fixtures/frankfurter), so a
+ * change in the provider's format, or a code change that no longer matches
+ * it, fails here instead of in production.
+ */
+class ExchangeRateProviderContractTest {
+    private val server: HttpServer =
+        HttpServer.create(InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0).apply { start() }
+    private val baseUrl = "http://localhost:${server.address.port}/v2"
+    private val service = ExchangeRateCacheService(RestClient.create(), baseUrl)
+
+    @AfterEach
+    fun stopServer() = server.stop(0)
+
+    private fun fixture(name: String) = javaClass.getResource("/fixtures/frankfurter/$name")!!.readText()
+
+    private fun respond(
+        path: String,
+        status: Int,
+        body: String,
+    ) {
+        server.createContext("/v2$path") { exchange ->
+            val bytes = body.toByteArray()
+            exchange.responseHeaders.add("Content-Type", "application/json")
+            exchange.sendResponseHeaders(status, bytes.size.toLong())
+            exchange.responseBody.use { it.write(bytes) }
+        }
+    }
+
+    @Test
+    fun `supported currencies parse the v2 list, including entries with null fields`() {
+        // BTC has "iso_numeric": null, which used to break parsing of the whole list.
+        respond("/currencies", 200, fixture("v2-currencies.json"))
+
+        val currencies = service.fetchSupportedCurrencies()
+
+        assertThat(currencies.map { it.code }).contains("USD", "EUR", "GHS")
+        assertThat(currencies.first { it.code == "GHS" }.name).isEqualTo("Ghanaian Cedi")
+    }
+
+    @Test
+    fun `conversion rate parses the v2 rate response`() {
+        respond("/rate/USD/GHS", 200, fixture("v2-rate-usd-ghs.json"))
+
+        val rate = service.getCachedConversionRate("USD", "GHS")
+
+        assertThat(rate.baseCurrency).isEqualTo("USD")
+        assertThat(rate.targetCurrency).isEqualTo("GHS")
+        assertThat(rate.rate).isEqualByComparingTo(BigDecimal("11.8929"))
+        assertThat(rate.stale).isFalse()
+    }
+
+    @Test
+    fun `shipped configuration points at the v2 api`() {
+        val properties = Properties().apply { File("src/main/resources/application.properties").reader().use { load(it) } }
+
+        assertThat(properties.getProperty("app.exchange-rates.provider-url")).endsWith("/v2}")
+    }
+}
