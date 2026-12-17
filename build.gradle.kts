@@ -1,11 +1,11 @@
-val awsSdkVersion = "2.41.31"
-val mockitoKotlinVersion = "6.2.3"
+val awsSdkVersion = "2.60.4"
+val mockitoKotlinVersion = "6.4.0"
 val shedLockVersion = "6.6.1"
 
 plugins {
-    kotlin("jvm") version "2.3.0"
-    kotlin("plugin.spring") version "2.3.0"
-    kotlin("plugin.jpa") version "2.3.0"
+    kotlin("jvm") version "2.3.21"
+    kotlin("plugin.spring") version "2.3.21"
+    kotlin("plugin.jpa") version "2.3.21"
     id("org.springframework.boot") version "4.0.2"
     id("io.spring.dependency-management") version "1.1.7"
     id("org.jlleitschuh.gradle.ktlint") version "12.1.0"
