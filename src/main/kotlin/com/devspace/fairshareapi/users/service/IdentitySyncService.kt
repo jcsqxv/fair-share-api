@@ -174,7 +174,7 @@ class IdentitySyncService(
     }
 
     /** Only a JSON boolean `true` counts; a missing or malformed claim is unverified. */
-    private fun isEmailVerified(jwt: Jwt): Boolean = jwt.getClaim<Any?>("email_verified") == true
+    private fun isEmailVerified(jwt: Jwt): Boolean = jwt.getClaim<Any>("email_verified") == true
 
     private data class JwtProfile(
         val email: String,
