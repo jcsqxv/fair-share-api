@@ -52,6 +52,25 @@ storage.region=your_region
 exchange-rates.api-key=your_exchange_rate_api_key
 ```
 
+### Keycloak realm requirements
+
+The API links a Keycloak identity to an existing account by email, or creates
+a new account, only when the access token carries `email_verified: true`. A
+token for an unknown identity with a missing or false `email_verified` claim
+gets `401`. An already-linked identity can still sign in with an unverified
+email, but the stored email is not changed.
+
+- Keep the built-in `email` client scope as a **default** scope on the API's
+  client. Its "email verified" mapper adds `email_verified` to the access
+  token by default; do not turn off "Add to access token".
+- Turn on **Verify email** (Realm settings > Login) so users who register
+  with a password confirm their address before they can use the API.
+- For the Google identity provider, Keycloak uses Google's own
+  `email_verified` claim. **Trust Email** only sets the default when that
+  claim is missing, and it applies on later logins only with sync mode
+  `FORCE`. Brokered Google accounts with a verified Gmail or Workspace
+  address arrive verified without extra settings.
+
 ### Running locally
 
 ```bash
