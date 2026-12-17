@@ -143,6 +143,11 @@ class GroupInviteActivationIntegrationTest : BaseIntegrationTest() {
         assertEquals(true, deactivated.beforeState?.get("active"))
         assertEquals(false, deactivated.afterState?.get("active"))
         assertEquals(newInvite.id, created.resourceId)
+
+        listOf(deactivated.beforeState, deactivated.afterState, created.afterState).forEach { state ->
+            assertFalse(state!!.containsKey("code"))
+            assertTrue(state.values.none { it.toString() == "expired-code" || it.toString() == newInvite.code })
+        }
     }
 
     private fun saveInvite(
