@@ -97,7 +97,10 @@ allOpen {
 
 tasks.withType<Test> {
     useJUnitPlatform()
-    maxParallelForks = Runtime.getRuntime().availableProcessors()
+    // One fork: each extra fork boots its own Postgres container and Spring
+    // contexts, which costs more than it saves. Within one JVM, Spring reuses
+    // cached contexts across test classes.
+    maxParallelForks = 1
     finalizedBy(tasks.jacocoTestReport)
 }
 
