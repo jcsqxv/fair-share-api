@@ -1,0 +1,9 @@
+# Findings reviewed and accepted. Each entry needs a written reason.
+#
+# app.jwt.secret in src/test/resources/application.properties (commit
+# 200bfe9). A labelled test-only placeholder for the self-issued JWT login
+# that was removed in 9ddc2c9 when authentication moved to Keycloak. The real
+# configuration read the secret from the JWT_SECRET environment variable, and
+# a search of all history finds this value in no file other than the test
+# properties. Nothing signs tokens with it.
+200bfe99f75964a3f918323ff08cdf3f6576b0e0:src/test/resources/application.properties:generic-api-key:19
