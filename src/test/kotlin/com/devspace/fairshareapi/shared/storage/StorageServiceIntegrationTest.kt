@@ -25,6 +25,9 @@ import java.util.UUID
 @Testcontainers
 class StorageServiceIntegrationTest {
     companion object {
+        private val JPEG_SIGNATURE = byteArrayOf(0xFF.toByte(), 0xD8.toByte(), 0xFF.toByte(), 0xE0.toByte())
+        private val PNG_SIGNATURE = byteArrayOf(0x89.toByte(), 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A)
+
         private const val BUCKET = "test-bucket"
         private const val PRESIGNED_URL_EXPIRY_MINS = 60L
 
@@ -81,7 +84,7 @@ class StorageServiceIntegrationTest {
     @Test
     fun `upload valid JPEG returns key in correct format`() {
         val groupId = UUID.randomUUID()
-        val file = MockMultipartFile("file", "receipt.jpg", "image/jpeg", ByteArray(1024))
+        val file = MockMultipartFile("file", "receipt.jpg", "image/jpeg", jpegBytes())
 
         val key = storageService.upload(file, "receipts", groupId)
 
@@ -92,7 +95,7 @@ class StorageServiceIntegrationTest {
     @Test
     fun `upload valid PNG returns key in correct format`() {
         val groupId = UUID.randomUUID()
-        val file = MockMultipartFile("file", "receipt.png", "image/png", ByteArray(1024))
+        val file = MockMultipartFile("file", "receipt.png", "image/png", pngBytes())
 
         val key = storageService.upload(file, "receipts", groupId)
 
@@ -103,7 +106,7 @@ class StorageServiceIntegrationTest {
     @Test
     fun `upload valid WebP returns key in correct format`() {
         val groupId = UUID.randomUUID()
-        val file = MockMultipartFile("file", "proof.webp", "image/webp", ByteArray(1024))
+        val file = MockMultipartFile("file", "proof.webp", "image/webp", webpBytes())
 
         val key = storageService.upload(file, "proofs", groupId)
 
@@ -135,7 +138,7 @@ class StorageServiceIntegrationTest {
     @Test
     fun `generatePresignedUrl returns non-null URL containing the key`() {
         val groupId = UUID.randomUUID()
-        val file = MockMultipartFile("file", "receipt.jpg", "image/jpeg", ByteArray(1024))
+        val file = MockMultipartFile("file", "receipt.jpg", "image/jpeg", jpegBytes())
         val key = storageService.upload(file, "receipts", groupId)
 
         val url = storageService.generatePresignedUrl(key)
@@ -147,7 +150,7 @@ class StorageServiceIntegrationTest {
     @Test
     fun `delete removes object from bucket`() {
         val groupId = UUID.randomUUID()
-        val file = MockMultipartFile("file", "receipt.jpg", "image/jpeg", ByteArray(1024))
+        val file = MockMultipartFile("file", "receipt.jpg", "image/jpeg", jpegBytes())
         val key = storageService.upload(file, "receipts", groupId)
 
         storageService.delete(key)
@@ -161,5 +164,102 @@ class StorageServiceIntegrationTest {
                     .build(),
             )
         }
+    }
+
+    @Test
+    fun `upload rejects HTML declared as image png`() {
+        val html = "<!DOCTYPE html><html><script>alert(document.cookie)</script></html>".toByteArray()
+        val file = MockMultipartFile("file", "avatar.png", "image/png", html)
+
+        assertThrows<UnsupportedFileTypeException> {
+            storageService.upload(file, "receipts", UUID.randomUUID())
+        }
+        assertBucketEmpty()
+    }
+
+    @Test
+    fun `upload rejects PDF declared as image png`() {
+        val pdf = "%PDF-1.7\n%\u00e2\u00e3\n1 0 obj\n<<>>\nendobj\n".toByteArray() + ByteArray(512)
+        val file = MockMultipartFile("file", "receipt.png", "image/png", pdf)
+
+        assertThrows<UnsupportedFileTypeException> {
+            storageService.upload(file, "receipts", UUID.randomUUID())
+        }
+        assertBucketEmpty()
+    }
+
+    @Test
+    fun `upload rejects an empty file`() {
+        val file = MockMultipartFile("file", "empty.png", "image/png", ByteArray(0))
+
+        assertThrows<UnsupportedFileTypeException> {
+            storageService.upload(file, "receipts", UUID.randomUUID())
+        }
+        assertBucketEmpty()
+    }
+
+    @Test
+    fun `upload rejects a file truncated inside the PNG signature`() {
+        val file = MockMultipartFile("file", "cut.png", "image/png", PNG_SIGNATURE.copyOf(4))
+
+        assertThrows<UnsupportedFileTypeException> {
+            storageService.upload(file, "receipts", UUID.randomUUID())
+        }
+        assertBucketEmpty()
+    }
+
+    @Test
+    fun `upload rejects a RIFF header without the WEBP marker`() {
+        val truncated = "RIFF".toByteArray() + byteArrayOf(0x24, 0, 0, 0)
+        val wave = "RIFF".toByteArray() + byteArrayOf(0x24, 0, 0, 0) + "WAVE".toByteArray() + ByteArray(64)
+
+        listOf(truncated, wave).forEach { content ->
+            val file = MockMultipartFile("file", "proof.webp", "image/webp", content)
+            assertThrows<UnsupportedFileTypeException> {
+                storageService.upload(file, "proofs", UUID.randomUUID())
+            }
+        }
+        assertBucketEmpty()
+    }
+
+    @Test
+    fun `upload takes extension and content type from the detected type, not the request`() {
+        val groupId = UUID.randomUUID()
+        val pngDeclaredAsJpeg = MockMultipartFile("file", "photo.jpg", "image/jpeg", pngBytes())
+        val jpegWithoutType = MockMultipartFile("file", "photo.bin", "application/octet-stream", jpegBytes())
+        val webpWithoutType = MockMultipartFile("file", "photo", null, webpBytes())
+
+        val pngKey = storageService.upload(pngDeclaredAsJpeg, "receipts", groupId)
+        val jpegKey = storageService.upload(jpegWithoutType, "receipts", groupId)
+        val webpKey = storageService.upload(webpWithoutType, "receipts", groupId)
+
+        assertThat(pngKey).endsWith(".png")
+        assertThat(storedContentType(pngKey)).isEqualTo("image/png")
+        assertThat(jpegKey).endsWith(".jpg")
+        assertThat(storedContentType(jpegKey)).isEqualTo("image/jpeg")
+        assertThat(webpKey).endsWith(".webp")
+        assertThat(storedContentType(webpKey)).isEqualTo("image/webp")
+    }
+
+    @Test
+    fun `upload checks size before content`() {
+        val oversizedHtml = "<html>".toByteArray() + ByteArray(6 * 1024 * 1024)
+        val file = MockMultipartFile("file", "big.html", "text/html", oversizedHtml)
+
+        assertThrows<FileTooLargeException> {
+            storageService.upload(file, "receipts", UUID.randomUUID())
+        }
+    }
+
+    private fun jpegBytes(): ByteArray = JPEG_SIGNATURE + ByteArray(1024)
+
+    private fun pngBytes(): ByteArray = PNG_SIGNATURE + ByteArray(1024)
+
+    private fun webpBytes(): ByteArray = "RIFF".toByteArray() + byteArrayOf(0x24, 0x04, 0, 0) + "WEBP".toByteArray() + ByteArray(1024)
+
+    private fun storedContentType(key: String): String = s3Client.headObject { it.bucket(BUCKET).key(key) }.contentType()
+
+    private fun assertBucketEmpty() {
+        assertThat(s3Client.listObjects { it.bucket(BUCKET) }.contents()).isEmpty()
     }
 }
