@@ -32,6 +32,7 @@ import org.mockito.kotlin.any
 import org.mockito.kotlin.anyOrNull
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.never
+import org.mockito.kotlin.nullableArgumentCaptor
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 import java.time.Instant
@@ -229,6 +230,68 @@ class GroupInviteServiceTest {
             anyOrNull(),
             anyOrNull(),
         )
+    }
+
+    @Test
+    fun `activate does not write the invite code to the audit log`() {
+        whenever(userService.getAuthenticatedUser()).thenReturn(adminUser)
+        whenever(groupRepository.findById(group.id)).thenReturn(Optional.of(group))
+        whenever(groupMemberRepository.findByGroupIdAndUserIdAndStatus(group.id, adminUser.id, MemberStatus.ACTIVE))
+            .thenReturn(adminMember)
+        whenever(groupInviteRepository.findByGroupIdAndDurationAndActiveTrue(group.id, InviteCodeDuration.ONE_DAY))
+            .thenReturn(null)
+        whenever(groupInviteRepository.save(any<GroupInvite>())).thenAnswer { it.arguments[0] as GroupInvite }
+
+        val result = service.activate(group.id, InviteCodeDuration.ONE_DAY)
+        val code = result.url.substringAfterLast("/")
+
+        val before = nullableArgumentCaptor<Any>()
+        val after = nullableArgumentCaptor<Any>()
+        verify(auditLogService).log(
+            eq(group.id),
+            eq(com.devspace.fairshareapi.audit.domain.AuditAction.INVITE_CREATED),
+            eq(com.devspace.fairshareapi.audit.domain.AuditResourceType.INVITE),
+            any(),
+            before.capture(),
+            after.capture(),
+        )
+        assertEquals(null, before.firstValue)
+        assertStateHasNoCode(after.firstValue, code)
+    }
+
+    @Test
+    fun `deactivate does not write the invite code to the audit log`() {
+        whenever(userService.getAuthenticatedUserId()).thenReturn(adminUser.id)
+        whenever(groupMemberRepository.findByGroupIdAndUserIdAndStatus(group.id, adminUser.id, MemberStatus.ACTIVE))
+            .thenReturn(adminMember)
+        whenever(groupInviteRepository.findByGroupIdAndDurationAndActiveTrue(group.id, InviteCodeDuration.ONE_DAY))
+            .thenReturn(activeInvite)
+        whenever(groupInviteRepository.save(any<GroupInvite>())).thenAnswer { it.arguments[0] as GroupInvite }
+
+        service.deactivate(group.id, InviteCodeDuration.ONE_DAY)
+
+        val before = nullableArgumentCaptor<Any>()
+        val after = nullableArgumentCaptor<Any>()
+        verify(auditLogService).log(
+            eq(group.id),
+            eq(com.devspace.fairshareapi.audit.domain.AuditAction.INVITE_DEACTIVATED),
+            eq(com.devspace.fairshareapi.audit.domain.AuditResourceType.INVITE),
+            eq(activeInvite.id),
+            before.capture(),
+            after.capture(),
+        )
+        assertStateHasNoCode(before.firstValue, activeInvite.code)
+        assertStateHasNoCode(after.firstValue, activeInvite.code)
+    }
+
+    private fun assertStateHasNoCode(
+        state: Any?,
+        code: String,
+    ) {
+        val map = state as Map<*, *>
+        assertEquals(true, map.containsKey("id"), "snapshot should still identify the invite")
+        assertFalse(map.containsKey("code"), "snapshot must not contain the invite code")
+        assertFalse(map.values.any { it?.toString()?.contains(code) == true }, "snapshot must not contain the code value")
     }
 
     @Test

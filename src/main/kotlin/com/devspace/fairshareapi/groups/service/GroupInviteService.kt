@@ -235,12 +235,16 @@ class GroupInviteService(
         )
     }
 
+    /**
+     * Audit snapshot of an invite. Never includes `code`: it is a live bearer
+     * secret, and anyone who reads the audit log could use it to join the group.
+     * The invite `id` identifies it instead.
+     */
     private fun GroupInvite.toSnapshot(): Map<String, Any?> =
         mapOf(
             "id" to this.id,
             "groupId" to this.group.id,
             "duration" to this.duration.name,
-            "code" to this.code,
             "active" to this.active,
             "expiresAt" to this.expiresAt.toString(),
             "useCount" to this.useCount,
