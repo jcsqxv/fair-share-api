@@ -1,28 +1,10 @@
 package com.devspace.fairshareapi
 
-import org.springframework.boot.test.context.SpringBootTest
-import org.springframework.boot.testcontainers.service.connection.ServiceConnection
 import org.springframework.security.oauth2.jwt.JwtDecoder
 import org.springframework.test.context.bean.override.mockito.MockitoBean
-import org.testcontainers.junit.jupiter.Testcontainers
-import org.testcontainers.postgresql.PostgreSQLContainer
 
-@SpringBootTest
-@Testcontainers
-abstract class BaseIntegrationTest {
+/** [BasePostgresTest] with a mocked [JwtDecoder], so tests choose what a token decodes to. */
+abstract class BaseIntegrationTest : BasePostgresTest() {
     @MockitoBean
     lateinit var jwtDecoder: JwtDecoder
-
-    companion object {
-        @ServiceConnection
-        val postgresContainer: PostgreSQLContainer =
-            PostgreSQLContainer("postgres:16-alpine")
-                .withDatabaseName("fair_share_test")
-                .withUsername("testUser")
-                .withPassword("testPass")
-
-        init {
-            postgresContainer.start()
-        }
-    }
 }
