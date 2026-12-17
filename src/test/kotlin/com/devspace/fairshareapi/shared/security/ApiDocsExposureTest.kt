@@ -1,5 +1,6 @@
 package com.devspace.fairshareapi.shared.security
 
+import org.hamcrest.Matchers.hasItems
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNotEquals
@@ -56,6 +57,17 @@ class ApiDocsExposureTest {
                     status { isOk() }
                     jsonPath("$.openapi") { exists() }
                     jsonPath("$.paths['/api/v1/groups/{groupId}/expenses']") { exists() }
+                }
+        }
+
+        @Test
+        fun `api docs list the expense query parameters individually so scanners can fuzz them`() {
+            mockMvc
+                .get("/v3/api-docs") { header("Authorization", createUser("reader").bearer) }
+                .andExpect {
+                    status { isOk() }
+                    val params = "$.paths['/api/v1/groups/{groupId}/expenses'].get.parameters[*].name"
+                    jsonPath(params) { value(hasItems("sort", "page", "size", "category", "payerId")) }
                 }
         }
     }
