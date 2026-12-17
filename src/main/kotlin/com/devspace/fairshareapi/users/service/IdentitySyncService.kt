@@ -37,7 +37,9 @@ class IdentitySyncService(
      */
     @Transactional
     fun syncUser(jwt: Jwt): User {
-        val externalSubject = jwt.subject
+        // Without `sub` there is no identity to look up or link; reject with 401.
+        val externalSubject =
+            jwt.subject ?: throw InvalidBearerTokenException("Token has no subject")
         val actualProvider =
             jwt.getClaimAsString("identity_provider")
                 ?: jwt.getClaimAsString("idp")
@@ -172,7 +174,7 @@ class IdentitySyncService(
     }
 
     /** Only a JSON boolean `true` counts; a missing or malformed claim is unverified. */
-    private fun isEmailVerified(jwt: Jwt): Boolean = jwt.getClaim<Any?>("email_verified") == true
+    private fun isEmailVerified(jwt: Jwt): Boolean = jwt.getClaim<Any>("email_verified") == true
 
     private data class JwtProfile(
         val email: String,

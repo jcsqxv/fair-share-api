@@ -24,6 +24,8 @@ import org.springframework.web.bind.annotation.RestController
 @Import(
     GlobalExceptionHandler::class,
     GlobalExceptionHandlerTest.TestSecurityConfig::class,
+    // Spring Boot 4.2 no longer scans controllers nested in test classes.
+    GlobalExceptionHandlerTest.TestController::class,
 )
 class GlobalExceptionHandlerTest {
     @Autowired

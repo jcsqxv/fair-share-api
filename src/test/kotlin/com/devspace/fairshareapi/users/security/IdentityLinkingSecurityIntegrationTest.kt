@@ -76,6 +76,29 @@ class IdentityLinkingSecurityIntegrationTest : BaseIntegrationTest() {
         assertThat(externalIdentityRepository.findByProviderNameAndExternalSubject(provider, subject)).isNotNull()
     }
 
+    @Test
+    fun `token without a subject returns 401 and creates no user`() {
+        val email = uniqueEmail()
+        val jwt =
+            Jwt
+                .withTokenValue("no-subject-token")
+                .header("alg", "RS256")
+                .issuer("http://localhost/realms/test")
+                .claim("email", email)
+                .claim("email_verified", true)
+                .claim("name", "No Subject")
+                .issuedAt(Instant.now())
+                .expiresAt(Instant.now().plusSeconds(300))
+                .build()
+        whenever(jwtDecoder.decode("no-subject-token")).thenReturn(jwt)
+
+        mockMvc
+            .get("/api/v1/account") { header("Authorization", "Bearer no-subject-token") }
+            .andExpect { status { isUnauthorized() } }
+
+        assertThat(userRepository.findByEmail(email)).isNull()
+    }
+
     private fun stubToken(
         tokenValue: String,
         subject: String,
