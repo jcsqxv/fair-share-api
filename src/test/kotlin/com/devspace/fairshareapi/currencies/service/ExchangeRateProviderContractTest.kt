@@ -53,6 +53,17 @@ class ExchangeRateProviderContractTest {
     }
 
     @Test
+    fun `supported currencies keep only those the money code can convert`() {
+        // Fixture: USD, EUR, GHS (usable); BTC (crypto); XAU (metal);
+        // GGP (unknown to java.util.Currency); XDR (no defined minor units).
+        respond("/currencies", 200, fixture("v2-currencies.json"))
+
+        val codes = service.fetchSupportedCurrencies().map { it.code }
+
+        assertThat(codes).containsExactlyInAnyOrder("USD", "EUR", "GHS")
+    }
+
+    @Test
     fun `conversion rate parses the v2 rate response`() {
         respond("/rate/USD/GHS", 200, fixture("v2-rate-usd-ghs.json"))
 

@@ -58,7 +58,7 @@ class ExchangeRateCacheService(
                 .body(object : ParameterizedTypeReference<List<ProviderCurrencyDTO>>() {})
                 ?: emptyList()
 
-        return response.map {
+        return response.filter { it.isConvertible() }.map {
             Currency(
                 code = it.isoCode,
                 name = it.name,
@@ -73,6 +73,17 @@ class ExchangeRateCacheService(
         val quote: String,
         val rate: BigDecimal,
     )
+
+    /**
+     * Only national currencies that [java.util.Currency] knows, with defined minor
+     * units, can be converted: the minor-unit maths uses its fraction digits.
+     * This leaves out crypto, metals, and codes such as GGP or XDR.
+     */
+    private fun ProviderCurrencyDTO.isConvertible(): Boolean {
+        if (type != "currency") return false
+        val javaCurrency = runCatching { java.util.Currency.getInstance(isoCode) }.getOrNull() ?: return false
+        return javaCurrency.defaultFractionDigits >= 0
+    }
 
     // Frankfurter v2 /currencies entry. Crypto, metal and some regional entries
     // have no ISO numeric code, so it is nullable.
