@@ -29,16 +29,16 @@ class StorageService(
         keyPrefix: String,
         groupId: UUID,
     ): String {
-        val fileType = getFileType(file)
         validateFileSize(file.size)
+        val imageType = detectImageType(file)
 
-        val key = "$keyPrefix/$groupId/${UUID.randomUUID()}.$fileType"
+        val key = "$keyPrefix/$groupId/${UUID.randomUUID()}.${imageType.extension}"
         s3Client.putObject(
             { builder ->
                 builder
                     .bucket(s3Bucket)
                     .key(key)
-                    .contentType(file.contentType ?: "application/octet-stream")
+                    .contentType(imageType.contentType)
             },
             RequestBody.fromInputStream(file.inputStream, file.size),
         )
@@ -75,13 +75,15 @@ class StorageService(
         }
     }
 
-    private fun getFileType(file: MultipartFile): String =
-        when (file.contentType) {
-            "image/jpeg", "image/jpg" -> "jpg"
-            "image/png" -> "png"
-            "image/webp" -> "webp"
-            else -> throw UnsupportedFileTypeException(message = "Only jpg, png and webp files are supported")
-        }
+    /**
+     * Identifies the image type from the file's leading bytes. The client's
+     * `Content-Type` header and file name are ignored: both can be forged.
+     */
+    private fun detectImageType(file: MultipartFile): ImageType {
+        val header = file.inputStream.use { it.readNBytes(ImageType.MAX_SIGNATURE_LENGTH) }
+        return ImageType.entries.firstOrNull { it.matches(header) }
+            ?: throw UnsupportedFileTypeException(message = "Only jpg, png and webp files are supported")
+    }
 
     private fun validateFileSize(fileSize: Long) {
         if (fileSize > MAX_FILE_SIZE_MB * 1024 * 1024) {
@@ -89,3 +91,36 @@ class StorageService(
         }
     }
 }
+
+private enum class ImageType(
+    val extension: String,
+    val contentType: String,
+) {
+    // FF D8 FF
+    JPEG("jpg", "image/jpeg") {
+        override fun matches(header: ByteArray) = header.startsWith(0xFF, 0xD8, 0xFF)
+    },
+
+    // 89 'P' 'N' 'G' \r \n 1A \n
+    PNG("png", "image/png") {
+        override fun matches(header: ByteArray) = header.startsWith(0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A)
+    },
+
+    // 'R' 'I' 'F' 'F' <4-byte size> 'W' 'E' 'B' 'P'
+    WEBP("webp", "image/webp") {
+        override fun matches(header: ByteArray) =
+            header.size >= 12 &&
+                header.startsWith(0x52, 0x49, 0x46, 0x46) &&
+                header.copyOfRange(8, 12).startsWith(0x57, 0x45, 0x42, 0x50)
+    },
+    ;
+
+    abstract fun matches(header: ByteArray): Boolean
+
+    companion object {
+        const val MAX_SIGNATURE_LENGTH = 12
+    }
+}
+
+private fun ByteArray.startsWith(vararg signature: Int): Boolean =
+    size >= signature.size && signature.indices.all { this[it] == signature[it].toByte() }
