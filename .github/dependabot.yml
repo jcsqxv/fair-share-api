@@ -9,10 +9,28 @@ updates:
     commit-message:
       prefix: build
     groups:
+      # Small library updates arrive together. Kotlin, Spring Boot and the
+      # Gradle wrapper are left out so each comes in its own PR.
       gradle-minor-and-patch:
         update-types:
           - minor
           - patch
+        exclude-patterns:
+          - "jvm"
+          - "plugin.*"
+          - "org.jetbrains.kotlin*"
+          - "org.springframework.boot"
+          - "gradle-wrapper"
+    ignore:
+      # Kotlin minor and major versions are upgraded by hand. Kotlin 2.4+
+      # crashes ktlint ("Extensions storage is not registered", ktlint 1.8.0),
+      # and CodeQL supports Kotlin only up to 2.4.2x. Patches still arrive.
+      - dependency-name: "jvm"
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
+      - dependency-name: "plugin.*"
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
+      - dependency-name: "org.jetbrains.kotlin*"
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
 
   - package-ecosystem: github-actions
     directory: /
