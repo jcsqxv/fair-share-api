@@ -32,3 +32,7 @@ class UnsettledBalanceException(
 class SplitAmountMismatchException(
     message: String = "The sum of the exact splits does not match the total expense amount.",
 ) : BadRequestException("SPLIT_AMOUNT_MISMATCH", message)
+
+class InvalidSortException(
+    allowed: Collection<String>,
+) : BadRequestException("INVALID_SORT", "Unsupported sort field. Allowed fields: ${allowed.sorted().joinToString()}")

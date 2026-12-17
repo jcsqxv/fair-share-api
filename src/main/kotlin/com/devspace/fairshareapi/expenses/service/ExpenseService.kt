@@ -266,7 +266,7 @@ class ExpenseService(
         val sanitizedPageable =
             PageableSanitizer.sanitize(
                 pageable,
-                propertyToColumn = expensePropertyToColumn,
+                allowedSorts = expenseSortColumns,
             )
 
         val expensesPage =
@@ -296,8 +296,15 @@ class ExpenseService(
         return PageImpl(dtos, sanitizedPageable, expensesPage.totalElements)
     }
 
-    private val expensePropertyToColumn =
+    // Every field the expenses list can be sorted by. Anything else is a 400.
+    private val expenseSortColumns =
         mapOf(
+            "id" to "id",
+            "title" to "title",
+            "amount" to "amount",
+            "category" to "category",
+            "notes" to "notes",
+            "createdBy" to "created_by",
             "expenseDate" to "expense_date",
             "createdAt" to "created_at",
             "updatedAt" to "updated_at",
