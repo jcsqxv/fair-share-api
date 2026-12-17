@@ -4,10 +4,22 @@ on:
     branches:
       - main
       - develop
+    paths-ignore:
+      - "**/*.md"
+      - "docs/**"
   pull_request:
     branches:
       - main
       - develop
+    paths-ignore:
+      - "**/*.md"
+      - "docs/**"
+  # GitHub evicts caches unused for 7 days. Scheduled runs use the default
+  # branch, whose cache every branch can restore, so this keeps PR builds warm
+  # through quiet weeks.
+  schedule:
+    - cron: "0 5 * * 1,4"
+  workflow_dispatch:
 
 permissions:
   contents: read
