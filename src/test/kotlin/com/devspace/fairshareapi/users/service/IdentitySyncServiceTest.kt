@@ -256,6 +256,26 @@ class IdentitySyncServiceTest {
     }
 
     @Test
+    fun `syncUser rejects a token without a subject before any lookup`() {
+        val jwt =
+            mockJwt(
+                subject = null,
+                claims =
+                    mapOf(
+                        "email" to "test@example.com",
+                        "email_verified" to true,
+                        "name" to "No Subject",
+                    ),
+            )
+
+        assertThrows<InvalidBearerTokenException> { service.syncUser(jwt) }
+
+        verify(externalIdentityRepository, never()).findByProviderNameAndExternalSubject(any(), any())
+        verify(userRepository, never()).findByEmail(any())
+        verify(userRepository, never()).save(any())
+    }
+
+    @Test
     fun `syncUser keeps stored email when known identity sends an unverified changed email`() {
         val jwt =
             mockJwt(
@@ -306,7 +326,7 @@ class IdentitySyncServiceTest {
     }
 
     private fun mockJwt(
-        subject: String,
+        subject: String?,
         claims: Map<String, Any?>,
     ): Jwt {
         val jwt: Jwt = mock()

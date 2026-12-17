@@ -37,7 +37,9 @@ class IdentitySyncService(
      */
     @Transactional
     fun syncUser(jwt: Jwt): User {
-        val externalSubject = jwt.subject
+        // Without `sub` there is no identity to look up or link; reject with 401.
+        val externalSubject =
+            jwt.subject ?: throw InvalidBearerTokenException("Token has no subject")
         val actualProvider =
             jwt.getClaimAsString("identity_provider")
                 ?: jwt.getClaimAsString("idp")
