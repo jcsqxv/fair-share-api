@@ -62,14 +62,18 @@ class GroupInviteService(
     ): GroupInviteEntryDTO {
         val user = userService.getAuthenticatedUser()
         val group = groupRepository.findById(groupId).orElseThrow { GroupNotFoundException(groupId) }
+        val now = Instant.now()
 
         validateAdminAccess(groupId, user.id)
         if (group.status != GroupStatus.ACTIVE) throw GroupNotActiveException(groupId)
 
-        // Return existing active invite if one exists for this duration
         val existingInvite = groupInviteRepository.findByGroupIdAndDurationAndActiveTrue(groupId, duration)
         if (existingInvite != null) {
-            return existingInvite.toEntryDTO()
+            // Return the existing invite while it's still usable
+            if (existingInvite.expiresAt.isAfter(now)) {
+                return existingInvite.toEntryDTO()
+            }
+            retireExpiredInvite(groupId, existingInvite)
         }
 
         val newInvite =
@@ -77,7 +81,7 @@ class GroupInviteService(
                 group = group,
                 duration = duration,
                 code = generateCode(),
-                expiresAt = Instant.now().plus(duration.hours, ChronoUnit.HOURS),
+                expiresAt = now.plus(duration.hours, ChronoUnit.HOURS),
                 active = true,
                 createdBy = user,
             )
@@ -174,6 +178,24 @@ class GroupInviteService(
         if (member.role != MemberRole.ADMIN) {
             throw UnauthorizedException("Admin access required to manage invites.")
         }
+    }
+
+    /**
+     * Deactivates an invite that is still flagged active but has expired.
+     *
+     * Flushes immediately: Hibernate orders INSERTs before UPDATEs at flush time, so without
+     * this the replacement invite would violate `uq_group_invites_active_duration`.
+     */
+    private fun retireExpiredInvite(
+        groupId: UUID,
+        invite: GroupInvite,
+    ) {
+        val beforeSnapshot = invite.toSnapshot()
+
+        invite.active = false
+        val updatedInvite = groupInviteRepository.saveAndFlush(invite)
+
+        auditLog(groupId, AuditAction.INVITE_DEACTIVATED, invite.id, beforeSnapshot, updatedInvite.toSnapshot())
     }
 
     private fun generateCode(): String {
