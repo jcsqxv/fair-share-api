@@ -20,6 +20,11 @@ class SecurityConfig(
     @Bean
     fun securityFilterChain(http: HttpSecurity): SecurityFilterChain {
         http
+            // CSRF protection is off because nothing here is sent by the browser
+            // automatically: sessions are stateless, there are no cookies or
+            // form/basic login, and the bearer token is read only from the
+            // Authorization header. Re-enable CSRF if authentication ever moves
+            // to cookies. (CodeQL alert #1, dismissed as won't fix.)
             .csrf { it.disable() }
             .sessionManagement { it.sessionCreationPolicy(SessionCreationPolicy.STATELESS) }
             .exceptionHandling {
