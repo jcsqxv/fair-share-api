@@ -69,6 +69,20 @@ jobs:
         uses: github/codeql-action/analyze@v4
         with:
           category: "/language:java-kotlin"
+          output: codeql-results
+
+      # Zero alerts look the same whether the code is clean or nothing was
+      # extracted, so fail if no Kotlin source made it into the analysis.
+      - name: Check Kotlin was analyzed
+        run: |
+          sarif=$(ls codeql-results/*.sarif)
+          loc=$(jq '[.runs[].properties.metricResults[]? | select(.ruleId == "java/summary/lines-of-code-kotlin") | .value] | add // 0' "$sarif")
+          files=$(jq '[.runs[].invocations[]?.toolExecutionNotifications[]? | select(.descriptor.id == "java/diagnostics/successfully-extracted-files") | .locations[]?.physicalLocation.artifactLocation.uri | select(endswith(".kt"))] | unique | length' "$sarif")
+          echo "Kotlin lines analyzed: $loc; Kotlin files extracted: $files"
+          if [ "$loc" -eq 0 ] && [ "$files" -eq 0 ]; then
+            echo "::error::CodeQL analyzed no Kotlin code"
+            exit 1
+          fi
 
   gitleaks:
     name: Gitleaks
