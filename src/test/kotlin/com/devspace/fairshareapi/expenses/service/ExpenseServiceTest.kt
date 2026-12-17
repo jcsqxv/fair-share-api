@@ -22,6 +22,7 @@ import com.devspace.fairshareapi.notifications.service.NotificationService
 import com.devspace.fairshareapi.shared.exception.ArchivedGroupException
 import com.devspace.fairshareapi.shared.exception.BusinessRuleException
 import com.devspace.fairshareapi.shared.exception.SplitAmountMismatchException
+import com.devspace.fairshareapi.shared.exception.UnauthorizedException
 import com.devspace.fairshareapi.users.domain.User
 import com.devspace.fairshareapi.users.service.UserService
 import org.assertj.core.api.Assertions.assertThat
@@ -33,6 +34,7 @@ import org.mockito.kotlin.anyOrNull
 import org.mockito.kotlin.argumentCaptor
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
+import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 import java.time.Instant
@@ -67,6 +69,29 @@ class ExpenseServiceTest {
                 exchangeRateService,
             )
         whenever(userService.getAuthenticatedUser()).thenReturn(owner)
+        whenever(groupService.isActiveMember(any(), eq(owner.id))).thenReturn(true)
+    }
+
+    @Test
+    fun `createExpense rejects a caller who is not an active member before anything else`() {
+        val group = buildGroup()
+        whenever(groupService.isActiveMember(group.id, owner.id)).thenReturn(false)
+
+        val request =
+            CreateExpenseRequest(
+                title = "Dinner",
+                amount = 100L,
+                payerId = member1.id,
+                expenseDate = LocalDate.now(),
+                splitType = SplitType.EQUAL,
+                splits = listOf(ExpenseSplitRequestDTO(member1.id)),
+            )
+
+        assertThrows<UnauthorizedException> {
+            service.createExpense(group.id, request)
+        }
+        verify(groupService, never()).internalGetGroupAndValidateStatus(any(), any())
+        verify(expenseRepository, never()).save(any())
     }
 
     @Test

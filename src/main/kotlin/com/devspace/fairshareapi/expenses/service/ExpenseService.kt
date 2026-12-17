@@ -53,6 +53,10 @@ class ExpenseService(
     ): ExpenseDetailDTO {
         val user = userService.getAuthenticatedUser()
 
+        if (!groupService.isActiveMember(groupId, user.id)) {
+            throw UnauthorizedException("You do not have access to this group.")
+        }
+
         val group = groupService.internalGetGroupAndValidateStatus(groupId)
 
         val activeMembers = groupService.internalGetActiveGroupMembers(groupId)
