@@ -23,6 +23,18 @@ class ExchangeRateCacheService(
 ) {
     private val logger = LoggerFactory.getLogger(this::class.java)
 
+    init {
+        // An old EXCHANGE_RATE_API_URL pointing at v1 overrides the v2 default and
+        // breaks every currency call; say so at startup instead of failing later.
+        if (!providerUrl.trimEnd('/').endsWith("/v2")) {
+            logger.warn(
+                "Exchange rate provider URL '{}' is not the Frankfurter v2 API; currency " +
+                    "lookups will fail. Set EXCHANGE_RATE_API_URL to https://api.frankfurter.dev/v2.",
+                providerUrl,
+            )
+        }
+    }
+
     @Cacheable(value = ["exchangeRates"], key = "#baseCurrency + '_' + #targetCurrency")
     fun getCachedConversionRate(
         baseCurrency: String,

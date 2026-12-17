@@ -1,11 +1,16 @@
 package com.devspace.fairshareapi.currencies.service
 
+import ch.qos.logback.classic.Level
+import ch.qos.logback.classic.Logger
+import ch.qos.logback.classic.spi.ILoggingEvent
+import ch.qos.logback.core.read.ListAppender
 import com.devspace.fairshareapi.shared.exception.ServiceUnavailableException
 import com.sun.net.httpserver.HttpServer
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
+import org.slf4j.LoggerFactory
 import org.springframework.web.client.RestClient
 import java.io.File
 import java.math.BigDecimal
@@ -89,6 +94,25 @@ class ExchangeRateProviderContractTest {
         respond("/currencies", 200, "[]")
 
         assertThrows<ServiceUnavailableException> { service.fetchSupportedCurrencies() }
+    }
+
+    @Test
+    fun `warns at startup when the provider url is not the v2 api`() {
+        assertThat(warningsFor("https://api.frankfurter.dev/v1")).anyMatch { it.contains("v2") }
+        assertThat(warningsFor("https://api.frankfurter.dev/v2")).isEmpty()
+        assertThat(warningsFor("https://api.frankfurter.dev/v2/")).isEmpty()
+    }
+
+    private fun warningsFor(url: String): List<String> {
+        val logger = LoggerFactory.getLogger(ExchangeRateCacheService::class.java) as Logger
+        val appender = ListAppender<ILoggingEvent>().apply { start() }
+        logger.addAppender(appender)
+        try {
+            ExchangeRateCacheService(RestClient.create(), url)
+        } finally {
+            logger.detachAppender(appender)
+        }
+        return appender.list.filter { it.level == Level.WARN }.map { it.formattedMessage }
     }
 
     @Test
