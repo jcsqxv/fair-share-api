@@ -56,9 +56,11 @@ jobs:
       # must really be compiled here: no build cache, no configuration cache,
       # no Gradle daemon, and the Kotlin compiler runs inside the build. That
       # needs more than Gradle's default 512 MiB heap with CodeQL attached.
+      # Only production code is built: CodeQL can't exclude paths for Kotlin,
+      # and test-only security configs raised false CSRF alerts.
       - name: Build
         run: >-
-          ./gradlew assemble testClasses
+          ./gradlew assemble
           --no-daemon
           --no-build-cache
           --no-configuration-cache
