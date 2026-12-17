@@ -4,8 +4,8 @@ import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection
 import org.springframework.security.oauth2.jwt.JwtDecoder
 import org.springframework.test.context.bean.override.mockito.MockitoBean
-import org.testcontainers.containers.PostgreSQLContainer
 import org.testcontainers.junit.jupiter.Testcontainers
+import org.testcontainers.postgresql.PostgreSQLContainer
 
 @SpringBootTest
 @Testcontainers
@@ -15,7 +15,7 @@ abstract class BaseIntegrationTest {
 
     companion object {
         @ServiceConnection
-        val postgresContainer: PostgreSQLContainer<*> =
+        val postgresContainer: PostgreSQLContainer =
             PostgreSQLContainer("postgres:16-alpine")
                 .withDatabaseName("fair_share_test")
                 .withUsername("testUser")

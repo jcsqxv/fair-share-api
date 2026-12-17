@@ -1,5 +1,4 @@
 val awsSdkVersion = "2.41.31"
-val testContainersVersion = "1.20.4"
 val mockitoKotlinVersion = "6.2.3"
 val shedLockVersion = "6.6.1"
 
@@ -67,10 +66,9 @@ dependencies {
     testImplementation("org.mockito.kotlin:mockito-kotlin:$mockitoKotlinVersion")
     testImplementation("org.springframework.security:spring-security-test")
     testImplementation("org.springframework.boot:spring-boot-testcontainers")
-    testImplementation(platform("org.testcontainers:testcontainers-bom:$testContainersVersion"))
-    testImplementation("org.testcontainers:postgresql")
-    testImplementation("org.testcontainers:localstack")
-    testImplementation("org.testcontainers:junit-jupiter")
+    testImplementation("org.testcontainers:testcontainers-postgresql")
+    testImplementation("org.testcontainers:testcontainers-localstack")
+    testImplementation("org.testcontainers:testcontainers-junit-jupiter")
     testImplementation("net.javacrumbs.shedlock:shedlock-test-support:$shedLockVersion")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
 }
