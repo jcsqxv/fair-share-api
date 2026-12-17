@@ -113,13 +113,14 @@ docker run --rm \
   zaproxy/zap-stable \
   zap-api-scan.py \
     -t openapi.json -f openapi \
-    -O host.docker.internal:8086 \
+    -O http://host.docker.internal:8086 \
     -r zap-report.html -J zap-report.json -w zap-report.md
 ```
 
-- `-O host.docker.internal:8086` replaces the description's
+- `-O http://host.docker.internal:8086` replaces the description's
   `http://localhost:8086` server, because inside the container `localhost` is
-  the container itself.
+  the container itself. Keep the `http://`: without it the active scan stops
+  with `url does not have a scheme`.
 - `ZAP_AUTH_HEADER_SITE` limits the token to the local API host.
 - Exit code 0 means no warnings, 1 means at least one failure, 2 means
   warnings only. Any of these means the scan ran; check the report.
