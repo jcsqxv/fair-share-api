@@ -54,7 +54,8 @@ jobs:
 
       # CodeQL extracts Kotlin by observing the compiler, so every source file
       # must really be compiled here: no build cache, no configuration cache,
-      # no Gradle daemon, and the Kotlin compiler runs inside the build.
+      # no Gradle daemon, and the Kotlin compiler runs inside the build. That
+      # needs more than Gradle's default 512 MiB heap with CodeQL attached.
       - name: Build
         run: >-
           ./gradlew assemble testClasses
@@ -62,6 +63,7 @@ jobs:
           --no-build-cache
           --no-configuration-cache
           -Pkotlin.compiler.execution.strategy=in-process
+          "-Dorg.gradle.jvmargs=-Xmx4g -XX:MaxMetaspaceSize=1g"
 
       - name: Analyze
         uses: github/codeql-action/analyze@v4
