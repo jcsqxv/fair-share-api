@@ -1,7 +1,8 @@
 # FairShare API: security review
 
 December 2026. Covers the security hardening work merged into `develop` in
-PRs #69, #73, #74, #75, #79 and #82, and the API security testing in #83.
+PRs #69, #73, #74, #75, #79 and #82, the API security testing in #83, and the
+currency fix found by it in #84.
 
 This document records only what was actually run and found. Where a check was
 limited, the limitation is stated.
@@ -28,7 +29,8 @@ limited, the limitation is stated.
 | CodeQL (`java-kotlin`, manual build) | On every push and PR, plus a weekly schedule; production code only | 7 alerts, all `java/spring-disabled-csrf-protection`, all dismissed (see finding 7) |
 | Gitleaks (CLI 8.30.1) | Full git history on every push and PR | 316 commits scanned on the first run, no leaks; one test-only placeholder allow-listed in `.gitleaksignore` |
 | Dependabot | Gradle and GitHub Actions, weekly | Running; Spring Boot and Kotlin updates are handled by hand (see remaining risks) |
-| OWASP ZAP 2.17.1 API scan | `zap-api-scan.py` against the OpenAPI description, authenticated as a test user (`docs/security/ZAP_SCAN.md`) | 7 alert types; no confirmed vulnerability; coverage limited (see "ZAP scan results") |
+| OWASP ZAP 2.17.1 API scan | `zap-api-scan.py` against the OpenAPI description, authenticated as a test user (`docs/security/ZAP_SCAN.md`); two runs | No confirmed vulnerability; one functional defect fixed (#84); unhandled client errors confirmed (see "ZAP scan results") |
+| Follow-up probing | Hand-written requests through the real filter chain, to explain ZAP's 500s on the expenses endpoint | Confirmed the 500s are malformed JSON (R1); found minor validation gaps (R14) |
 
 ## Findings
 
@@ -134,43 +136,64 @@ leakage or hardening.
 
 ## ZAP scan results
 
-The OWASP ZAP 2.17.1 API scan ran on 17 December 2026 against the local API,
-authenticated as a test user. The reports were checked and contain no token.
+OWASP ZAP 2.17.1's API scan ran twice on 17 December 2026 against the local
+API, authenticated as a test user. All reports were checked and contain no
+token.
+
+### Run 1: placeholder IDs
+
+The first run exercised authentication and the top-level endpoints, but not
+the group endpoints:
+
+- ZAP sent path placeholders as literal text (`/groups/groupId/...`), so every
+  group request was rejected as an invalid ID before reaching any logic.
+- Creating a group always failed, because currency lookup was broken (R2).
+
+Its alerts were the same kinds as in run 2, plus a 500 on
+`/api/v1/currencies/supported` from R2. Run 1 led to three changes:
+
+- the currency fix (#84);
+- a step in `docs/security/ZAP_SCAN.md` that fills a real group ID and user
+  ID into the OpenAPI description;
+- `@ParameterObject` on the expenses list, so that `sort`, `page`, `size` and
+  the filters appear as separate parameters ZAP can fuzz.
+
+### Run 2: real IDs (the results below)
+
+After #84, with a real group the test user administers: 25 of the scanned
+URLs used the real group ID, and none used a placeholder.
 
 | Alert | ZAP risk | Instances | Assessment |
 |---|---|---|---|
 | SQL Injection [40018] | High | 2 | **False positive.** See below. |
-| Buffer Overflow [30001] | Medium | 1 | **False positive.** A JVM API has no buffer overflow; the 500 came from unhandled client errors (remaining risk R1). |
-| Server Error response [100000] | Low | 48 | **Confirmed, low.** Unknown paths and malformed requests return 500 instead of 4xx (R1), plus the currency defect (R2). |
-| Application Error Disclosure [90022] | Low | 1 | **Partly confirmed.** It flagged the 500 status on `/api/v1/currencies/supported` (R2). The body is a generic error with no stack trace or internal detail. |
-| Cross-Origin-Resource-Policy header missing [90004] | Low | 2 | **Accepted.** The responses are JSON for API clients and need a bearer token; the header protects resources loaded by browsers. Can be added if the API is ever served to browsers directly. |
-| Client Error response [100000] | Info | 17 | Expected: 4xx responses to invalid input. |
+| Buffer Overflow [30001] | Medium | 5 | **False positive.** A JVM API has no buffer overflow. ZAP sent long random strings as `endDate`, `role` and `duration`; JSON parsing failed, and the catch-all handler returned 500 (R1). |
+| Server Error response [100000] | Low | 51 | **Confirmed, low.** Unknown paths and malformed request bodies return 500 instead of 404 or 400 (R1). On real endpoints this covered creating and updating a group, creating an expense, and activating and deactivating invites. |
+| Application Error Disclosure [90022] | Low | 1 | **Not confirmed as disclosure.** It flagged the 500 status on `POST /groups/{id}/expenses`. The body is a generic error with no stack trace or internal detail. Follow-up probing confirmed this endpoint returns 500 for an invalid enum, an invalid date or an out-of-range number in the JSON (R1). |
+| Cross-Origin-Resource-Policy header missing [90004] | Low | 5 | **Accepted.** The responses are JSON for API clients and need a bearer token; the header protects resources loaded by browsers. Can be added if the API is ever served to browsers directly. |
+| Client Error response [100000] | Info | 12 | Expected: 4xx responses to invalid input. |
 | Non-Storable Content [10049] | Info | 5 | Expected: authenticated API responses shouldn't be cached. |
 
-**SQL injection triage.** ZAP reported boolean-based injection in the `name`
-and `description` fields of `POST /api/v1/groups`, because responses to
-`ZAP AND 1=1` and `ZAP OR 1=1` differed. Those differences are expected: the
-endpoint creates a group and returns it, so each payload gives a different
-response. No SQL in the codebase is built from request values. Groups are
-saved through JPA, and every hand-written query (native SQL in
-`BalanceService`, `ExpenseRepository` and `ExpenseSplitRepository`, and the
-JPQL `@Query` methods) binds values as parameters. As a regression check,
-`SqlInjectionRegressionTest` sends ZAP's payloads and confirms they are
-stored as plain text and that the caller sees only their own group.
+No alert showed one user reaching another user's group. Both runs
+authenticated as a single user, so ZAP doesn't test cross-user access control.
+The integration tests cover that instead (`AccessControlSecurityTest`,
+`InviteCodeSecurityTest`, `SortParameterSecurityTest`).
 
-**Coverage limitations.** This scan exercised authentication and the
-top-level endpoints. It did **not** meaningfully test group-scoped endpoints:
+**SQL injection triage.** Both runs reported boolean-based injection on
+`POST /api/v1/groups`: run 1 in `name` and `description`, run 2 in `name` and
+`currency`. ZAP raised it because responses to pairs such as `ZAP AND 1=1` and
+`ZAP OR 1=1` differed. Those differences are expected:
 
-- ZAP filled path parameters with the literal text `groupId` and
-  `targetUserId`, so those requests were rejected as invalid IDs before
-  reaching any group logic.
-- Creating a group always failed because of the currency defect (R2), so
-  there was no real group to discover.
+- the endpoint creates a group and echoes it back, so each payload gives a
+  different response;
+- an invalid `currency` is rejected with an error message that repeats it.
 
-Access control on group endpoints is covered by the integration tests instead
-(`AccessControlSecurityTest`, `InviteCodeSecurityTest`,
-`SortParameterSecurityTest`). A deeper scan needs R2 fixed and a seeded group
-whose IDs are substituted into the OpenAPI description.
+No SQL in the codebase is built from request values. Currencies are checked
+against an in-memory list, and groups are saved through JPA. Every
+hand-written query (native SQL in `BalanceService`, `ExpenseRepository` and
+`ExpenseSplitRepository`, and the JPQL `@Query` methods) binds values as
+parameters. As a regression check, `SqlInjectionRegressionTest` sends ZAP's
+payloads and confirms they are stored as plain text and that the caller sees
+only their own group.
 
 ## Remaining risks
 
@@ -180,7 +203,7 @@ way to read or change another user's data.
 | # | Risk | Severity | Notes |
 |---|---|---|---|
 | R1 | Unknown paths and malformed requests return 500 instead of 404 or 400 | Low | The catch-all handler also catches Spring's `NoResourceFoundException` and `HttpMessageNotReadableException`. No details leak, but it hides client errors in monitoring and confuses scanners. |
-| R2 | Currency lookup is broken | Medium (availability) | `ExchangeRateCacheService` expects the provider's v2 list format, but the default URL is v1, which returns a map. Against v2 it still fails, because crypto entries have `iso_numeric: null` and the DTO declares it non-null. So `/currencies/supported`, creating a group and changing the account currency all return 500. This is a functional defect, not a security one. |
+| R2 | Currency lookup was broken: **fixed in #84** | Medium (availability) | The client expected the provider's v2 format, but the default URL was v1; even v2 failed on a null field. Listing currencies, creating a group, changing the account currency and converting amounts all returned 500. Fixed by `f8e3a9a`, `1d855fe`, `36abeb7` and `51a8150`: v2 by default, only currencies the money code can convert, provider failures as 503 and never cached, and a startup warning for a non-v2 URL. ZAP run 2 created a group successfully. |
 | R3 | No audience (`aud`) check on tokens | Medium | Any client's token from the `fairshare-dev` realm is accepted. Fixing it needs an audience mapper in Keycloak plus `jwt.audiences` in the API. |
 | R4 | Group status checked before admin rights | Low | In archive and reactivate, anyone who knows a group's ID gets a status error (400) instead of 403, which reveals whether the group is archived. The action is still refused. |
 | R5 | Accounts linked before the fix to finding 1 | Medium | Identities linked through an unverified email before `aa56df4` were not reviewed or unlinked. |
@@ -192,3 +215,4 @@ way to read or change another user's data.
 | R11 | Unused WebSocket starter | Low | `spring-boot-starter-websocket` is on the classpath with no endpoints; it's unnecessary attack surface and could be removed. |
 | R12 | Invite codes in old backups | Low | V11 removes codes from the live audit log, not from backups taken before it. |
 | R13 | Dependency holds | Low | Kotlin stays on 2.3.x because ktlint 1.8.0 crashes on 2.4 and CodeQL's support lags; Dependabot ignores Kotlin minor and major updates. Revisit when both support 2.4. |
+| R14 | Expense input validation gaps | Low | Found by follow-up probing, not ZAP. An equal split accepts the same participant twice; `amount` has no upper limit (the maximum 64-bit value is accepted); `notes` has no length limit; and dates as old as `0001-01-01` are accepted. These affect only the caller's own group's data. |
