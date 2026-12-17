@@ -1,17 +1,14 @@
-val awsSdkVersion = "2.41.31"
-val testContainersVersion = "1.20.4"
-val mockitoKotlinVersion = "6.2.3"
-val jacksonBomVersion = "3.0.2"
-val caffeineVersion = "3.2.3"
+val awsSdkVersion = "2.60.4"
+val mockitoKotlinVersion = "6.4.0"
 val shedLockVersion = "6.6.1"
 
 plugins {
-    kotlin("jvm") version "2.3.0"
-    kotlin("plugin.spring") version "2.3.0"
-    kotlin("plugin.jpa") version "2.3.0"
+    kotlin("jvm") version "2.3.21"
+    kotlin("plugin.spring") version "2.3.21"
+    kotlin("plugin.jpa") version "2.3.21"
     id("org.springframework.boot") version "4.0.2"
     id("io.spring.dependency-management") version "1.1.7"
-    id("org.jlleitschuh.gradle.ktlint") version "12.1.0"
+    id("org.jlleitschuh.gradle.ktlint") version "15.0.1"
     jacoco
 }
 
@@ -44,7 +41,6 @@ dependencies {
 
     // --- Kotlin Integrations ---
     implementation("org.jetbrains.kotlin:kotlin-reflect")
-    implementation(platform("tools.jackson:jackson-bom:$jacksonBomVersion"))
     implementation("tools.jackson.module:jackson-module-kotlin")
 
     // --- Database ---
@@ -57,7 +53,7 @@ dependencies {
     implementation("software.amazon.awssdk:s3")
 
     // --- Caffeine ---
-    implementation("com.github.ben-manes.caffeine:caffeine:$caffeineVersion")
+    implementation("com.github.ben-manes.caffeine:caffeine")
 
     // --- ShedLock ---
     implementation("net.javacrumbs.shedlock:shedlock-spring:$shedLockVersion")
@@ -70,10 +66,9 @@ dependencies {
     testImplementation("org.mockito.kotlin:mockito-kotlin:$mockitoKotlinVersion")
     testImplementation("org.springframework.security:spring-security-test")
     testImplementation("org.springframework.boot:spring-boot-testcontainers")
-    testImplementation(platform("org.testcontainers:testcontainers-bom:$testContainersVersion"))
-    testImplementation("org.testcontainers:postgresql")
-    testImplementation("org.testcontainers:localstack")
-    testImplementation("org.testcontainers:junit-jupiter")
+    testImplementation("org.testcontainers:testcontainers-postgresql")
+    testImplementation("org.testcontainers:testcontainers-localstack")
+    testImplementation("org.testcontainers:testcontainers-junit-jupiter")
     testImplementation("net.javacrumbs.shedlock:shedlock-test-support:$shedLockVersion")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
 }
@@ -105,7 +100,7 @@ tasks.withType<Test> {
 }
 
 ktlint {
-    version.set("1.4.0")
+    version.set("1.8.0")
     debug.set(false)
     verbose.set(true)
     android.set(false)

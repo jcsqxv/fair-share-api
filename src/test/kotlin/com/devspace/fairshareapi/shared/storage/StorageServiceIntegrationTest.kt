@@ -8,10 +8,9 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import org.springframework.mock.web.MockMultipartFile
-import org.testcontainers.containers.localstack.LocalStackContainer
-import org.testcontainers.containers.localstack.LocalStackContainer.Service.S3
 import org.testcontainers.junit.jupiter.Container
 import org.testcontainers.junit.jupiter.Testcontainers
+import org.testcontainers.localstack.LocalStackContainer
 import org.testcontainers.utility.DockerImageName
 import software.amazon.awssdk.auth.credentials.AwsBasicCredentials
 import software.amazon.awssdk.auth.credentials.StaticCredentialsProvider
@@ -35,7 +34,7 @@ class StorageServiceIntegrationTest {
         @JvmStatic
         val localStack: LocalStackContainer? =
             LocalStackContainer(DockerImageName.parse("localstack/localstack:3"))
-                .withServices(S3)
+                .withServices("s3")
     }
 
     private lateinit var s3Client: S3Client
@@ -49,7 +48,7 @@ class StorageServiceIntegrationTest {
                 AwsBasicCredentials.create(localStack?.accessKey, localStack?.secretKey),
             )
         val region = Region.of(localStack?.region)
-        val endpoint = localStack?.getEndpointOverride(S3)
+        val endpoint = localStack?.endpoint
 
         s3Client =
             S3Client
