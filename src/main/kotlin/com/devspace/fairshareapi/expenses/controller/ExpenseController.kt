@@ -6,6 +6,7 @@ import com.devspace.fairshareapi.expenses.dto.ExpenseFilterRequest
 import com.devspace.fairshareapi.expenses.dto.ExpenseSummaryDTO
 import com.devspace.fairshareapi.expenses.service.ExpenseService
 import jakarta.validation.Valid
+import org.springdoc.core.annotations.ParameterObject
 import org.springframework.data.domain.Page
 import org.springframework.data.domain.Pageable
 import org.springframework.data.web.PageableDefault
@@ -35,7 +36,7 @@ class ExpenseController(
     @GetMapping
     fun getExpenses(
         @PathVariable groupId: UUID,
-        @ModelAttribute filter: ExpenseFilterRequest,
-        @PageableDefault(size = 20) pageable: Pageable,
+        @ParameterObject @ModelAttribute filter: ExpenseFilterRequest,
+        @ParameterObject @PageableDefault(size = 20) pageable: Pageable,
     ): Page<ExpenseSummaryDTO> = expenseService.getExpenses(groupId, filter, pageable)
 }
