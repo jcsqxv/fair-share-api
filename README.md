@@ -199,7 +199,7 @@ fair-share-api/
 | **Users** | `/api/v1/users` | Fetch current user profile (`/me`), update profile metadata, sync external OIDC identity claims. |
 | **Groups** | `/api/v1/groups` | CRUD operations for groups, member management (`ADMIN`, `MEMBER`), member status updates (`ACTIVE`, `LEFT`, `REMOVED`). |
 | **Invites** | `/api/v1/groups/{groupId}/invites`, `/api/v1/groups/join` | List the group's invite links; activate or deactivate a link per duration preset (`SIX_HOURS`, `ONE_DAY`, `SEVEN_DAYS`, `THIRTY_DAYS`); join a group via invite code. See [Invite Links](#8-invite-links). |
-| **Expenses** | `/api/v1/groups/{groupId}/expenses` | Create and list group expenses with `EQUAL` or `EXACT` splits. **Planned:** update, soft-delete, and `PERCENTAGE` and `SHARES` splits. |
+| **Expenses** | `/api/v1/groups/{groupId}/expenses` | Create, list and view group expenses with `EQUAL` or `EXACT` splits. `GET /{expenseId}` returns everyone's share in the group's currency and their own, including for deleted expenses. **Planned:** update, soft-delete, and `PERCENTAGE` and `SHARES` splits. |
 | **Balances** | **Planned** | Today a member's balance is only checked internally before they leave or are removed. Planned: calculate pairwise group member balances and debt simplification transaction graph. |
 | **Currencies** | `/api/v1/currencies` | Retrieve supported currency codes (`/supported`). Conversion rates are fetched and cached internally when an expense is created. |
 | **Settlements** | **Planned** | Only the database schema and entities exist. Planned: submit debt payment settlement with proof (S3 presigned URL or ref number); confirm or reject settlements. |

@@ -196,6 +196,7 @@ class ExpenseControllerTest {
             createdBy = UUID.randomUUID(),
             createdAt = Instant.now(),
             updatedAt = Instant.now(),
+            deleted = false,
             splits = emptyList(),
         )
 

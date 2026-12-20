@@ -34,6 +34,12 @@ class ExpenseController(
         @Valid @RequestBody request: CreateExpenseRequest,
     ): ExpenseDetailDTO = expenseService.createExpense(groupId, request)
 
+    @GetMapping("/{expenseId}")
+    fun getExpense(
+        @PathVariable groupId: UUID,
+        @PathVariable expenseId: UUID,
+    ): ExpenseDetailDTO = expenseService.getExpense(groupId, expenseId)
+
     @GetMapping
     fun getExpenses(
         @PathVariable groupId: UUID,

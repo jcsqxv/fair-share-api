@@ -51,8 +51,8 @@ class ZeroShareIntegrationTest : ApiSecurityTestBase() {
     fun `the smallest equal split that gives everyone a share is accepted`() {
         createExpense(amount = 2, splitType = "EQUAL", payerShare = null, memberShare = null).andExpect {
             status { isCreated() }
-            jsonPath("$.splits[0].amount") { value(1) }
-            jsonPath("$.splits[1].amount") { value(1) }
+            jsonPath("$.splits[0].groupAmount") { value(1) }
+            jsonPath("$.splits[1].groupAmount") { value(1) }
         }
 
         assertEquals(1, savedExpenses())
