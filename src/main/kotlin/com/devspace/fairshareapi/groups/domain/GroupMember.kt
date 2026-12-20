@@ -31,7 +31,7 @@ class GroupMember(
     var joinedAt: Instant = Instant.now(),
     var leftAt: Instant? = null,
 ) : BaseEntity() {
-    /** Makes a former member active again, always as an ordinary member. */
+    /** Makes someone who left active again, always as an ordinary member. */
     fun rejoin() {
         role = MemberRole.MEMBER
         status = MemberStatus.ACTIVE

@@ -70,17 +70,17 @@ class GroupRejoinIntegrationTest : ApiSecurityTestBase() {
     }
 
     @Test
-    fun `a removed member can rejoin with a live invite`() {
+    fun `a removed member cannot rejoin with a live invite`() {
         mockMvc
             .delete("/api/v1/groups/${group.id}/members/${member.id}") {
                 header("Authorization", admin.bearer)
             }.andExpect { status { isNoContent() } }
 
-        assertEquals(200, join(member))
+        assertEquals(403, join(member))
 
-        val rejoined = membershipOf(member)
-        assertEquals(MemberStatus.ACTIVE, rejoined.status)
-        assertNull(rejoined.leftAt)
+        assertEquals(MemberStatus.REMOVED, membershipOf(member).status)
+        assertEquals(0, groupInviteRepository.findById(invite.id).orElseThrow().useCount)
+        assertEquals(0, joinedAuditCount())
     }
 
     @Test
