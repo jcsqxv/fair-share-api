@@ -11,7 +11,7 @@ import com.devspace.fairshareapi.groups.domain.MemberStatus
 import com.devspace.fairshareapi.groups.repository.GroupInviteRepository
 import com.devspace.fairshareapi.groups.repository.GroupMemberRepository
 import com.devspace.fairshareapi.groups.repository.GroupRepository
-import com.devspace.fairshareapi.shared.exception.GroupNotActiveException
+import com.devspace.fairshareapi.shared.exception.ArchivedGroupException
 import com.devspace.fairshareapi.shared.exception.InvalidInviteException
 import com.devspace.fairshareapi.shared.exception.InviteNotFoundException
 import com.devspace.fairshareapi.shared.exception.MemberAlreadyExistsException
@@ -192,14 +192,14 @@ class GroupInviteServiceTest {
     }
 
     @Test
-    fun `activate throws GroupNotActiveException if group archived`() {
+    fun `activate throws ArchivedGroupException if group archived`() {
         group.status = GroupStatus.ARCHIVED
         whenever(userService.getAuthenticatedUser()).thenReturn(adminUser)
         whenever(groupRepository.findById(group.id)).thenReturn(Optional.of(group))
         whenever(groupMemberRepository.findByGroupIdAndUserIdAndStatus(group.id, adminUser.id, MemberStatus.ACTIVE))
             .thenReturn(adminMember)
 
-        assertThrows<GroupNotActiveException> {
+        assertThrows<ArchivedGroupException> {
             service.activate(group.id, InviteCodeDuration.ONE_DAY)
         }
     }

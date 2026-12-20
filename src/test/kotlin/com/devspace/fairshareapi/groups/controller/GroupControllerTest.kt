@@ -8,6 +8,7 @@ import com.devspace.fairshareapi.groups.dto.GroupMemberDTO
 import com.devspace.fairshareapi.groups.dto.GroupSummaryDTO
 import com.devspace.fairshareapi.groups.service.GroupService
 import com.devspace.fairshareapi.shared.exception.AccessDeniedException
+import com.devspace.fairshareapi.shared.exception.ArchivedGroupException
 import com.devspace.fairshareapi.shared.exception.BusinessRuleException
 import com.devspace.fairshareapi.shared.exception.GlobalExceptionHandler
 import com.devspace.fairshareapi.shared.exception.GroupNotFoundException
@@ -205,7 +206,7 @@ class GroupControllerTest {
     @Test
     fun `PATCH group returns 400 for archived group`() {
         val groupId = UUID.randomUUID()
-        whenever(groupService.updateGroupInfo(any(), any())).thenThrow(BusinessRuleException("Invalid group status"))
+        whenever(groupService.updateGroupInfo(any(), any())).thenThrow(ArchivedGroupException(groupId))
 
         mockMvc
             .patch("/api/v1/groups/$groupId") {
@@ -213,7 +214,7 @@ class GroupControllerTest {
                 content = """{"name":"Updated Name"}"""
             }.andExpect {
                 status { isBadRequest() }
-                jsonPath("$.error.code") { value("BUSINESS_RULE_VIOLATION") }
+                jsonPath("$.error.code") { value("ARCHIVED_GROUP") }
             }
     }
 

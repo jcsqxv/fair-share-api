@@ -17,6 +17,7 @@ import com.devspace.fairshareapi.groups.dto.UpdateMemberRoleRequest
 import com.devspace.fairshareapi.groups.repository.GroupMemberRepository
 import com.devspace.fairshareapi.groups.repository.GroupRepository
 import com.devspace.fairshareapi.notifications.service.NotificationService
+import com.devspace.fairshareapi.shared.exception.ArchivedGroupException
 import com.devspace.fairshareapi.shared.exception.BusinessRuleException
 import com.devspace.fairshareapi.shared.exception.UnauthorizedException
 import com.devspace.fairshareapi.shared.exception.UnsettledBalanceException
@@ -247,7 +248,7 @@ class GroupServiceTest {
     }
 
     @Test
-    fun `updateGroupInfo throws BusinessRuleException for archived group`() {
+    fun `updateGroupInfo throws ArchivedGroupException for archived group`() {
         val group = buildGroup(status = GroupStatus.ARCHIVED)
         val newMember = buildGroupMember(group, MemberRole.ADMIN, owner)
         whenever(
@@ -258,7 +259,7 @@ class GroupServiceTest {
         ).thenReturn(newMember)
         whenever(groupRepository.findByIdWithCreatedBy(group.id)).thenReturn(group)
 
-        assertThrows<BusinessRuleException> {
+        assertThrows<ArchivedGroupException> {
             service.updateGroupInfo(group.id, UpdateGroupRequest(name = "New Name", null, null))
         }
 
@@ -313,7 +314,7 @@ class GroupServiceTest {
     }
 
     @Test
-    fun `archiveGroup throws BusinessRuleException when group already archived`() {
+    fun `archiveGroup throws ArchivedGroupException when group already archived`() {
         val group = buildGroup(status = GroupStatus.ARCHIVED)
         val newMember = buildGroupMember(group, MemberRole.ADMIN, owner)
         whenever(
@@ -324,7 +325,7 @@ class GroupServiceTest {
         ).thenReturn(newMember)
         whenever(groupRepository.findById(group.id)).thenReturn(Optional.of(group))
 
-        assertThrows<BusinessRuleException> {
+        assertThrows<ArchivedGroupException> {
             service.archiveGroup(group.id)
         }
     }

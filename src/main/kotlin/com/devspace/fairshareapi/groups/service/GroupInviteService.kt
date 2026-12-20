@@ -5,7 +5,6 @@ import com.devspace.fairshareapi.audit.domain.AuditResourceType
 import com.devspace.fairshareapi.audit.service.AuditLogService
 import com.devspace.fairshareapi.groups.domain.GroupInvite
 import com.devspace.fairshareapi.groups.domain.GroupMember
-import com.devspace.fairshareapi.groups.domain.GroupStatus
 import com.devspace.fairshareapi.groups.domain.InviteCodeDuration
 import com.devspace.fairshareapi.groups.domain.MemberRole
 import com.devspace.fairshareapi.groups.domain.MemberStatus
@@ -16,7 +15,6 @@ import com.devspace.fairshareapi.groups.dto.toDetailDTO
 import com.devspace.fairshareapi.groups.repository.GroupInviteRepository
 import com.devspace.fairshareapi.groups.repository.GroupMemberRepository
 import com.devspace.fairshareapi.groups.repository.GroupRepository
-import com.devspace.fairshareapi.shared.exception.GroupNotActiveException
 import com.devspace.fairshareapi.shared.exception.GroupNotFoundException
 import com.devspace.fairshareapi.shared.exception.InvalidInviteException
 import com.devspace.fairshareapi.shared.exception.InviteNotFoundException
@@ -61,11 +59,11 @@ class GroupInviteService(
         duration: InviteCodeDuration,
     ): GroupInviteEntryDTO {
         val user = userService.getAuthenticatedUser()
-        val group = groupRepository.findById(groupId).orElseThrow { GroupNotFoundException(groupId) }
         val now = Instant.now()
 
         validateAdminAccess(groupId, user.id)
-        if (group.status != GroupStatus.ACTIVE) throw GroupNotActiveException(groupId)
+        val group = groupRepository.findById(groupId).orElseThrow { GroupNotFoundException(groupId) }
+        group.requireNotArchived()
 
         val existingInvite = groupInviteRepository.findByGroupIdAndDurationAndActiveTrue(groupId, duration)
         if (existingInvite != null) {
@@ -128,9 +126,7 @@ class GroupInviteService(
             throw InvalidInviteException("Invite code '$code' has expired.")
         }
 
-        if (invite.group.status != GroupStatus.ACTIVE) {
-            throw GroupNotActiveException(invite.group.id)
-        }
+        invite.group.requireNotArchived()
 
         val existingActiveMembers =
             groupMemberRepository.findAllWithUserByGroupIdAndStatus(

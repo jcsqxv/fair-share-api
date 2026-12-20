@@ -84,14 +84,13 @@ class GroupService(
     @Transactional(readOnly = true)
     fun getGroup(groupId: UUID): GroupDetailDTO {
         val userId = userService.getAuthenticatedUserId()
-        val group = groupRepository.findByIdWithCreatedBy(groupId) ?: throw GroupNotFoundException(groupId)
-
         val activeMembers = internalGetActiveGroupMembers(groupId)
 
         if (activeMembers.none { it.user.id == userId }) {
             throw UnauthorizedException("You do not have access to view this group.")
         }
 
+        val group = groupRepository.findByIdWithCreatedBy(groupId) ?: throw GroupNotFoundException(groupId)
         return group.toDetailDTO(activeMembers)
     }
 
@@ -106,10 +105,10 @@ class GroupService(
             return getGroup(groupId)
         }
 
-        val group = groupRepository.findByIdWithCreatedBy(groupId) ?: throw GroupNotFoundException(groupId)
         val activeMembers = internalGetActiveGroupMembers(groupId)
         validateAdminFromMembers(activeMembers, userId)
-        validateGroupStatus(group.status, GroupStatus.ACTIVE)
+        val group = groupRepository.findByIdWithCreatedBy(groupId) ?: throw GroupNotFoundException(groupId)
+        group.requireNotArchived()
 
         val beforeSnapshot = group.toSnapshot()
 
@@ -155,11 +154,11 @@ class GroupService(
     ): GroupMemberDTO {
         val callerId = userService.getAuthenticatedUserId()
 
-        internalGetGroupAndValidateStatus(groupId)
         val activeMembers = internalGetActiveGroupMembers(groupId)
 
-        // 1. Validate caller is an active ADMIN
+        // 1. Validate caller is an active ADMIN, and only then the group's status
         validateAdminFromMembers(activeMembers, callerId)
+        internalGetGroupAndValidateStatus(groupId)
 
         // 2. Validate target is an active member
         val targetMember = getTargetMember(activeMembers, targetUserId)
@@ -199,11 +198,11 @@ class GroupService(
     ) {
         val callerId = userService.getAuthenticatedUserId()
 
-        internalGetGroupAndValidateStatus(groupId)
         val activeMembers = internalGetActiveGroupMembers(groupId)
 
-        // 1. Validate caller is an active ADMIN
+        // 1. Validate caller is an active ADMIN, and only then the group's status
         validateAdminFromMembers(activeMembers, callerId)
+        internalGetGroupAndValidateStatus(groupId)
 
         // 2. Validate target is an active member
         val targetMember = getTargetMember(activeMembers, targetUserId)
@@ -238,10 +237,10 @@ class GroupService(
     fun leaveGroup(groupId: UUID) {
         val callerId = userService.getAuthenticatedUserId()
 
-        internalGetGroupAndValidateStatus(groupId)
         val activeMembers = internalGetActiveGroupMembers(groupId)
 
         val callerMember = getCallerMember(activeMembers, callerId)
+        internalGetGroupAndValidateStatus(groupId)
 
         // 1. Block if caller is the last admin
         if (callerMember.role == MemberRole.ADMIN) {
@@ -285,9 +284,8 @@ class GroupService(
         auditAction: AuditAction,
     ) {
         val userId = userService.getAuthenticatedUserId()
-        val group = internalGetGroupAndValidateStatus(groupId, requiredStatus)
-
         validateAdminAccess(groupId, userId)
+        val group = internalGetGroupAndValidateStatus(groupId, requiredStatus)
 
         val beforeSnapshot = group.toSnapshot()
         group.status = newStatus
@@ -329,21 +327,20 @@ class GroupService(
         return member
     }
 
-    private fun validateGroupStatus(
-        currentStatus: GroupStatus,
-        requiredStatus: GroupStatus,
-    ) {
-        if (currentStatus != requiredStatus) {
-            throw BusinessRuleException("Group must be $requiredStatus to perform this action.")
-        }
-    }
-
     internal fun internalGetGroupAndValidateStatus(
         groupId: UUID,
         requiredStatus: GroupStatus = GroupStatus.ACTIVE,
     ): Group {
         val group = groupRepository.findById(groupId).orElseThrow { GroupNotFoundException(groupId) }
-        validateGroupStatus(group.status, requiredStatus)
+        when (requiredStatus) {
+            GroupStatus.ACTIVE -> {
+                group.requireNotArchived()
+            }
+
+            GroupStatus.ARCHIVED -> {
+                if (group.status != GroupStatus.ARCHIVED) throw BusinessRuleException("Group is not archived.")
+            }
+        }
         return group
     }
 
