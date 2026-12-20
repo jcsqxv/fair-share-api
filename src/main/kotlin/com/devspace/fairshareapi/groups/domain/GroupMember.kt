@@ -27,7 +27,15 @@ class GroupMember(
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 50)
     var status: MemberStatus,
-    @Column(nullable = false, updatable = false)
-    val joinedAt: Instant = Instant.now(),
+    @Column(nullable = false)
+    var joinedAt: Instant = Instant.now(),
     var leftAt: Instant? = null,
-) : BaseEntity()
+) : BaseEntity() {
+    /** Makes a former member active again, always as an ordinary member. */
+    fun rejoin() {
+        role = MemberRole.MEMBER
+        status = MemberStatus.ACTIVE
+        joinedAt = Instant.now()
+        leftAt = null
+    }
+}

@@ -8,6 +8,11 @@ import org.springframework.data.repository.query.Param
 import java.util.UUID
 
 interface GroupMemberRepository : JpaRepository<GroupMember, UUID> {
+    fun findByGroupIdAndUserId(
+        groupId: UUID,
+        userId: UUID,
+    ): GroupMember?
+
     fun findByGroupIdAndUserIdAndStatus(
         groupId: UUID,
         userId: UUID,

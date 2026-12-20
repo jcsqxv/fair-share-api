@@ -142,13 +142,15 @@ class GroupInviteService(
             throw MemberAlreadyExistsException(user.id)
         }
 
+        // A former member keeps their row, and (group_id, user_id) is unique, so reuse it
         val member =
-            GroupMember(
-                group = invite.group,
-                user = user,
-                role = MemberRole.MEMBER,
-                status = MemberStatus.ACTIVE,
-            )
+            groupMemberRepository.findByGroupIdAndUserId(invite.group.id, user.id)?.apply { rejoin() }
+                ?: GroupMember(
+                    group = invite.group,
+                    user = user,
+                    role = MemberRole.MEMBER,
+                    status = MemberStatus.ACTIVE,
+                )
         groupMemberRepository.save(member)
 
         invite.useCount++
