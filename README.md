@@ -13,6 +13,7 @@
 - [Project Structure](#project-structure)
 - [Domain Modules & API Overview](#domain-modules--api-overview)
 - [Configuration & Environment Variables](#configuration--environment-variables)
+- [Security Controls](#security-controls)
 - [Database Migrations](#database-migrations)
 - [Development Workflow](#development-workflow)
 - [Quick Start & Verification](#quick-start--verification)
@@ -28,14 +29,16 @@
 
 ## Key Features
 
+Items marked **Planned** are not available through the API yet.
+
 - **OAuth2 Identity Sync**: OIDC / Keycloak JWT integration with automatic local user profile synchronization.
 - **Group Management**: Role-based access control (`ADMIN`, `MEMBER`), status management (`ACTIVE`, `ARCHIVED`), and shareable invite links with four expiry presets that admins switch on and off independently.
-- **Flexible Expense Splitting**: Multi-currency expense logging with support for `EQUAL`, `EXACT`, `PERCENTAGE`, and `SHARES` split models.
-- **Balance & Debt Simplification**: Real-time pairwise debt tracking + greedy minimum-cash-flow graph simplification algorithm to minimize transaction count.
-- **Settlement Verification**: Track settlements (`PENDING`, `CONFIRMED`, `REJECTED`) with support for image proof (S3 presigned URLs) or transaction reference numbers.
+- **Flexible Expense Splitting**: Multi-currency expense logging with `EQUAL` and `EXACT` splits. **Planned:** `PERCENTAGE` and `SHARES` splits.
+- **Balance & Debt Simplification** (**Planned**): Real-time pairwise debt tracking + greedy minimum-cash-flow graph simplification algorithm to minimize transaction count.
+- **Settlement Verification** (**Planned**): Track settlements (`PENDING`, `CONFIRMED`, `REJECTED`) with support for image proof (S3 presigned URLs) or transaction reference numbers.
 - **Multi-Currency Engine**: Live dynamic currency conversion powered by Frankfurter API with local Caffeine caching.
-- **Distributed Scheduled Reminders**: Periodic debt summaries sent via email/notification using ShedLock distributed locking over JDBC.
-- **Audit Log & Notifications**: Immutable audit history (`CREATE`, `UPDATE`, `DELETE`, `JOIN`, `LEAVE`) and real-time/in-app user notifications.
+- **Distributed Scheduled Reminders** (**Planned**; the job is scheduled and locked but sends nothing yet): Periodic debt summaries sent via email/notification using ShedLock distributed locking over JDBC.
+- **Audit Log & Notifications**: Immutable audit history (`CREATE`, `UPDATE`, `DELETE`, `JOIN`, `LEAVE`) and stored in-app notifications. **Planned:** endpoints to read notifications, real-time delivery, and email.
 
 ---
 
@@ -62,14 +65,20 @@ Entities utilize time-ordered **UUID v7** (`UUIDv7.kt`) primary keys. This prese
 ### 3. Security & OAuth2 JWT Synchronization
 - Built on **Spring Security OAuth2 Resource Server**.
 - Custom `InternalJwtAuthenticationConverter` interceptor automatically synchronizes external JWT claims (Keycloak / OIDC provider) into local `User` and `ExternalIdentity` aggregate roots on every request.
+- Every endpoint except `/actuator/health` needs a bearer token. The signature, expiry and issuer are checked against the configured Keycloak realm, and a token without a subject (`sub`) is rejected.
 - Unknown identities are linked to an existing account by email, or provisioned, only when the token carries `email_verified: true`; otherwise the request gets `401`. See [Keycloak Realm Requirements](#keycloak-realm-requirements).
+- `401` means the token is missing or was rejected. `403` means the user is signed in but not allowed to do this, for example because they aren't a member of the group.
+- Sessions are stateless and the token is read only from the `Authorization` header, so CSRF protection is off. It must be turned back on if authentication ever moves to cookies.
+- Known gap: the token's audience (`aud`) is not checked, so a token issued to another client in the same realm is accepted.
 - Centralized security contexts via `CurrentUserProvider`.
 
+See [Security Controls](#security-controls) for the full list.
+
 ### 4. Storage Abstraction
-File uploads (e.g., settlement proof attachments, user avatars) use an abstract `StorageService` interface backed by **AWS SDK v2 (S3)**. Supports S3 presigned URL generation for secure, direct upload/download access and LocalStack compatibility for local development and integration testing.
+`StorageService` stores images through **AWS SDK v2 (S3)** and generates presigned download URLs. It works with LocalStack for local development and integration testing. **Planned:** endpoints that use it, such as settlement proof attachments.
 
 ### 5. Input Sanitization & SQL Defense
-Dynamic pagination and sorting parameters use `PageableSanitizer` to whitelist sortable fields per entity, defending against SQL injection and invalid property reference exceptions.
+Dynamic pagination and sorting parameters use `PageableSanitizer`, which caps the page size at 100 and accepts only an allow-list of sort fields. Any other field gets `400` with code `INVALID_SORT` and never reaches the native query. Query values are always bound as parameters.
 
 ### 6. Distributed Task Execution & Caching
 - **ShedLock**: Ensures background cron tasks (such as `BalanceReminderJob`) execute on exactly one node in a clustered deployment using JDBC lock table records.
@@ -84,13 +93,13 @@ Group invites follow a Discord-style model:
 - **At most one active invite per `(groupId, duration)`**, enforced by a partial unique index (`WHERE active = true`). Each preset is switched on or off independently.
 - **Codes** are 22-character base64url strings (16 random bytes from `SecureRandom`), stored in plaintext so they can be displayed and shared. The shareable URL is `{FRONTEND_URL}/join/{code}`.
 - **Activating** a preset returns the existing live invite if there is one; otherwise it creates a new invite with a new code. **Deactivating** permanently revokes the invite (`active = false`); re-activating always issues a new code. Revoked and expired records are kept for the audit trail.
-- **Listing** returns only live invites (`active` and unexpired), ordered by preset. A preset not in the list is off.
+- **Listing** currently returns every invite, including revoked and expired ones; use `effectivelyActive` to find the live ones. **Planned** (`FS-045`): return only live invites, ordered by preset.
 - **No usage cap.** `useCount` is tracked for display only. `effectivelyActive` in responses is `active && expiresAt > now`.
 - Only group `ADMIN`s can list, activate or deactivate invites. Joining requires an active, unexpired invite and an `ACTIVE` group.
 
 | Method | Path | Purpose |
 | --- | --- | --- |
-| `GET` | `/api/v1/groups/{groupId}/invites` | List the group's live invite links |
+| `GET` | `/api/v1/groups/{groupId}/invites` | List the group's invite links |
 | `POST` | `/api/v1/groups/{groupId}/invites/activate` | Body `{ "duration": "ONE_DAY" }`: activate the link for that preset |
 | `POST` | `/api/v1/groups/{groupId}/invites/deactivate` | Body `{ "duration": "ONE_DAY" }`: deactivate the link for that preset |
 | `POST` | `/api/v1/groups/join` | Body `{ "code": "..." }`: join the group |
@@ -101,18 +110,18 @@ Group invites follow a Discord-style model:
 
 | Layer | Technology | Version / Details |
 | --- | --- | --- |
-| **Language** | Kotlin | `2.3.0` |
-| **Framework** | Spring Boot | `4.0.2` |
+| **Language** | Kotlin | `2.3.21` |
+| **Framework** | Spring Boot | `4.2.0` |
 | **Java Toolchain** | OpenJDK / Java | `25` |
 | **Database** | PostgreSQL | 15+ |
 | **Migrations** | Flyway | Versioned SQL scripts (`db/migration`) |
 | **Security** | Spring Security OAuth2 | Keycloak / OIDC Resource Server |
-| **Storage** | AWS SDK S3 | `2.41.31` (LocalStack compatible) |
-| **Caching** | Caffeine | `3.2.3` |
+| **Storage** | AWS SDK S3 | `2.60.4` (LocalStack compatible) |
+| **Caching** | Caffeine | `3.3.1` (managed by Spring Boot) |
 | **Distributed Lock** | ShedLock | `6.6.1` (JDBC template provider) |
 | **Exchange Rates** | Frankfurter API | Live dynamic conversion API |
-| **Linting & Format** | Ktlint | `1.4.0` (`org.jlleitschuh.gradle.ktlint`) |
-| **Testing** | JUnit 5, Mockito Kotlin `6.2.3`, Testcontainers | PostgreSQL & LocalStack containers |
+| **Linting & Format** | Ktlint | `1.8.0` (`org.jlleitschuh.gradle.ktlint` `15.0.1`) |
+| **Testing** | JUnit 5, Mockito Kotlin `6.4.0`, Testcontainers | PostgreSQL & LocalStack containers |
 
 ---
 
@@ -190,11 +199,11 @@ fair-share-api/
 | **Users** | `/api/v1/users` | Fetch current user profile (`/me`), update profile metadata, sync external OIDC identity claims. |
 | **Groups** | `/api/v1/groups` | CRUD operations for groups, member management (`ADMIN`, `MEMBER`), member status updates (`ACTIVE`, `LEFT`, `REMOVED`). |
 | **Invites** | `/api/v1/groups/{groupId}/invites`, `/api/v1/groups/join` | List the group's invite links; activate or deactivate a link per duration preset (`SIX_HOURS`, `ONE_DAY`, `SEVEN_DAYS`, `THIRTY_DAYS`); join a group via invite code. See [Invite Links](#8-invite-links). |
-| **Expenses** | `/api/v1/groups/{groupId}/expenses` | Create, list, update, and soft-delete group expenses. Supports split types (`EQUAL`, `EXACT`, `PERCENTAGE`, `SHARES`). |
-| **Balances** | Integrated in `/api/v1/groups/{groupId}` | Calculate pairwise group member balances and debt simplification transaction graph. |
-| **Currencies** | `/api/v1/currencies` | Retrieve supported currency codes and fetch live/cached conversion rates. |
-| **Settlements** | Sub-domain in Expenses / Groups | Submit debt payment settlement with proof (S3 presigned URL or ref number); confirm or reject settlements. |
-| **Notifications**| In-app event engine | Create and query notifications for expense logging, settlement updates, and group invitations. |
+| **Expenses** | `/api/v1/groups/{groupId}/expenses` | Create and list group expenses with `EQUAL` or `EXACT` splits. **Planned:** update, soft-delete, and `PERCENTAGE` and `SHARES` splits. |
+| **Balances** | **Planned** | Today a member's balance is only checked internally before they leave or are removed. Planned: calculate pairwise group member balances and debt simplification transaction graph. |
+| **Currencies** | `/api/v1/currencies` | Retrieve supported currency codes (`/supported`). Conversion rates are fetched and cached internally when an expense is created. |
+| **Settlements** | **Planned** | Only the database schema and entities exist. Planned: submit debt payment settlement with proof (S3 presigned URL or ref number); confirm or reject settlements. |
+| **Notifications**| Internal (no endpoints) | Store in-app notifications when an expense is added or a member leaves. **Planned:** endpoints to read them, and settlement notifications. |
 | **Audit** | Infrastructure level | Automatically record system mutations (`CREATE`, `UPDATE`, `DELETE`, `JOIN`, `LEAVE`) with resource indexing. |
 
 ---
@@ -219,7 +228,7 @@ The application can be configured via environment variables or standard `applica
 | `EXCHANGE_RATE_API_URL`| `app.exchange-rates.provider-url` | `https://api.frankfurter.dev/v2` | Exchange rate API provider URL (Frankfurter v2; v1 is not compatible) |
 | `EXCHANGE_RATE_CACHE_TTL_MIN` | `app.exchange-rates.cache-ttl-minutes` | `60` | Dynamic exchange rate cache TTL (minutes) |
 | `BALANCE_REMINDER_CRON` | `app.scheduler.balance-reminder.cron` | `0 0 0 * * 0` | ShedLock cron expression for weekly balance summary job |
-| `FRONTEND_URL` | `app.frontend.url` | `http://localhost:3000` | Web client URL for CORS and invite redirection |
+| `FRONTEND_URL` | `app.frontend.url` | `http://localhost:3000` | Web client URL used to build invite links. It does not configure CORS; the API has no CORS configuration. |
 
 ### Keycloak Realm Requirements
 
@@ -227,7 +236,13 @@ The API links a Keycloak identity to an existing account by email, or creates
 a new account, only when the access token carries `email_verified: true`. A
 token for an unknown identity with a missing or false `email_verified` claim
 gets `401`. An already-linked identity can still sign in with an unverified
-email, but the stored email is not changed.
+email, but the stored email is not changed. The token must also contain an
+`email` claim.
+
+For local development the API expects the realm `fairshare-dev` at
+`http://localhost:8080/realms/fairshare-dev`; set `KEYCLOAK_ISSUER_URI` to use
+another one. It must match the token's `iss` claim exactly. The examples in
+this repository use a client named `fairshare-api`.
 
 - Keep the built-in `email` client scope as a **default** scope on the API's
   client. Its "email verified" mapper adds `email_verified` to the access
@@ -239,6 +254,39 @@ email, but the stored email is not changed.
   claim is missing, and it applies on later logins only with sync mode
   `FORCE`. Brokered Google accounts with a verified Gmail or Workspace
   address arrive verified without extra settings.
+- Keep **Direct access grants** off on the client. Turn it on only while
+  running a local [ZAP scan](docs/security/ZAP_SCAN.md), then turn it off.
+- Recommended hardening, not enforced yet: add an audience mapper for the API
+  in Keycloak, then set
+  `spring.security.oauth2.resourceserver.jwt.audiences`. Add the mapper first,
+  or the API will reject every token.
+
+---
+
+## Security Controls
+
+| Control | What it does | Where |
+| --- | --- | --- |
+| Token validation | Checks signature, expiry, issuer and subject; failures get `401` | `SecurityConfig`, `IdentitySyncService` |
+| Verified email linking | Stops someone from taking over an account by registering its email address | `IdentitySyncService` |
+| Group access | Group data is limited to active members, and managing the group, its members and its invites to admins; other requests are refused, normally with `403` | `GroupService`, `GroupInviteService`, `ExpenseService` |
+| Upload checks | 5 MB limit; JPEG, PNG or WebP, detected from the file's content rather than the client's claim (no endpoint accepts uploads yet) | `StorageService` |
+| Invite codes | Random 128-bit codes that expire and can be revoked, and are kept out of the audit log | `GroupInviteService` |
+| Sort allow-list | Rejects unknown sort fields with `400` | `PageableSanitizer` |
+| API description | `/v3/api-docs` is served only with the `dev` profile, and still needs a token | `application-dev.properties` |
+
+Automated checks on GitHub:
+
+- **CodeQL** analyzes the production Kotlin code, and **Gitleaks** scans the
+  full git history for secrets, on every pull request and weekly.
+- **Dependabot** proposes Gradle and GitHub Actions updates weekly. Kotlin
+  minor and major versions are upgraded by hand.
+- `main` and `develop` accept changes only through pull requests with signed
+  commits and passing build, CodeQL, Gitleaks and GitGuardian checks.
+
+The [security review](docs/SECURITY_REVIEW.md) lists what was tested, what was
+found and fixed, and the remaining risks. To scan a local instance with OWASP
+ZAP, follow the [ZAP guide](docs/security/ZAP_SCAN.md).
 
 ---
 
@@ -257,7 +305,8 @@ Database schema versioning is managed via Flyway (`src/main/resources/db/migrati
 | `V7` | `V7__redesign_authentication_layer.sql` | OAuth2 identity sync enhancements |
 | `V8` | `V8__optimize_audit_logs.sql` | Audit log schema optimizations |
 | `V9` | `V9__add_audit_logs_id_index.sql` | Indexing audit logs by `resource_id` / timestamp |
-| `V10` | `V10__update_expense_split_schema.sql` | Flexible split types schema updates (`SHARES`, `PERCENTAGE`) |
+| `V10` | `V10__update_expense_split_schema.sql` | Target currency and exchange rate on expense splits; amounts stored in minor units |
+| `V11` | `V11__remove_invite_codes_from_audit_logs.sql` | Remove invite codes from existing audit log entries |
 
 ---
 

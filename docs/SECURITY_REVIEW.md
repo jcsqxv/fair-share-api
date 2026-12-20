@@ -210,7 +210,7 @@ way to read or change another user's data.
 | R6 | Upload content beyond the type check | Low | Polyglot files (valid image signature plus other content) and image metadata such as EXIF GPS location are not stripped. The storage `keyPrefix` is not validated. |
 | R7 | Invite code echoed in join errors | Low | `join()` error messages include the code that was sent. |
 | R8 | Concurrent invite activation | Low | Two simultaneous `activate` calls can collide on the unique constraint and return 500. |
-| R9 | No CORS configuration | Low | The README says `FRONTEND_URL` is used for CORS, but no CORS configuration exists, so browsers block cross-origin calls by default. This is safe, but the documentation is inaccurate. |
+| R9 | No CORS configuration | Low | No CORS configuration exists, so browsers block cross-origin calls by default. This is safe, but a browser frontend on another origin will need explicit CORS rules. The README used to say `FRONTEND_URL` configured CORS; that has been corrected. |
 | R10 | Missing `email` claim, or a verified email change colliding with another user | Low | Both return 500 instead of a 4xx. |
 | R11 | Unused WebSocket starter | Low | `spring-boot-starter-websocket` is on the classpath with no endpoints; it's unnecessary attack surface and could be removed. |
 | R12 | Invite codes in old backups | Low | V11 removes codes from the live audit log, not from backups taken before it. |

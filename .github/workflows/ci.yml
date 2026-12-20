@@ -7,13 +7,12 @@ on:
     paths-ignore:
       - "**/*.md"
       - "docs/**"
+  # No paths-ignore here: the branch ruleset requires the `build` check, and a
+  # skipped workflow never reports it, so a docs-only PR could not be merged.
   pull_request:
     branches:
       - main
       - develop
-    paths-ignore:
-      - "**/*.md"
-      - "docs/**"
   # GitHub evicts caches unused for 7 days. Scheduled runs use the default
   # branch, whose cache every branch can restore, so this keeps PR builds warm
   # through quiet weeks.
