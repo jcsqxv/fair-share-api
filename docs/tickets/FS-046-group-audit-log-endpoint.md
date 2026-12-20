@@ -6,7 +6,7 @@
 
 FS-045 removes dead invites from `GET /invites`, following Discord: the invite list shows only live
 links, and the history lives in the audit log. FairShare already writes that history
-(`INVITE_CREATED` and `INVITE_DEACTIVATED`, with before/after snapshots that include `code`, `duration`
+(`INVITE_CREATED` and `INVITE_DEACTIVATED`, with before/after snapshots that include `duration`
 and `expiresAt`), but there's no endpoint to read it. The `audit` module has only domain, repository and
 service packages.
 
@@ -40,9 +40,9 @@ Don't expose `ipAddress`.
 
 ## Access: admin only
 
-`INVITE_CREATED` snapshots contain the **raw code of links that may still be live**. If ordinary
-members could read the audit log, they could get working invite links and get around the
-admin-only rule for managing invites. So for v1 the whole endpoint is admin only. Opening some
+The log shows who did what across the whole group, including invite management, which is already
+admin only. Invite codes are not in the snapshots (V11 removed them), so this is a privacy default
+and not protection for live links. So for v1 the whole endpoint is admin only. Opening some
 resource types (expenses, settlements) to all members is a separate, later decision.
 
 Use the same Fetch-Then-Guard admin check that `GroupInviteService` uses. Look for an existing shared

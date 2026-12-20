@@ -142,13 +142,20 @@ class GroupInviteService(
             throw MemberAlreadyExistsException(user.id)
         }
 
+        val formerMember = groupMemberRepository.findByGroupIdAndUserId(invite.group.id, user.id)
+        if (formerMember?.status == MemberStatus.REMOVED) {
+            throw UnauthorizedException("You were removed from this group and cannot rejoin it.")
+        }
+
+        // Someone who left keeps their row, and (group_id, user_id) is unique, so reuse it
         val member =
-            GroupMember(
-                group = invite.group,
-                user = user,
-                role = MemberRole.MEMBER,
-                status = MemberStatus.ACTIVE,
-            )
+            formerMember?.apply { rejoin() }
+                ?: GroupMember(
+                    group = invite.group,
+                    user = user,
+                    role = MemberRole.MEMBER,
+                    status = MemberStatus.ACTIVE,
+                )
         groupMemberRepository.save(member)
 
         invite.useCount++

@@ -330,7 +330,7 @@ Database schema versioning is managed via Flyway (`src/main/resources/db/migrati
 | **Phase 4** | Expense Engine & Multi-Splits | `FS-022` – `FS-028` |
 | **Phase 5** | Balance & Debt Simplification | `FS-029` – `FS-032` |
 | **Phase 6** | Settlement System & Proof Handling | `FS-033` – `FS-038` |
-| **Phase 7** | Notifications & Real-Time Engine | `FS-039` – `FS-043` |
+| **Phase 7** | Notifications & Real-Time Engine | `FS-039` – `FS-042`, `FS-048`, `FS-049` |
 
 ---
 
