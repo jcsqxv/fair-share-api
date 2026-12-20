@@ -123,7 +123,7 @@ class GroupInviteServiceTest {
         whenever(userService.getAuthenticatedUserId()).thenReturn(adminUser.id)
         whenever(groupMemberRepository.findByGroupIdAndUserIdAndStatus(group.id, adminUser.id, MemberStatus.ACTIVE))
             .thenReturn(adminMember)
-        whenever(groupInviteRepository.findAllByGroupId(group.id))
+        whenever(groupInviteRepository.findAllByGroupIdAndActiveTrueAndExpiresAtAfter(eq(group.id), any()))
             .thenReturn(listOf(activeInvite))
 
         val result = service.getInvites(group.id)
