@@ -184,8 +184,8 @@ class ExpenseServiceTest {
         val result = service.createExpense(group.id, request)
 
         assertThat(result.splits).hasSize(2)
-        assertThat(result.splits.find { it.userId == owner.id }?.amount).isEqualTo(100L)
-        assertThat(result.splits.find { it.userId == member1.id }?.amount).isEqualTo(50L)
+        assertThat(result.splits.find { it.userId == owner.id }?.groupAmount).isEqualTo(100L)
+        assertThat(result.splits.find { it.userId == member1.id }?.groupAmount).isEqualTo(50L)
     }
 
     @Test

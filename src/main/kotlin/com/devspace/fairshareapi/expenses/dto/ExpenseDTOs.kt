@@ -68,13 +68,20 @@ data class ExpenseDetailDTO(
     val createdBy: UUID,
     val createdAt: Instant,
     val updatedAt: Instant,
+    val deleted: Boolean,
     val splits: List<ExpenseSplitDTO>,
 )
 
+/**
+ * One person's share: [groupAmount] in the group's currency, and [targetAmount] in their own
+ * ([targetCurrency]) at the [exchangeRate] saved with the expense. Both are in minor units.
+ */
 data class ExpenseSplitDTO(
     val id: UUID,
     val userId: UUID,
-    val amount: Long,
+    val displayName: String,
+    val groupAmount: Long,
+    val targetAmount: Long,
     val targetCurrency: String,
     val exchangeRate: BigDecimal,
 )
@@ -94,6 +101,7 @@ fun Expense.toDetailDTO(splits: List<ExpenseSplit>): ExpenseDetailDTO =
         createdBy = this.createdBy.id,
         createdAt = this.createdAt,
         updatedAt = this.updatedAt,
+        deleted = this.deletedAt != null,
         splits = splits.map { it.toDTO() },
     )
 
@@ -101,10 +109,15 @@ fun ExpenseSplit.toDTO(): ExpenseSplitDTO =
     ExpenseSplitDTO(
         id = this.id,
         userId = this.user.id,
-        amount = this.amount,
+        displayName = this.user.displayName,
+        groupAmount = this.amount,
+        targetAmount = this.targetAmount(),
         targetCurrency = this.targetCurrency,
         exchangeRate = this.exchangeRate,
     )
+
+/** The share in the person's own currency, rounded down to whole minor units. */
+private fun ExpenseSplit.targetAmount(): Long = (this.amount.toBigDecimal() * this.exchangeRate).toLong()
 
 data class ExpenseSummaryDTO(
     val id: UUID,
@@ -126,10 +139,7 @@ data class ExpenseSummaryDTO(
 )
 
 fun Expense.toSummaryDTO(split: ExpenseSplit?): ExpenseSummaryDTO {
-    val shareAmount =
-        split?.let {
-            (it.amount.toBigDecimal() * it.exchangeRate).toLong()
-        } ?: 0L
+    val shareAmount = split?.targetAmount() ?: 0L
 
     val shareCurrency = split?.targetCurrency ?: ""
 

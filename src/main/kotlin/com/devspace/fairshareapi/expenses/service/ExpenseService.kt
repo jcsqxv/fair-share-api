@@ -23,6 +23,7 @@ import com.devspace.fairshareapi.notifications.domain.ResourceType
 import com.devspace.fairshareapi.notifications.service.NotificationService
 import com.devspace.fairshareapi.shared.PageableSanitizer
 import com.devspace.fairshareapi.shared.exception.BusinessRuleException
+import com.devspace.fairshareapi.shared.exception.ExpenseNotFoundException
 import com.devspace.fairshareapi.shared.exception.SplitAmountMismatchException
 import com.devspace.fairshareapi.shared.exception.UnauthorizedException
 import com.devspace.fairshareapi.users.domain.User
@@ -253,6 +254,24 @@ class ExpenseService(
             inApp = true,
             email = true,
         )
+    }
+
+    @Transactional(readOnly = true)
+    fun getExpense(
+        groupId: UUID,
+        expenseId: UUID,
+    ): ExpenseDetailDTO {
+        val userId = userService.getAuthenticatedUserId()
+
+        if (!groupService.isActiveMember(groupId, userId)) {
+            throw UnauthorizedException("You do not have access to view this group.")
+        }
+
+        val expense =
+            expenseRepository.findByIdAndGroupIdIncludingDeleted(expenseId, groupId)
+                ?: throw ExpenseNotFoundException(expenseId)
+
+        return expense.toDetailDTO(expenseSplitRepository.findAllWithUserByExpenseId(expenseId))
     }
 
     @Transactional(readOnly = true)

@@ -24,6 +24,16 @@ interface ExpenseRepository : JpaRepository<Expense, UUID> {
     )
     fun findAllByGroupIdIncludingDeleted(groupId: UUID): List<Expense>
 
+    // bypasses @SQLRestriction to include soft-deleted
+    @Query(
+        value = "SELECT * FROM expenses WHERE id = :id AND group_id = :groupId",
+        nativeQuery = true,
+    )
+    fun findByIdAndGroupIdIncludingDeleted(
+        @Param("id") id: UUID,
+        @Param("groupId") groupId: UUID,
+    ): Expense?
+
     @Query(
         value = """
             SELECT * FROM expenses e

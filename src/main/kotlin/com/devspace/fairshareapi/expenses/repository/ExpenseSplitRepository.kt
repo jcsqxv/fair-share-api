@@ -7,6 +7,19 @@ import org.springframework.data.repository.query.Param
 import java.util.UUID
 
 interface ExpenseSplitRepository : JpaRepository<ExpenseSplit, UUID> {
+    // fk() compares the column itself; s.expense.id would join the expense and
+    // apply its @SQLRestriction, hiding the splits of a soft-deleted expense
+    @Query(
+        """
+        SELECT s FROM ExpenseSplit s JOIN FETCH s.user u
+        WHERE fk(s.expense) = :expenseId
+        ORDER BY u.displayName, s.id
+    """,
+    )
+    fun findAllWithUserByExpenseId(
+        @Param("expenseId") expenseId: UUID,
+    ): List<ExpenseSplit>
+
     @Query(
         value = "SELECT * FROM expense_splits WHERE expense_id IN (:expenseIds) AND user_id = :userId",
         nativeQuery = true,
