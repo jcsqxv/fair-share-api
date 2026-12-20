@@ -9,6 +9,7 @@ import jakarta.validation.Valid
 import org.springdoc.core.annotations.ParameterObject
 import org.springframework.data.domain.Page
 import org.springframework.data.domain.Pageable
+import org.springframework.data.domain.Sort
 import org.springframework.data.web.PageableDefault
 import org.springframework.http.HttpStatus
 import org.springframework.web.bind.annotation.GetMapping
@@ -37,6 +38,8 @@ class ExpenseController(
     fun getExpenses(
         @PathVariable groupId: UUID,
         @ParameterObject @ModelAttribute filter: ExpenseFilterRequest,
-        @ParameterObject @PageableDefault(size = 20) pageable: Pageable,
+        @ParameterObject
+        @PageableDefault(size = 20, sort = ["expenseDate"], direction = Sort.Direction.DESC)
+        pageable: Pageable,
     ): Page<ExpenseSummaryDTO> = expenseService.getExpenses(groupId, filter, pageable)
 }
