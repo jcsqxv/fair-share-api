@@ -93,9 +93,9 @@ Group invites follow a Discord-style model:
 - **At most one active invite per `(groupId, duration)`**, enforced by a partial unique index (`WHERE active = true`). Each preset is switched on or off independently.
 - **Codes** are 22-character base64url strings (16 random bytes from `SecureRandom`), stored in plaintext so they can be displayed and shared. The shareable URL is `{FRONTEND_URL}/join/{code}`.
 - **Activating** a preset returns the existing live invite if there is one; otherwise it creates a new invite with a new code. **Deactivating** permanently revokes the invite (`active = false`); re-activating always issues a new code. Revoked and expired records are kept for the audit trail.
-- **Listing** currently returns every invite, including revoked and expired ones; use `effectivelyActive` to find the live ones. **Planned** (`FS-045`): return only live invites, ordered by preset.
+- **Listing** returns only live invites (active and unexpired), at most one per preset, shortest first. A preset missing from the list has no working link.
 - **No usage cap.** `useCount` is tracked for display only. `effectivelyActive` in responses is `active && expiresAt > now`.
-- Only group `ADMIN`s can list, activate or deactivate invites. Joining requires an active, unexpired invite and an `ACTIVE` group.
+- Only group `ADMIN`s can list, activate or deactivate invites. Joining requires an active, unexpired invite and an `ACTIVE` group. Someone who left can rejoin; someone an admin removed cannot.
 
 | Method | Path | Purpose |
 | --- | --- | --- |

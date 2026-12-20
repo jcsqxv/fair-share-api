@@ -49,9 +49,10 @@ class GroupInviteService(
         val userId = userService.getAuthenticatedUserId()
         validateAdminAccess(groupId, userId)
 
-        val invites = groupInviteRepository.findAllByGroupId(groupId)
+        val liveInvites =
+            groupInviteRepository.findAllByGroupIdAndActiveTrueAndExpiresAtAfter(groupId, Instant.now())
         return GroupInviteDTO(
-            links = invites.map { it.toEntryDTO() },
+            links = liveInvites.sortedBy { it.duration }.map { it.toEntryDTO() },
         )
     }
 
