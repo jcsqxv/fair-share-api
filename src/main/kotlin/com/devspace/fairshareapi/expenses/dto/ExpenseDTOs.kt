@@ -50,7 +50,7 @@ data class CreateExpenseRequest(
 data class ExpenseSplitRequestDTO(
     @field:NotNull(message = "User ID is required.")
     val userId: UUID,
-    @field:Min(value = 0, message = "Split amount cannot be negative.")
+    @field:Min(value = 1, message = "Split amount must be greater than 0.")
     val amount: Long? = null,
 )
 
