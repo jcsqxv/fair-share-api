@@ -11,7 +11,7 @@ class BusinessRuleException(
 
 class ArchivedGroupException(
     id: Any,
-) : BadRequestException("GROUP_ARCHIVED", "Group with ID $id is archived and cannot be modified")
+) : BadRequestException("ARCHIVED_GROUP", "Group with ID $id is archived and cannot be modified")
 
 class UnsupportedCurrencyException(
     currency: String,
@@ -20,10 +20,6 @@ class UnsupportedCurrencyException(
 class InvalidInviteException(
     reason: String,
 ) : BadRequestException("INVALID_INVITE", reason)
-
-class GroupNotActiveException(
-    id: Any,
-) : BadRequestException("GROUP_NOT_ACTIVE", "Group with ID $id is not active")
 
 class UnsettledBalanceException(
     val balance: Long,

@@ -1,6 +1,7 @@
 package com.devspace.fairshareapi.groups.domain
 
 import com.devspace.fairshareapi.shared.domain.BaseEntity
+import com.devspace.fairshareapi.shared.exception.ArchivedGroupException
 import com.devspace.fairshareapi.users.domain.User
 import jakarta.persistence.Column
 import jakarta.persistence.Entity
@@ -40,4 +41,12 @@ class Group(
     @LastModifiedDate
     @Column(nullable = false)
     var updatedAt: Instant = Instant.now(),
-) : BaseEntity()
+) : BaseEntity() {
+    /**
+     * The one check every change to a group goes through. Call it only after checking the
+     * caller's membership or admin rights, so outsiders can't learn the group's status.
+     */
+    fun requireNotArchived() {
+        if (status == GroupStatus.ARCHIVED) throw ArchivedGroupException(id)
+    }
+}
