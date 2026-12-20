@@ -162,6 +162,10 @@ class ExpenseService(
     ): List<ExpenseSplit> {
         val splits = mutableListOf<ExpenseSplit>()
         val participantsCount = request.splits.size
+        if (request.amount < participantsCount) {
+            throw BusinessRuleException("Amount is too small to split equally between $participantsCount participants.")
+        }
+
         val baseAmount = request.amount / participantsCount
         val remainder = (request.amount % participantsCount).toInt()
 
@@ -196,8 +200,8 @@ class ExpenseService(
 
         request.splits.forEach { splitRequest ->
             val amount = splitRequest.amount ?: throw BusinessRuleException("Amount is required for exact splits.")
-            if (amount < 0) {
-                throw BusinessRuleException("Split amount cannot be negative.")
+            if (amount < 1) {
+                throw BusinessRuleException("Split amount must be greater than 0.")
             }
             sum += amount
 
