@@ -22,6 +22,7 @@ import com.devspace.fairshareapi.shared.exception.BusinessRuleException
 import com.devspace.fairshareapi.shared.exception.UnauthorizedException
 import com.devspace.fairshareapi.shared.exception.UnsettledBalanceException
 import com.devspace.fairshareapi.shared.exception.UnsupportedCurrencyException
+import com.devspace.fairshareapi.shared.storage.ImageUrls
 import com.devspace.fairshareapi.users.domain.User
 import com.devspace.fairshareapi.users.service.UserService
 import org.assertj.core.api.Assertions.assertThat
@@ -62,6 +63,7 @@ class GroupServiceTest {
                 auditLogService,
                 balanceService,
                 notificationService,
+                ImageUrls(mock()),
             )
         whenever(userService.getAuthenticatedUser()).thenReturn(owner)
         whenever(userService.getAuthenticatedUserId()).thenReturn(owner.id)

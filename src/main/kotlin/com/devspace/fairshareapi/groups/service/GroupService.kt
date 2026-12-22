@@ -27,6 +27,7 @@ import com.devspace.fairshareapi.shared.exception.BusinessRuleException
 import com.devspace.fairshareapi.shared.exception.GroupNotFoundException
 import com.devspace.fairshareapi.shared.exception.UnauthorizedException
 import com.devspace.fairshareapi.shared.exception.UnsettledBalanceException
+import com.devspace.fairshareapi.shared.storage.ImageUrls
 import com.devspace.fairshareapi.users.service.UserService
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
@@ -42,6 +43,7 @@ class GroupService(
     private val auditLogService: AuditLogService,
     private val balanceService: BalanceService,
     private val notificationService: NotificationService,
+    private val imageUrls: ImageUrls,
 ) {
     @Transactional
     fun createGroup(request: CreateGroupRequest): GroupDetailDTO {
@@ -72,7 +74,7 @@ class GroupService(
             )
 
         auditLog(group, AuditAction.GROUP_CREATED, null, group.toSnapshot())
-        return group.toDetailDTO(listOf(member))
+        return group.toDetailDTO(listOf(member), imageUrls)
     }
 
     @Transactional(readOnly = true)
@@ -91,7 +93,7 @@ class GroupService(
         }
 
         val group = groupRepository.findByIdWithCreatedBy(groupId) ?: throw GroupNotFoundException(groupId)
-        return group.toDetailDTO(activeMembers)
+        return group.toDetailDTO(activeMembers, imageUrls)
     }
 
     @Transactional
@@ -119,7 +121,7 @@ class GroupService(
         val updatedGroup = groupRepository.save(group)
         auditLog(group, AuditAction.GROUP_UPDATED, beforeSnapshot, updatedGroup.toSnapshot())
 
-        return updatedGroup.toDetailDTO(activeMembers)
+        return updatedGroup.toDetailDTO(activeMembers, imageUrls)
     }
 
     @Transactional
@@ -143,7 +145,7 @@ class GroupService(
             throw UnauthorizedException("You are not an active member of this group.")
         }
 
-        return allMembers.map { it.toDTO() }
+        return allMembers.map { it.toDTO(imageUrls) }
     }
 
     @Transactional
@@ -164,7 +166,7 @@ class GroupService(
         val targetMember = getTargetMember(activeMembers, targetUserId)
 
         if (targetMember.role == request.role) {
-            return targetMember.toDTO()
+            return targetMember.toDTO(imageUrls)
         }
 
         // 3. Block demoting the last admin
@@ -188,7 +190,7 @@ class GroupService(
             afterState = mapOf("role" to updatedMember.role.name),
         )
 
-        return updatedMember.toDTO()
+        return updatedMember.toDTO(imageUrls)
     }
 
     @Transactional

@@ -14,11 +14,11 @@ data class UserDetailDTO(
     val createdAt: Instant,
     val linkedProviders: Set<String>,
 ) {
-    constructor(user: User, linkedProviders: Set<String>?) : this(
+    constructor(user: User, linkedProviders: Set<String>?, avatarUrl: String?) : this(
         id = user.id,
         email = user.email,
         displayName = user.displayName,
-        avatarUrl = user.avatarUrl,
+        avatarUrl = avatarUrl,
         defaultCurrency = user.defaultCurrency,
         createdAt = user.createdAt,
         linkedProviders = linkedProviders ?: emptySet(),
@@ -30,17 +30,16 @@ data class UserSummaryDTO(
     val displayName: String,
     val avatarUrl: String?,
 ) {
-    constructor(user: User) : this(
+    constructor(user: User, avatarUrl: String?) : this(
         id = user.id,
         displayName = user.displayName,
-        avatarUrl = user.avatarUrl,
+        avatarUrl = avatarUrl,
     )
 }
 
 data class UpdateAccountRequest(
     @field:Size(min = 3, max = 60)
     val displayName: String?,
-    val avatarUrl: String?,
     @field:Size(min = 3, max = 3)
     val defaultCurrency: String?,
 )

@@ -75,7 +75,7 @@ Entities utilize time-ordered **UUID v7** (`UUIDv7.kt`) primary keys. This prese
 See [Security Controls](#security-controls) for the full list.
 
 ### 4. Storage Abstraction
-`StorageService` stores images through **AWS SDK v2 (S3)** and generates presigned download URLs. It works with LocalStack for local development and integration testing. **Planned:** endpoints that use it, such as settlement proof attachments.
+`StorageService` stores images through **AWS SDK v2 (S3)** and works with LocalStack for local development and integration testing. The database keeps each image's storage key, never a link: `avatars/{userId}/…` for avatars and `receipts/{groupId}/…` for receipts, with the folder chosen by the kind of image, not by the caller. Responses (`avatarUrl`, `receiptUrl`) carry a presigned link made fresh for each response, so stored links never expire and clients can't point them elsewhere. Avatar upload is live; **Planned:** receipt upload (FS-027) and settlement proof attachments.
 
 ### 5. Input Sanitization & SQL Defense
 Dynamic pagination and sorting parameters use `PageableSanitizer`, which caps the page size at 100 and accepts only an allow-list of sort fields. Any other field gets `400` with code `INVALID_SORT` and never reaches the native query. Query values are always bound as parameters.
@@ -196,7 +196,7 @@ fair-share-api/
 
 | Module | Base Path | Core Responsibilities |
 | --- | --- | --- |
-| **Users** | `/api/v1/users` | Fetch current user profile (`/me`), update profile metadata, sync external OIDC identity claims. |
+| **Account** | `/api/v1/account` | `GET` and `PATCH` the signed-in user's account (display name, default currency); the profile is synced from the token's OIDC claims. `POST /avatar` uploads a profile picture (multipart part `file`: JPEG, PNG or WebP, up to 5 MB) and returns the account; `DELETE /avatar` removes it. Without an upload, the sign-in provider's picture is shown (https links only). |
 | **Groups** | `/api/v1/groups` | CRUD operations for groups, member management (`ADMIN`, `MEMBER`), member status updates (`ACTIVE`, `LEFT`, `REMOVED`). |
 | **Invites** | `/api/v1/groups/{groupId}/invites`, `/api/v1/groups/join` | List the group's invite links; activate or deactivate a link per duration preset (`SIX_HOURS`, `ONE_DAY`, `SEVEN_DAYS`, `THIRTY_DAYS`); join a group via invite code. See [Invite Links](#8-invite-links). |
 | **Expenses** | `/api/v1/groups/{groupId}/expenses` | Create, list and view group expenses with `EQUAL` or `EXACT` splits. An expense can be entered in any supported `currency`; it is converted once into the group's currency at the market rate for the expense date (today's for an expense dated tomorrow), and both amounts are kept. Amounts are in minor units of their currency: GHS 2375.79 is `237579`, JPY 1500 is `1500`. `GET /{expenseId}` returns everyone's share in the group's currency and their own, including for deleted expenses. `PUT /{expenseId}` replaces an expense (its creator or an admin), converting again if the currency or date changes; if the money is unchanged, the shares are kept. `DELETE /{expenseId}` soft-deletes an expense (its creator or an admin); balances stop counting it. An edit or delete is refused if it would change the balance of someone who has left. Limits: at most 10^12 minor units per amount or share (also once converted), notes up to 1,000 characters, dates from 5 years ago to tomorrow (UTC), each participant once. **Planned:** `PERCENTAGE` and `SHARES` splits. |
@@ -270,7 +270,7 @@ this repository use a client named `fairshare-api`.
 | Token validation | Checks signature, expiry, issuer and subject; failures get `401` | `SecurityConfig`, `IdentitySyncService` |
 | Verified email linking | Stops someone from taking over an account by registering its email address | `IdentitySyncService` |
 | Group access | Group data is limited to active members, and managing the group, its members and its invites to admins; other requests are refused, normally with `403` | `GroupService`, `GroupInviteService`, `ExpenseService` |
-| Upload checks | 5 MB limit; JPEG, PNG or WebP, detected from the file's content rather than the client's claim (no endpoint accepts uploads yet) | `StorageService` |
+| Upload checks | 5 MB limit; JPEG, PNG or WebP, detected from the file's content rather than the client's claim; stored under a folder the server picks, and shown only through short-lived presigned links | `StorageService`, `ImageUrls` |
 | Invite codes | Random 128-bit codes that expire and can be revoked, and are kept out of the audit log | `GroupInviteService` |
 | Sort allow-list | Rejects unknown sort fields with `400` | `PageableSanitizer` |
 | API description | `/v3/api-docs` is served only with the `dev` profile, and still needs a token | `application-dev.properties` |

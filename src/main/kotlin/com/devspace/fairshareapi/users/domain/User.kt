@@ -19,8 +19,12 @@ class User(
     var email: String,
     @Column(nullable = false, length = 60)
     var displayName: String,
+    // Our upload's storage key; responses show a presigned link, never the key
     @Column(length = 255)
-    var avatarUrl: String? = null,
+    var avatarKey: String? = null,
+    // The sign-in provider's picture (https only), shown when there is no upload
+    @Column(length = 512)
+    var providerAvatarUrl: String? = null,
     @Column(nullable = false, length = 3)
     var defaultCurrency: String = "USD",
     @Column(length = 50)

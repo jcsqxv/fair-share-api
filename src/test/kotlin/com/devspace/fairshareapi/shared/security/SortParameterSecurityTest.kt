@@ -55,6 +55,8 @@ class SortParameterSecurityTest : ApiSecurityTestBase() {
             "id;drop table expenses",
             "(select 1)",
             "amount desc",
+            // A storage key means nothing to sort by (FS-057)
+            "receiptUrl",
         ],
     )
     fun `unknown or malformed sort is rejected with 400`(sort: String) {
@@ -68,7 +70,7 @@ class SortParameterSecurityTest : ApiSecurityTestBase() {
     @ValueSource(
         strings = [
             "expenseDate,desc", "createdAt,asc", "updatedAt", "amount", "title",
-            "category", "notes", "splitType", "payerId", "receiptUrl", "deletedAt", "id", "createdBy",
+            "category", "notes", "splitType", "payerId", "deletedAt", "id", "createdBy",
         ],
     )
     fun `known sort fields are accepted`(sort: String) {

@@ -23,6 +23,7 @@ import com.devspace.fairshareapi.shared.exception.ArchivedGroupException
 import com.devspace.fairshareapi.shared.exception.BusinessRuleException
 import com.devspace.fairshareapi.shared.exception.SplitAmountMismatchException
 import com.devspace.fairshareapi.shared.exception.UnauthorizedException
+import com.devspace.fairshareapi.shared.storage.ImageUrls
 import com.devspace.fairshareapi.users.domain.User
 import com.devspace.fairshareapi.users.service.UserService
 import org.assertj.core.api.Assertions.assertThat
@@ -68,6 +69,7 @@ class ExpenseServiceTest {
                 auditLogService,
                 notificationService,
                 exchangeRateService,
+                ImageUrls(mock()),
             )
         whenever(userService.getAuthenticatedUser()).thenReturn(owner)
         whenever(groupService.isActiveMember(any(), eq(owner.id))).thenReturn(true)
@@ -412,7 +414,7 @@ class ExpenseServiceTest {
         splitType = SplitType.EQUAL,
         category = null,
         notes = null,
-        receiptUrl = null,
+        receiptKey = null,
         createdBy = createdBy,
     )
 

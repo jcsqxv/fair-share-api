@@ -43,10 +43,10 @@ class IdentitySyncServiceTest {
                     mapOf(
                         "email" to "test@example.com",
                         "name" to "Updated Name",
-                        "picture" to "http://new-avatar.png",
+                        "picture" to "https://new-avatar.png",
                     ),
             )
-        val user = buildUser(displayName = "Old Name", avatarUrl = "http://old-avatar.png")
+        val user = buildUser(displayName = "Old Name", providerAvatarUrl = "https://old-avatar.png")
         val identity = ExternalIdentity(user = user, providerName = defaultProviderName, externalSubject = "sub-123")
 
         whenever(externalIdentityRepository.findByProviderNameAndExternalSubject(defaultProviderName, "sub-123"))
@@ -57,7 +57,7 @@ class IdentitySyncServiceTest {
 
         assertThat(result.id).isEqualTo(user.id)
         assertThat(result.displayName).isEqualTo("Updated Name")
-        assertThat(result.avatarUrl).isEqualTo("http://new-avatar.png")
+        assertThat(result.providerAvatarUrl).isEqualTo("https://new-avatar.png")
         verify(userRepository).save(user)
     }
 
@@ -71,10 +71,10 @@ class IdentitySyncServiceTest {
                         "email" to "test@example.com",
                         "email_verified" to true,
                         "name" to "Same Name",
-                        "picture" to "http://avatar.png",
+                        "picture" to "https://avatar.png",
                     ),
             )
-        val user = buildUser(displayName = "Same Name", avatarUrl = "http://avatar.png")
+        val user = buildUser(displayName = "Same Name", providerAvatarUrl = "https://avatar.png")
 
         whenever(externalIdentityRepository.findByProviderNameAndExternalSubject(defaultProviderName, "sub-123"))
             .thenReturn(null)
@@ -100,7 +100,7 @@ class IdentitySyncServiceTest {
                         "email" to "new@example.com",
                         "email_verified" to true,
                         "name" to "New User",
-                        "picture" to "http://new-avatar.png",
+                        "picture" to "https://new-avatar.png",
                     ),
             )
 
@@ -113,7 +113,7 @@ class IdentitySyncServiceTest {
 
         assertThat(result.email).isEqualTo("new@example.com")
         assertThat(result.displayName).isEqualTo("New User")
-        assertThat(result.avatarUrl).isEqualTo("http://new-avatar.png")
+        assertThat(result.providerAvatarUrl).isEqualTo("https://new-avatar.png")
         assertThat(result.profileLastUpdatedBy).isEqualTo(defaultProviderName)
         assertThat(result.externalIdentities).hasSize(1)
         assertThat(result.externalIdentities.first().externalSubject).isEqualTo("sub-123")
@@ -121,7 +121,7 @@ class IdentitySyncServiceTest {
     }
 
     @Test
-    fun `syncUser skips name and avatar update if profileLastUpdatedBy is USER`() {
+    fun `syncUser keeps a name the user set, but still records the provider's latest picture`() {
         val jwt =
             mockJwt(
                 subject = "sub-123",
@@ -129,20 +129,43 @@ class IdentitySyncServiceTest {
                     mapOf(
                         "email" to "test@example.com",
                         "name" to "New Name",
-                        "picture" to "http://new-avatar.png",
+                        "picture" to "https://new-avatar.png",
                     ),
             )
-        val user = buildUser(displayName = "User Name", avatarUrl = "http://user-avatar.png")
+        val user = buildUser(displayName = "User Name", providerAvatarUrl = "https://user-avatar.png")
         user.profileLastUpdatedBy = "USER"
         val identity = ExternalIdentity(user = user, providerName = defaultProviderName, externalSubject = "sub-123")
 
         whenever(externalIdentityRepository.findByProviderNameAndExternalSubject(defaultProviderName, "sub-123"))
             .thenReturn(identity)
+        whenever(userRepository.save(any<User>())).thenAnswer { it.arguments[0] }
 
         val result = service.syncUser(jwt)
 
         assertThat(result.displayName).isEqualTo("User Name")
-        assertThat(result.avatarUrl).isEqualTo("http://user-avatar.png")
+        // The picture has its own column; an uploaded avatar still wins over it in responses
+        assertThat(result.providerAvatarUrl).isEqualTo("https://new-avatar.png")
+        assertThat(result.profileLastUpdatedBy).isEqualTo("USER")
+        verify(userRepository).save(user)
+    }
+
+    @Test
+    fun `syncUser ignores a provider picture that is not an https link`() {
+        listOf("http://insecure.example/a.png", "javascript:alert(1)", "data:image/png;base64,AAAA").forEach { picture ->
+            val jwt =
+                mockJwt(
+                    subject = "sub-123",
+                    claims = mapOf("email" to "test@example.com", "name" to "Same Name", "picture" to picture),
+                )
+            val user = buildUser(displayName = "Same Name")
+            val identity = ExternalIdentity(user = user, providerName = defaultProviderName, externalSubject = "sub-123")
+            whenever(externalIdentityRepository.findByProviderNameAndExternalSubject(defaultProviderName, "sub-123"))
+                .thenReturn(identity)
+
+            val result = service.syncUser(jwt)
+
+            assertThat(result.providerAvatarUrl).isNull()
+        }
         verify(userRepository, never()).save(any())
     }
 
@@ -341,11 +364,11 @@ class IdentitySyncServiceTest {
     private fun buildUser(
         email: String = "test@example.com",
         displayName: String = "Test User",
-        avatarUrl: String? = null,
+        providerAvatarUrl: String? = null,
     ) = User(
         email = email,
         displayName = displayName,
-        avatarUrl = avatarUrl,
+        providerAvatarUrl = providerAvatarUrl,
         defaultCurrency = "USD",
         profileLastUpdatedBy = defaultProviderName,
         createdAt = Instant.now(),

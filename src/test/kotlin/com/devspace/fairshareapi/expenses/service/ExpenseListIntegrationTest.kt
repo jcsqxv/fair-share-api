@@ -293,7 +293,7 @@ class ExpenseListIntegrationTest : BaseIntegrationTest() {
                 category = category,
                 expenseDate = expenseDate,
                 notes = null,
-                receiptUrl = null,
+                receiptKey = null,
                 createdBy = member1,
                 deletedAt = deletedAt,
             ),

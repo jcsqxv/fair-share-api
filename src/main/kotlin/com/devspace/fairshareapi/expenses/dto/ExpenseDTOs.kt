@@ -48,8 +48,6 @@ data class ExpenseRequest(
     val category: String? = null,
     @field:Size(max = 1000, message = "Notes cannot exceed 1000 characters.")
     val notes: String? = null,
-    @field:Size(max = 255, message = "Receipt URL cannot exceed 255 characters.")
-    val receiptUrl: String? = null,
     @field:Valid
     @field:NotEmpty(message = "At least one participant is required.")
     val splits: List<ExpenseSplitRequestDTO>,
@@ -107,7 +105,11 @@ data class ExpenseSplitDTO(
     val exchangeRate: BigDecimal,
 )
 
-fun Expense.toDetailDTO(splits: List<ExpenseSplit>): ExpenseDetailDTO =
+/** [receiptUrl]: a presigned link to the receipt, made for this response. */
+fun Expense.toDetailDTO(
+    splits: List<ExpenseSplit>,
+    receiptUrl: String?,
+): ExpenseDetailDTO =
     ExpenseDetailDTO(
         id = this.id,
         groupId = this.group.id,
@@ -123,7 +125,7 @@ fun Expense.toDetailDTO(splits: List<ExpenseSplit>): ExpenseDetailDTO =
         category = this.category,
         expenseDate = this.expenseDate,
         notes = this.notes,
-        receiptUrl = this.receiptUrl,
+        receiptUrl = receiptUrl,
         createdBy = this.createdBy.id,
         createdAt = this.createdAt,
         updatedAt = this.updatedAt,
@@ -168,7 +170,10 @@ data class ExpenseSummaryDTO(
     val deleted: Boolean,
 )
 
-fun Expense.toSummaryDTO(split: ExpenseSplit?): ExpenseSummaryDTO {
+fun Expense.toSummaryDTO(
+    split: ExpenseSplit?,
+    receiptUrl: String?,
+): ExpenseSummaryDTO {
     val shareAmount = split?.targetAmount() ?: 0L
 
     val shareCurrency = split?.targetCurrency ?: ""
@@ -188,7 +193,7 @@ fun Expense.toSummaryDTO(split: ExpenseSplit?): ExpenseSummaryDTO {
         notes = this.notes,
         yourShare = shareAmount,
         yourShareCurrency = shareCurrency,
-        receiptUrl = this.receiptUrl,
+        receiptUrl = receiptUrl,
         createdBy = this.createdBy.id,
         createdAt = this.createdAt,
         updatedAt = this.updatedAt,

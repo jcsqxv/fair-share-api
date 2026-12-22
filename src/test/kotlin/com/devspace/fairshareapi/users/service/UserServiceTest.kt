@@ -4,6 +4,7 @@ import com.devspace.fairshareapi.currencies.service.ExchangeRateService
 import com.devspace.fairshareapi.shared.exception.BusinessRuleException
 import com.devspace.fairshareapi.shared.exception.UnauthorizedException
 import com.devspace.fairshareapi.shared.security.CurrentUserProvider
+import com.devspace.fairshareapi.shared.storage.ImageUrls
 import com.devspace.fairshareapi.users.domain.ExternalIdentity
 import com.devspace.fairshareapi.users.domain.User
 import com.devspace.fairshareapi.users.dto.UpdateAccountRequest
@@ -31,7 +32,7 @@ class UserServiceTest {
 
     @BeforeEach
     fun setup() {
-        service = UserService(userRepository, exchangeRateService, currentUserProvider)
+        service = UserService(userRepository, exchangeRateService, currentUserProvider, mock(), ImageUrls(mock()), mock())
         whenever(currentUserProvider.getAuthenticatedUserId()).thenReturn(authenticatedUserId)
     }
 
@@ -62,7 +63,7 @@ class UserServiceTest {
         whenever(userRepository.findByIdWithIdentities(authenticatedUserId)).thenReturn(user)
         whenever(userRepository.save(any<User>())).thenAnswer { it.arguments[0] as User }
 
-        val request = UpdateAccountRequest(displayName = "New Name", avatarUrl = null, defaultCurrency = null)
+        val request = UpdateAccountRequest(displayName = "New Name", defaultCurrency = null)
         val result = service.updateAccount(request)
 
         assertThat(result.displayName).isEqualTo("New Name")
@@ -75,7 +76,7 @@ class UserServiceTest {
         whenever(userRepository.save(any<User>())).thenAnswer { it.arguments[0] as User }
         doNothing().`when`(exchangeRateService).validateCurrencyCode("GHS")
 
-        val request = UpdateAccountRequest(displayName = null, avatarUrl = null, defaultCurrency = "ghs")
+        val request = UpdateAccountRequest(displayName = null, defaultCurrency = "ghs")
         val result = service.updateAccount(request)
 
         assertThat(result.defaultCurrency).isEqualTo("GHS")
@@ -88,7 +89,7 @@ class UserServiceTest {
         whenever(exchangeRateService.validateCurrencyCode("XYZ"))
             .thenThrow(BusinessRuleException("Currency not supported"))
 
-        val request = UpdateAccountRequest(displayName = null, avatarUrl = null, defaultCurrency = "xyz")
+        val request = UpdateAccountRequest(displayName = null, defaultCurrency = "xyz")
 
         assertThrows<BusinessRuleException> {
             service.updateAccount(request)
@@ -102,7 +103,7 @@ class UserServiceTest {
         val user = buildUser()
         whenever(userRepository.findByIdWithIdentities(authenticatedUserId)).thenReturn(user)
 
-        val request = UpdateAccountRequest(displayName = null, avatarUrl = null, defaultCurrency = null)
+        val request = UpdateAccountRequest(displayName = null, defaultCurrency = null)
         val result = service.updateAccount(request)
 
         assertThat(result.displayName).isEqualTo(user.displayName)
