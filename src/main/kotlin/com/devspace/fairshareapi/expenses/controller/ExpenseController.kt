@@ -1,8 +1,8 @@
 package com.devspace.fairshareapi.expenses.controller
 
-import com.devspace.fairshareapi.expenses.dto.CreateExpenseRequest
 import com.devspace.fairshareapi.expenses.dto.ExpenseDetailDTO
 import com.devspace.fairshareapi.expenses.dto.ExpenseFilterRequest
+import com.devspace.fairshareapi.expenses.dto.ExpenseRequest
 import com.devspace.fairshareapi.expenses.dto.ExpenseSummaryDTO
 import com.devspace.fairshareapi.expenses.service.ExpenseService
 import jakarta.validation.Valid
@@ -17,6 +17,7 @@ import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.ModelAttribute
 import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.PostMapping
+import org.springframework.web.bind.annotation.PutMapping
 import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.ResponseStatus
@@ -32,7 +33,7 @@ class ExpenseController(
     @ResponseStatus(HttpStatus.CREATED)
     fun createExpense(
         @PathVariable groupId: UUID,
-        @Valid @RequestBody request: CreateExpenseRequest,
+        @Valid @RequestBody request: ExpenseRequest,
     ): ExpenseDetailDTO = expenseService.createExpense(groupId, request)
 
     @GetMapping("/{expenseId}")
@@ -40,6 +41,14 @@ class ExpenseController(
         @PathVariable groupId: UUID,
         @PathVariable expenseId: UUID,
     ): ExpenseDetailDTO = expenseService.getExpense(groupId, expenseId)
+
+    /** Replaces the whole expense; the body is the same as for adding one. */
+    @PutMapping("/{expenseId}")
+    fun updateExpense(
+        @PathVariable groupId: UUID,
+        @PathVariable expenseId: UUID,
+        @Valid @RequestBody request: ExpenseRequest,
+    ): ExpenseDetailDTO = expenseService.updateExpense(groupId, expenseId, request)
 
     @DeleteMapping("/{expenseId}")
     @ResponseStatus(HttpStatus.NO_CONTENT)

@@ -2,6 +2,7 @@ package com.devspace.fairshareapi.expenses.repository
 
 import com.devspace.fairshareapi.expenses.domain.ExpenseSplit
 import org.springframework.data.jpa.repository.JpaRepository
+import org.springframework.data.jpa.repository.Modifying
 import org.springframework.data.jpa.repository.Query
 import org.springframework.data.repository.query.Param
 import java.util.UUID
@@ -19,6 +20,13 @@ interface ExpenseSplitRepository : JpaRepository<ExpenseSplit, UUID> {
     fun findAllWithUserByExpenseId(
         @Param("expenseId") expenseId: UUID,
     ): List<ExpenseSplit>
+
+    // An edit replaces every share; the audit entry keeps the old ones
+    @Modifying(flushAutomatically = true, clearAutomatically = false)
+    @Query("DELETE FROM ExpenseSplit s WHERE fk(s.expense) = :expenseId")
+    fun deleteAllByExpenseId(
+        @Param("expenseId") expenseId: UUID,
+    ): Int
 
     @Query(
         value = "SELECT * FROM expense_splits WHERE expense_id IN (:expenseIds) AND user_id = :userId",

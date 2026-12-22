@@ -4,6 +4,7 @@ import com.devspace.fairshareapi.expenses.domain.Expense
 import com.devspace.fairshareapi.expenses.domain.ExpenseSplit
 import com.devspace.fairshareapi.expenses.domain.SplitType
 import jakarta.validation.Valid
+import jakarta.validation.constraints.Max
 import jakarta.validation.constraints.Min
 import jakarta.validation.constraints.NotBlank
 import jakarta.validation.constraints.NotEmpty
@@ -26,12 +27,13 @@ data class ExpenseFilterRequest(
     val includeDeleted: Boolean = false,
 )
 
-data class CreateExpenseRequest(
+data class ExpenseRequest(
     @field:NotBlank(message = "Title is required.")
     @field:Size(min = 1, max = 120, message = "Title must be between 1 and 120 characters.")
     val title: String,
     /** In minor units of [currency]: GHS 2375.79 is 237579, JPY 1500 is 1500. */
     @field:Min(value = 1, message = "Amount must be greater than 0.")
+    @field:Max(value = MAX_AMOUNT, message = "Amount cannot exceed 1,000,000,000,000 minor units.")
     val amount: Long,
     /** The currency [amount] and exact shares are in. Leave it out for the group's currency. */
     @field:Pattern(regexp = "^[A-Za-z]{3}$", message = "Currency must be a 3-letter code.")
@@ -44,18 +46,25 @@ data class CreateExpenseRequest(
     val splitType: SplitType,
     @field:Size(max = 50, message = "Category cannot exceed 50 characters.")
     val category: String? = null,
+    @field:Size(max = 1000, message = "Notes cannot exceed 1000 characters.")
     val notes: String? = null,
     @field:Size(max = 255, message = "Receipt URL cannot exceed 255 characters.")
     val receiptUrl: String? = null,
     @field:Valid
     @field:NotEmpty(message = "At least one participant is required.")
     val splits: List<ExpenseSplitRequestDTO>,
-)
+) {
+    companion object {
+        /** 10^12 minor units: large enough for any real expense, small enough that sums never overflow. */
+        const val MAX_AMOUNT = 1_000_000_000_000L
+    }
+}
 
 data class ExpenseSplitRequestDTO(
     @field:NotNull(message = "User ID is required.")
     val userId: UUID,
     @field:Min(value = 1, message = "Split amount must be greater than 0.")
+    @field:Max(value = ExpenseRequest.MAX_AMOUNT, message = "Split amount cannot exceed 1,000,000,000,000 minor units.")
     val amount: Long? = null,
 )
 

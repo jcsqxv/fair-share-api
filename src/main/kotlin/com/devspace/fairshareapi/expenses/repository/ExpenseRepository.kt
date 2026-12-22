@@ -9,7 +9,29 @@ import org.springframework.data.repository.query.Param
 import java.time.LocalDate
 import java.util.UUID
 
+/** The stored currency and date of an expense, read before the group lock to decide whether an edit needs a new rate. */
+data class ExpenseRateKey(
+    val originalCurrency: String,
+    val expenseDate: LocalDate,
+) {
+    fun matches(
+        currency: String,
+        date: LocalDate,
+    ) = originalCurrency.equals(currency, ignoreCase = true) && expenseDate == date
+}
+
 interface ExpenseRepository : JpaRepository<Expense, UUID> {
+    @Query(
+        """
+        SELECT new com.devspace.fairshareapi.expenses.repository.ExpenseRateKey(e.originalCurrency, e.expenseDate)
+        FROM Expense e WHERE e.id = :id AND e.group.id = :groupId
+    """,
+    )
+    fun findRateKey(
+        @Param("id") id: UUID,
+        @Param("groupId") groupId: UUID,
+    ): ExpenseRateKey?
+
     fun findByIdAndGroupId(
         id: UUID,
         groupId: UUID,

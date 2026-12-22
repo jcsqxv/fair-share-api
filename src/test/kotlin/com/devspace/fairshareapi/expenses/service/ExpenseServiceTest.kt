@@ -7,7 +7,7 @@ import com.devspace.fairshareapi.currencies.service.ExchangeRateService
 import com.devspace.fairshareapi.expenses.domain.Expense
 import com.devspace.fairshareapi.expenses.domain.ExpenseSplit
 import com.devspace.fairshareapi.expenses.domain.SplitType
-import com.devspace.fairshareapi.expenses.dto.CreateExpenseRequest
+import com.devspace.fairshareapi.expenses.dto.ExpenseRequest
 import com.devspace.fairshareapi.expenses.dto.ExpenseSplitRequestDTO
 import com.devspace.fairshareapi.expenses.repository.ExpenseRepository
 import com.devspace.fairshareapi.expenses.repository.ExpenseSplitRepository
@@ -80,7 +80,7 @@ class ExpenseServiceTest {
         whenever(groupService.isActiveMember(group.id, owner.id)).thenReturn(false)
 
         val request =
-            CreateExpenseRequest(
+            ExpenseRequest(
                 title = "Dinner",
                 amount = 100L,
                 payerId = member1.id,
@@ -111,7 +111,7 @@ class ExpenseServiceTest {
         whenever(expenseSplitRepository.saveAll(any<List<ExpenseSplit>>())).thenAnswer { it.arguments[0] }
 
         val request =
-            CreateExpenseRequest(
+            ExpenseRequest(
                 title = "Dinner",
                 amount = 100L,
                 payerId = owner.id,
@@ -170,7 +170,7 @@ class ExpenseServiceTest {
         whenever(expenseSplitRepository.saveAll(any<List<ExpenseSplit>>())).thenAnswer { it.arguments[0] }
 
         val request =
-            CreateExpenseRequest(
+            ExpenseRequest(
                 title = "Dinner",
                 amount = 150L,
                 payerId = owner.id,
@@ -202,7 +202,7 @@ class ExpenseServiceTest {
         whenever(expenseRepository.save(any<Expense>())).thenAnswer { it.arguments[0] as Expense }
 
         val request =
-            CreateExpenseRequest(
+            ExpenseRequest(
                 title = "Dinner",
                 amount = 150L, // Mismatch
                 payerId = owner.id,
@@ -226,7 +226,7 @@ class ExpenseServiceTest {
         whenever(groupService.internalLockGroup(group.id)).thenReturn(group)
 
         val request =
-            CreateExpenseRequest(
+            ExpenseRequest(
                 title = "Dinner",
                 amount = 100L,
                 payerId = owner.id,
@@ -247,7 +247,7 @@ class ExpenseServiceTest {
         whenever(groupService.internalGetActiveGroupMembers(group.id)).thenReturn(emptyList())
 
         val request =
-            CreateExpenseRequest(
+            ExpenseRequest(
                 title = "Dinner",
                 amount = 100L,
                 payerId = owner.id,
@@ -270,7 +270,7 @@ class ExpenseServiceTest {
         whenever(groupService.internalGetActiveGroupMembers(group.id)).thenReturn(listOf(m1))
 
         val request =
-            CreateExpenseRequest(
+            ExpenseRequest(
                 title = "Dinner",
                 amount = 100L,
                 payerId = owner.id, // Owner not active
@@ -295,7 +295,7 @@ class ExpenseServiceTest {
         whenever(groupService.internalGetActiveGroupMembers(group.id)).thenReturn(listOf(mOwner))
 
         val request =
-            CreateExpenseRequest(
+            ExpenseRequest(
                 title = "Dinner",
                 amount = 100L,
                 payerId = owner.id,
@@ -361,6 +361,44 @@ class ExpenseServiceTest {
         verify(auditLogService, never()).log(any(), any(), any(), any(), anyOrNull(), anyOrNull())
         verify(notificationService, never()).sendBulkNotifications(any(), any(), any(), any(), any(), any())
     }
+
+    @Test
+    fun `updateExpense rejects a caller who is not an active member before looking up the expense`() {
+        val group = buildGroup()
+        whenever(userService.getAuthenticatedUserId()).thenReturn(owner.id)
+        whenever(groupService.isActiveMember(group.id, owner.id)).thenReturn(false)
+
+        assertThrows<UnauthorizedException> { service.updateExpense(group.id, UUID.randomUUID(), editRequest()) }
+
+        verify(groupService, never()).internalLockGroup(any())
+        verify(expenseRepository, never()).findByIdAndGroupId(any(), any())
+    }
+
+    @Test
+    fun `updateExpense rejects a member who neither added the expense nor is an admin`() {
+        val group = buildGroup()
+        val expense = buildExpense(group, payer = member1, createdBy = member1)
+        whenever(userService.getAuthenticatedUserId()).thenReturn(owner.id)
+        whenever(groupService.internalGetActiveMember(group.id, owner.id)).thenReturn(buildGroupMember(group, owner))
+        whenever(groupService.internalLockGroup(group.id)).thenReturn(group)
+        whenever(expenseRepository.findByIdAndGroupId(expense.id, group.id)).thenReturn(expense)
+
+        assertThrows<UnauthorizedException> { service.updateExpense(group.id, expense.id, editRequest()) }
+
+        assertThat(expense.title).isEqualTo("Dinner")
+        verify(expenseRepository, never()).save(any())
+        verify(expenseSplitRepository, never()).deleteAllByExpenseId(any())
+    }
+
+    private fun editRequest() =
+        ExpenseRequest(
+            title = "Lunch",
+            amount = 100L,
+            payerId = owner.id,
+            expenseDate = LocalDate.now(),
+            splitType = SplitType.EQUAL,
+            splits = listOf(ExpenseSplitRequestDTO(owner.id)),
+        )
 
     private fun buildExpense(
         group: Group,

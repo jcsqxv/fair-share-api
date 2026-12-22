@@ -10,6 +10,7 @@ import com.devspace.fairshareapi.users.service.IdentitySyncService
 import org.junit.jupiter.api.Test
 import org.mockito.kotlin.any
 import org.mockito.kotlin.eq
+import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 import org.springframework.beans.factory.annotation.Autowired
@@ -28,6 +29,7 @@ import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.delete
 import org.springframework.test.web.servlet.get
 import org.springframework.test.web.servlet.post
+import org.springframework.test.web.servlet.put
 import java.math.BigDecimal
 import java.time.Instant
 import java.time.LocalDate
@@ -168,6 +170,53 @@ class ExpenseControllerTest {
             .andExpect { status { isNoContent() } }
 
         verify(expenseService).deleteExpense(groupId, expenseId)
+    }
+
+    @Test
+    fun `PUT expense returns 200 with the edited expense`() {
+        val groupId = UUID.randomUUID()
+        val expenseId = UUID.randomUUID()
+        whenever(expenseService.updateExpense(eq(groupId), eq(expenseId), any())).thenReturn(buildExpenseDetailDTO(groupId))
+
+        mockMvc
+            .put("/api/v1/groups/$groupId/expenses/$expenseId") {
+                contentType = MediaType.APPLICATION_JSON
+                content =
+                    """
+                    {
+                        "title": "Dinner",
+                        "amount": 100,
+                        "payerId": "${UUID.randomUUID()}",
+                        "expenseDate": "${LocalDate.now()}",
+                        "splitType": "EQUAL",
+                        "splits": [{ "userId": "${UUID.randomUUID()}" }]
+                    }
+                    """.trimIndent()
+            }.andExpect {
+                status { isOk() }
+                jsonPath("$.groupAmount") { value(100) }
+            }
+    }
+
+    @Test
+    fun `PUT expense with an invalid body returns 400 without calling the service`() {
+        mockMvc
+            .put("/api/v1/groups/${UUID.randomUUID()}/expenses/${UUID.randomUUID()}") {
+                contentType = MediaType.APPLICATION_JSON
+                content =
+                    """
+                    {
+                        "title": "",
+                        "amount": -10,
+                        "payerId": "${UUID.randomUUID()}",
+                        "expenseDate": "${LocalDate.now()}",
+                        "splitType": "EQUAL",
+                        "splits": []
+                    }
+                    """.trimIndent()
+            }.andExpect { status { isBadRequest() } }
+
+        verify(expenseService, never()).updateExpense(any(), any(), any())
     }
 
     @Test
