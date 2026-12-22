@@ -4,8 +4,8 @@ import com.devspace.fairshareapi.currencies.service.ExchangeRateService
 import com.devspace.fairshareapi.shared.exception.UnauthorizedException
 import com.devspace.fairshareapi.shared.security.CurrentUserProvider
 import com.devspace.fairshareapi.shared.storage.ImageKind
+import com.devspace.fairshareapi.shared.storage.ImageUploads
 import com.devspace.fairshareapi.shared.storage.ImageUrls
-import com.devspace.fairshareapi.shared.storage.StorageService
 import com.devspace.fairshareapi.users.domain.User
 import com.devspace.fairshareapi.users.dto.UpdateAccountRequest
 import com.devspace.fairshareapi.users.dto.UserDetailDTO
@@ -13,7 +13,6 @@ import com.devspace.fairshareapi.users.repository.UserRepository
 import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
-import org.springframework.transaction.support.TransactionTemplate
 import org.springframework.web.multipart.MultipartFile
 import java.util.UUID
 
@@ -22,9 +21,8 @@ class UserService(
     private val userRepository: UserRepository,
     private val exchangeRateService: ExchangeRateService,
     private val currentUserProvider: CurrentUserProvider,
-    private val storageService: StorageService,
     private val imageUrls: ImageUrls,
-    private val transactionTemplate: TransactionTemplate,
+    private val imageUploads: ImageUploads,
 ) {
     private val logger = LoggerFactory.getLogger(this::class.java)
 
@@ -85,49 +83,26 @@ class UserService(
      */
     fun uploadAvatar(file: MultipartFile): UserDetailDTO {
         val userId = getAuthenticatedUserId()
-        val newKey = storageService.upload(file, ImageKind.AVATAR, userId)
-
-        val (oldKey, account) =
-            try {
-                transactionTemplate.execute {
-                    val user = userRepository.findByIdForUpdate(userId) ?: throw UnauthorizedException()
-                    val previous = user.avatarKey
-                    user.avatarKey = newKey
-                    val saved = userRepository.saveAndFlush(user)
-                    previous to accountDetails(saved)
-                }!!
-            } catch (ex: Exception) {
-                deleteImageQuietly(newKey)
-                throw ex
-            }
-
-        oldKey?.let(::deleteImageQuietly)
-        return account
+        return imageUploads.replace(file, ImageKind.AVATAR, userId) { newKey ->
+            val user = userRepository.findByIdForUpdate(userId) ?: throw UnauthorizedException()
+            val previous = user.avatarKey
+            user.avatarKey = newKey
+            previous to accountDetails(userRepository.saveAndFlush(user))
+        }
     }
 
     /** Removes the uploaded avatar; the sign-in provider's picture, if any, is shown again. */
     fun deleteAvatar() {
         val userId = getAuthenticatedUserId()
-        val oldKey =
-            transactionTemplate.execute {
-                val user = userRepository.findByIdForUpdate(userId) ?: throw UnauthorizedException()
-                val previous = user.avatarKey
-                user.avatarKey = null
-                userRepository.saveAndFlush(user)
-                previous
-            }
-        oldKey?.let(::deleteImageQuietly)
+        imageUploads.remove {
+            val user = userRepository.findByIdForUpdate(userId) ?: throw UnauthorizedException()
+            val previous = user.avatarKey
+            user.avatarKey = null
+            userRepository.saveAndFlush(user)
+            previous
+        }
     }
 
     private fun accountDetails(user: User): UserDetailDTO =
         UserDetailDTO(user, user.externalIdentities.map { it.providerName }.toSet(), imageUrls.avatar(user))
-
-    /** A leftover image wastes storage but harms no one, so a failed delete never fails the request. */
-    private fun deleteImageQuietly(key: String) {
-        try {
-            storageService.delete(key)
-        } catch (ex: Exception) {
-            logger.warn("Could not delete image {}: {}", key, ex.message)
-        }
-    }
 }

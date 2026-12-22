@@ -1,6 +1,7 @@
 package com.devspace.fairshareapi.groups.repository
 
 import com.devspace.fairshareapi.groups.domain.Group
+import com.devspace.fairshareapi.groups.domain.GroupStatus
 import com.devspace.fairshareapi.groups.dto.GroupSummaryDTO
 import jakarta.persistence.LockModeType
 import org.springframework.data.jpa.repository.EntityGraph
@@ -31,6 +32,11 @@ interface GroupRepository : JpaRepository<Group, UUID> {
     fun findGroupSummariesByUserId(
         @Param("userId") userId: UUID,
     ): List<GroupSummaryDTO>
+
+    @Query("SELECT g.status FROM Group g WHERE g.id = :id")
+    fun findStatusById(
+        @Param("id") id: UUID,
+    ): GroupStatus?
 
     @Query("SELECT g.currency FROM Group g WHERE g.id = :id")
     fun findCurrencyById(

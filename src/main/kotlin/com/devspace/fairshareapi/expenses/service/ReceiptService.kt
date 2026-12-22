@@ -1,0 +1,129 @@
+package com.devspace.fairshareapi.expenses.service
+
+import com.devspace.fairshareapi.audit.domain.AuditAction
+import com.devspace.fairshareapi.audit.domain.AuditResourceType
+import com.devspace.fairshareapi.audit.service.AuditLogService
+import com.devspace.fairshareapi.expenses.domain.Expense
+import com.devspace.fairshareapi.expenses.dto.ExpenseDetailDTO
+import com.devspace.fairshareapi.expenses.dto.toDetailDTO
+import com.devspace.fairshareapi.expenses.repository.ExpenseRepository
+import com.devspace.fairshareapi.expenses.repository.ExpenseSplitRepository
+import com.devspace.fairshareapi.groups.domain.MemberRole
+import com.devspace.fairshareapi.groups.service.GroupService
+import com.devspace.fairshareapi.shared.exception.ArchivedGroupException
+import com.devspace.fairshareapi.shared.exception.ExpenseNotFoundException
+import com.devspace.fairshareapi.shared.exception.UnauthorizedException
+import com.devspace.fairshareapi.shared.storage.ImageKind
+import com.devspace.fairshareapi.shared.storage.ImageUploads
+import com.devspace.fairshareapi.shared.storage.ImageUrls
+import com.devspace.fairshareapi.users.service.UserService
+import org.springframework.stereotype.Service
+import org.springframework.web.multipart.MultipartFile
+import java.util.UUID
+
+/**
+ * An expense's receipt image (FS-027). Only the person who added the expense, its payer or an admin may
+ * change it. Every check runs before the upload, so a refused request stores nothing, and again under the
+ * group's lock, which edits and deletes also take: an edit saves the whole expense row, so without the
+ * lock it could overwrite a receipt saved while it ran.
+ */
+@Service
+class ReceiptService(
+    private val expenseRepository: ExpenseRepository,
+    private val expenseSplitRepository: ExpenseSplitRepository,
+    private val groupService: GroupService,
+    private val userService: UserService,
+    private val auditLogService: AuditLogService,
+    private val imageUrls: ImageUrls,
+    private val imageUploads: ImageUploads,
+) {
+    fun attachReceipt(
+        groupId: UUID,
+        expenseId: UUID,
+        file: MultipartFile,
+    ): ExpenseDetailDTO {
+        val userId = userService.getAuthenticatedUserId()
+        checkBeforeUpload(groupId, expenseId, userId)
+
+        return imageUploads.replace(file, ImageKind.RECEIPT, groupId) { newKey ->
+            val expense = lockedExpense(groupId, expenseId, userId)
+            val previous = expense.receiptKey
+            expense.receiptKey = newKey
+            val saved = expenseRepository.saveAndFlush(expense)
+            audit(saved, previous)
+            previous to
+                saved.toDetailDTO(expenseSplitRepository.findAllWithUserByExpenseId(expenseId), imageUrls.presigned(newKey))
+        }
+    }
+
+    fun removeReceipt(
+        groupId: UUID,
+        expenseId: UUID,
+    ) {
+        val userId = userService.getAuthenticatedUserId()
+        checkBeforeUpload(groupId, expenseId, userId)
+
+        imageUploads.remove {
+            val expense = lockedExpense(groupId, expenseId, userId)
+            val previous = expense.receiptKey ?: return@remove null
+            expense.receiptKey = null
+            expenseRepository.saveAndFlush(expense)
+            audit(expense, previous)
+            previous
+        }
+    }
+
+    /** Only scalar queries, so no entity is loaded (and later reused, stale) before the group's lock. */
+    private fun checkBeforeUpload(
+        groupId: UUID,
+        expenseId: UUID,
+        userId: UUID,
+    ) {
+        val role = groupService.internalGetActiveRole(groupId, userId) ?: throw noAccess()
+        val owners = expenseRepository.findOwners(expenseId, groupId) ?: throw ExpenseNotFoundException(expenseId)
+        requireCanChange(userId, role, owners.createdById, owners.payerId)
+        if (groupService.internalIsArchived(groupId)) throw ArchivedGroupException(groupId)
+    }
+
+    private fun lockedExpense(
+        groupId: UUID,
+        expenseId: UUID,
+        userId: UUID,
+    ): Expense {
+        val group = groupService.internalLockGroup(groupId)
+        val caller = groupService.internalGetActiveMember(groupId, userId) ?: throw noAccess()
+        val expense = expenseRepository.findByIdAndGroupId(expenseId, groupId) ?: throw ExpenseNotFoundException(expenseId)
+        requireCanChange(userId, caller.role, expense.createdBy.id, expense.payer.id)
+        group.requireNotArchived()
+        return expense
+    }
+
+    private fun requireCanChange(
+        userId: UUID,
+        role: MemberRole,
+        createdById: UUID,
+        payerId: UUID,
+    ) {
+        if (userId != createdById && userId != payerId && role != MemberRole.ADMIN) {
+            throw UnauthorizedException(
+                "Only the person who added this expense, the person who paid it or an admin can change its receipt.",
+            )
+        }
+    }
+
+    private fun noAccess() = UnauthorizedException("You do not have access to this group.")
+
+    private fun audit(
+        expense: Expense,
+        previousKey: String?,
+    ) {
+        auditLogService.log(
+            groupId = expense.group.id,
+            action = AuditAction.EXPENSE_UPDATED,
+            resourceType = AuditResourceType.EXPENSE,
+            resourceId = expense.id,
+            beforeState = mapOf("receiptKey" to previousKey),
+            afterState = mapOf("receiptKey" to expense.receiptKey),
+        )
+    }
+}

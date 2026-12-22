@@ -5,6 +5,7 @@ import com.devspace.fairshareapi.expenses.dto.ExpenseFilterRequest
 import com.devspace.fairshareapi.expenses.dto.ExpenseRequest
 import com.devspace.fairshareapi.expenses.dto.ExpenseSummaryDTO
 import com.devspace.fairshareapi.expenses.service.ExpenseService
+import com.devspace.fairshareapi.expenses.service.ReceiptService
 import jakarta.validation.Valid
 import org.springdoc.core.annotations.ParameterObject
 import org.springframework.data.domain.Page
@@ -12,6 +13,7 @@ import org.springframework.data.domain.Pageable
 import org.springframework.data.domain.Sort
 import org.springframework.data.web.PageableDefault
 import org.springframework.http.HttpStatus
+import org.springframework.http.MediaType
 import org.springframework.web.bind.annotation.DeleteMapping
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.ModelAttribute
@@ -20,14 +22,17 @@ import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.PutMapping
 import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RequestMapping
+import org.springframework.web.bind.annotation.RequestPart
 import org.springframework.web.bind.annotation.ResponseStatus
 import org.springframework.web.bind.annotation.RestController
+import org.springframework.web.multipart.MultipartFile
 import java.util.UUID
 
 @RestController
 @RequestMapping("/api/v1/groups/{groupId}/expenses")
 class ExpenseController(
     private val expenseService: ExpenseService,
+    private val receiptService: ReceiptService,
 ) {
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
@@ -56,6 +61,21 @@ class ExpenseController(
         @PathVariable groupId: UUID,
         @PathVariable expenseId: UUID,
     ) = expenseService.deleteExpense(groupId, expenseId)
+
+    /** A JPEG, PNG or WebP of up to 5 MB, sent as the multipart part `file`; replaces any receipt already attached. */
+    @PostMapping("/{expenseId}/receipt", consumes = [MediaType.MULTIPART_FORM_DATA_VALUE])
+    fun attachReceipt(
+        @PathVariable groupId: UUID,
+        @PathVariable expenseId: UUID,
+        @RequestPart file: MultipartFile,
+    ): ExpenseDetailDTO = receiptService.attachReceipt(groupId, expenseId, file)
+
+    @DeleteMapping("/{expenseId}/receipt")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    fun removeReceipt(
+        @PathVariable groupId: UUID,
+        @PathVariable expenseId: UUID,
+    ) = receiptService.removeReceipt(groupId, expenseId)
 
     @GetMapping
     fun getExpenses(

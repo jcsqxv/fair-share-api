@@ -321,6 +321,16 @@ class GroupService(
         userId: UUID,
     ): GroupMember? = groupMemberRepository.findByGroupIdAndUserIdAndStatus(groupId, userId, MemberStatus.ACTIVE)
 
+    /** Only the role, so no member entity is loaded before [internalLockGroup]. */
+    internal fun internalGetActiveRole(
+        groupId: UUID,
+        userId: UUID,
+    ): MemberRole? = groupMemberRepository.findRoleByGroupIdAndUserIdAndStatus(groupId, userId, MemberStatus.ACTIVE)
+
+    /** Only the status, so no group entity is loaded before [internalLockGroup]; call after the access check. */
+    internal fun internalIsArchived(groupId: UUID): Boolean =
+        (groupRepository.findStatusById(groupId) ?: throw GroupNotFoundException(groupId)) == GroupStatus.ARCHIVED
+
     internal fun isActiveMember(
         groupId: UUID,
         userId: UUID,
