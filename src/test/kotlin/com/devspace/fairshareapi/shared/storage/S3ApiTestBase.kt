@@ -30,9 +30,10 @@ abstract class S3ApiTestBase : ApiSecurityTestBase() {
             registry.add("aws.s3.secret-key") { localStack.secretKey }
         }
 
-        val PNG = byteArrayOf(0x89.toByte(), 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A) + ByteArray(64)
-        val JPEG = byteArrayOf(0xFF.toByte(), 0xD8.toByte(), 0xFF.toByte(), 0xE0.toByte()) + ByteArray(64)
-        val WEBP = "RIFF".toByteArray() + byteArrayOf(0, 0, 0, 0) + "WEBP".toByteArray() + ByteArray(64)
+        // Uploads are parsed to strip metadata (FS-064), so samples must be real images
+        val PNG = TestImages.png()
+        val JPEG = TestImages.jpeg()
+        val WEBP = TestImages.webp()
         val GIF = "GIF89a".toByteArray() + ByteArray(64)
     }
 

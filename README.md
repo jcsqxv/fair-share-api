@@ -270,7 +270,7 @@ this repository use a client named `fairshare-api`.
 | Token validation | Checks signature, expiry, issuer and subject; failures get `401` | `SecurityConfig`, `IdentitySyncService` |
 | Verified email linking | Stops someone from taking over an account by registering its email address | `IdentitySyncService` |
 | Group access | Group data is limited to active members, and managing the group, its members and its invites to admins; other requests are refused, normally with `403` | `GroupService`, `GroupInviteService`, `ExpenseService` |
-| Upload checks | 5 MB limit; JPEG, PNG or WebP, detected from the file's content rather than the client's claim; stored under a folder the server picks, and shown only through short-lived presigned links | `StorageService`, `ImageUrls` |
+| Upload checks | 5 MB limit; JPEG, PNG or WebP, detected from the file's content rather than the client's claim; metadata such as the GPS position removed without re-encoding, and damaged files refused; stored under a folder the server picks, and shown only through short-lived presigned links | `StorageService`, `ImageSanitizer`, `ImageUrls` |
 | Invite codes | Random 128-bit codes that expire and can be revoked, and are kept out of the audit log | `GroupInviteService` |
 | Sort allow-list | Rejects unknown sort fields with `400` | `PageableSanitizer` |
 | API description | `/v3/api-docs` is served only with the `dev` profile, and still needs a token | `application-dev.properties` |
