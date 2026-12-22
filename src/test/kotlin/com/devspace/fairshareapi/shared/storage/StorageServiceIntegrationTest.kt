@@ -24,7 +24,6 @@ import java.util.UUID
 @Testcontainers
 class StorageServiceIntegrationTest {
     companion object {
-        private val JPEG_SIGNATURE = byteArrayOf(0xFF.toByte(), 0xD8.toByte(), 0xFF.toByte(), 0xE0.toByte())
         private val PNG_SIGNATURE = byteArrayOf(0x89.toByte(), 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A)
 
         private const val BUCKET = "test-bucket"
@@ -252,6 +251,36 @@ class StorageServiceIntegrationTest {
     }
 
     @Test
+    fun `stored images keep no GPS position or other metadata`() {
+        val groupId = UUID.randomUUID()
+        val uploads =
+            mapOf(
+                "image/jpeg" to TestImages.jpegWithMetadata(),
+                "image/png" to TestImages.pngWithMetadata(),
+                "image/webp" to TestImages.webpWithMetadata(),
+            )
+
+        uploads.forEach { (type, bytes) ->
+            val key = storageService.upload(MockMultipartFile("file", "photo", type, bytes), ImageKind.RECEIPT, groupId)
+
+            val stored = storedBytes(key)
+            assertThat(String(stored, Charsets.ISO_8859_1)).doesNotContain(TestImages.LEAK)
+            assertThat(stored.size).isLessThan(bytes.size)
+        }
+    }
+
+    @Test
+    fun `a damaged image is refused and nothing is stored`() {
+        val jpeg = TestImages.jpeg()
+        val file = MockMultipartFile("file", "cut.jpg", "image/jpeg", jpeg.copyOf(jpeg.size / 2))
+
+        val ex = assertThrows<UnsupportedFileTypeException> { storageService.upload(file, ImageKind.RECEIPT, UUID.randomUUID()) }
+
+        assertThat(ex.message).isEqualTo("The file is damaged or not a valid JPEG, PNG or WebP image.")
+        assertBucketEmpty()
+    }
+
+    @Test
     fun `upload checks size before content`() {
         val oversizedHtml = "<html>".toByteArray() + ByteArray(6 * 1024 * 1024)
         val file = MockMultipartFile("file", "big.html", "text/html", oversizedHtml)
@@ -261,11 +290,14 @@ class StorageServiceIntegrationTest {
         }
     }
 
-    private fun jpegBytes(): ByteArray = JPEG_SIGNATURE + ByteArray(1024)
+    // Uploads are parsed to strip metadata (FS-064), so samples must be real images
+    private fun jpegBytes(): ByteArray = TestImages.jpeg()
 
-    private fun pngBytes(): ByteArray = PNG_SIGNATURE + ByteArray(1024)
+    private fun pngBytes(): ByteArray = TestImages.png()
 
-    private fun webpBytes(): ByteArray = "RIFF".toByteArray() + byteArrayOf(0x24, 0x04, 0, 0) + "WEBP".toByteArray() + ByteArray(1024)
+    private fun webpBytes(): ByteArray = TestImages.webp()
+
+    private fun storedBytes(key: String): ByteArray = s3Client.getObjectAsBytes { it.bucket(BUCKET).key(key) }.asByteArray()
 
     private fun storedContentType(key: String): String = s3Client.headObject { it.bucket(BUCKET).key(key) }.contentType()
 

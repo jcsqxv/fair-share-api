@@ -35,6 +35,8 @@ class StorageService(
     ): String {
         validateFileSize(file.size)
         val imageType = detectImageType(file)
+        // Never store what the client sent as is: it may carry the GPS position where a photo was taken
+        val clean = imageType.sanitize(file.bytes)
 
         val key = "${kind.folder}/$ownerId/${UUID.randomUUID()}.${imageType.extension}"
         s3Client.putObject(
@@ -44,7 +46,7 @@ class StorageService(
                     .key(key)
                     .contentType(imageType.contentType)
             },
-            RequestBody.fromInputStream(file.inputStream, file.size),
+            RequestBody.fromBytes(clean),
         )
         return key
     }
@@ -102,11 +104,15 @@ private enum class ImageType(
     // FF D8 FF
     JPEG("jpg", "image/jpeg") {
         override fun matches(header: ByteArray) = header.startsWith(0xFF, 0xD8, 0xFF)
+
+        override fun sanitize(bytes: ByteArray) = ImageSanitizer.jpeg(bytes)
     },
 
     // 89 'P' 'N' 'G' \r \n 1A \n
     PNG("png", "image/png") {
         override fun matches(header: ByteArray) = header.startsWith(0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A)
+
+        override fun sanitize(bytes: ByteArray) = ImageSanitizer.png(bytes)
     },
 
     // 'R' 'I' 'F' 'F' <4-byte size> 'W' 'E' 'B' 'P'
@@ -115,10 +121,15 @@ private enum class ImageType(
             header.size >= 12 &&
                 header.startsWith(0x52, 0x49, 0x46, 0x46) &&
                 header.copyOfRange(8, 12).startsWith(0x57, 0x45, 0x42, 0x50)
+
+        override fun sanitize(bytes: ByteArray) = ImageSanitizer.webp(bytes)
     },
     ;
 
     abstract fun matches(header: ByteArray): Boolean
+
+    /** Removes metadata; throws for a file whose structure doesn't parse. */
+    abstract fun sanitize(bytes: ByteArray): ByteArray
 
     companion object {
         const val MAX_SIGNATURE_LENGTH = 12
