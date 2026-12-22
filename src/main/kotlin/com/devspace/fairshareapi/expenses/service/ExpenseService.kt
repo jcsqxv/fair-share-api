@@ -28,6 +28,9 @@ import com.devspace.fairshareapi.shared.exception.BusinessRuleException
 import com.devspace.fairshareapi.shared.exception.ExpenseNotFoundException
 import com.devspace.fairshareapi.shared.exception.SplitAmountMismatchException
 import com.devspace.fairshareapi.shared.exception.UnauthorizedException
+import com.devspace.fairshareapi.shared.idempotency.IdempotencyScope
+import com.devspace.fairshareapi.shared.idempotency.IdempotencyService
+import com.devspace.fairshareapi.shared.idempotency.IdempotentResult
 import com.devspace.fairshareapi.shared.storage.ImageUrls
 import com.devspace.fairshareapi.users.domain.User
 import com.devspace.fairshareapi.users.service.UserService
@@ -52,7 +55,26 @@ class ExpenseService(
     private val notificationService: NotificationService,
     private val exchangeRateService: ExchangeRateService,
     private val imageUrls: ImageUrls,
+    private val idempotencyService: IdempotencyService,
 ) {
+    /**
+     * [createExpense] at most once per [idempotencyKey]: a repeat with the same key and request returns the
+     * first result without saving again (FS-058). The key is claimed in this same transaction.
+     */
+    @Transactional
+    fun createExpense(
+        groupId: UUID,
+        request: ExpenseRequest,
+        idempotencyKey: UUID?,
+    ): IdempotentResult<ExpenseDetailDTO> =
+        idempotencyService.run(
+            userId = userService.getAuthenticatedUserId(),
+            key = idempotencyKey,
+            scope = IdempotencyScope.EXPENSE_CREATE,
+            request = mapOf("groupId" to groupId, "body" to request),
+            resultType = ExpenseDetailDTO::class.java,
+        ) { createExpense(groupId, request) }
+
     @Transactional
     fun createExpense(
         groupId: UUID,

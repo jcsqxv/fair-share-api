@@ -195,6 +195,12 @@ class GlobalExceptionHandler : ResponseEntityExceptionHandler() {
             ErrorResponse(ErrorBody(code = ex.code, message = ex.message ?: "Bad Request")),
         )
 
+    @ExceptionHandler(IdempotencyKeyReusedException::class)
+    fun handleIdempotencyKeyReused(ex: IdempotencyKeyReusedException): ResponseEntity<ErrorResponse> =
+        ResponseEntity.unprocessableContent().body(
+            ErrorResponse(ErrorBody(code = ex.code, message = ex.message ?: "Idempotency key reused")),
+        )
+
     @ExceptionHandler(FileTooLargeException::class)
     fun handleFileTooLargeException(ex: FileTooLargeException): ResponseEntity<ErrorResponse> =
         ResponseEntity.status(HttpStatus.CONTENT_TOO_LARGE).body(

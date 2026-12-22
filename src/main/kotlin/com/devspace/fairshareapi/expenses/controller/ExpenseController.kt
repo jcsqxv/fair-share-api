@@ -14,6 +14,7 @@ import org.springframework.data.domain.Sort
 import org.springframework.data.web.PageableDefault
 import org.springframework.http.HttpStatus
 import org.springframework.http.MediaType
+import org.springframework.http.ResponseEntity
 import org.springframework.web.bind.annotation.DeleteMapping
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.ModelAttribute
@@ -21,6 +22,7 @@ import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.PutMapping
 import org.springframework.web.bind.annotation.RequestBody
+import org.springframework.web.bind.annotation.RequestHeader
 import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RequestPart
 import org.springframework.web.bind.annotation.ResponseStatus
@@ -34,12 +36,18 @@ class ExpenseController(
     private val expenseService: ExpenseService,
     private val receiptService: ReceiptService,
 ) {
+    /** An optional `Idempotency-Key` (a UUID) makes a retry return the first result instead of saving again. */
     @PostMapping
-    @ResponseStatus(HttpStatus.CREATED)
     fun createExpense(
         @PathVariable groupId: UUID,
+        @RequestHeader(IDEMPOTENCY_KEY, required = false) idempotencyKey: UUID?,
         @Valid @RequestBody request: ExpenseRequest,
-    ): ExpenseDetailDTO = expenseService.createExpense(groupId, request)
+    ): ResponseEntity<ExpenseDetailDTO> {
+        val result = expenseService.createExpense(groupId, request, idempotencyKey)
+        val response = ResponseEntity.status(HttpStatus.CREATED)
+        if (result.replayed) response.header(IDEMPOTENT_REPLAYED, "true")
+        return response.body(result.body)
+    }
 
     @GetMapping("/{expenseId}")
     fun getExpense(
@@ -86,3 +94,8 @@ class ExpenseController(
         pageable: Pageable,
     ): Page<ExpenseSummaryDTO> = expenseService.getExpenses(groupId, filter, pageable)
 }
+
+const val IDEMPOTENCY_KEY = "Idempotency-Key"
+
+/** Set on a response replayed from an earlier request with the same Idempotency-Key. */
+const val IDEMPOTENT_REPLAYED = "Idempotent-Replayed"
