@@ -37,6 +37,7 @@ import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
+import java.math.BigDecimal
 import java.time.Instant
 import java.time.LocalDate
 import java.util.UUID
@@ -308,6 +309,70 @@ class ExpenseServiceTest {
             }
         assertThat(ex.message).contains("is not an active member")
     }
+
+    @Test
+    fun `deleteExpense rejects a caller who is not an active member before looking up the expense`() {
+        val group = buildGroup()
+        whenever(userService.getAuthenticatedUserId()).thenReturn(owner.id)
+        whenever(groupService.internalGetActiveMember(group.id, owner.id)).thenReturn(null)
+
+        assertThrows<UnauthorizedException> { service.deleteExpense(group.id, UUID.randomUUID()) }
+
+        verify(expenseRepository, never()).findByIdAndGroupIdForUpdate(any(), any())
+    }
+
+    @Test
+    fun `deleteExpense rejects a member who neither added the expense nor is an admin`() {
+        val group = buildGroup()
+        val expense = buildExpense(group, payer = member1, createdBy = member1)
+        whenever(userService.getAuthenticatedUserId()).thenReturn(owner.id)
+        whenever(groupService.internalGetActiveMember(group.id, owner.id)).thenReturn(buildGroupMember(group, owner))
+        whenever(expenseRepository.findByIdAndGroupIdForUpdate(expense.id, group.id)).thenReturn(expense)
+
+        assertThrows<UnauthorizedException> { service.deleteExpense(group.id, expense.id) }
+
+        assertThat(expense.deletedAt).isNull()
+        verify(expenseRepository, never()).save(any())
+    }
+
+    @Test
+    fun `deleteExpense refuses a change to a former member's balance and saves nothing`() {
+        val group = buildGroup()
+        val expense = buildExpense(group, payer = owner, createdBy = owner)
+        val splits =
+            listOf(owner, member1).map {
+                ExpenseSplit(expense = expense, user = it, amount = 50L, targetCurrency = "USD", exchangeRate = BigDecimal.ONE)
+            }
+        whenever(userService.getAuthenticatedUserId()).thenReturn(owner.id)
+        whenever(groupService.internalGetActiveMember(group.id, owner.id)).thenReturn(buildGroupMember(group, owner))
+        whenever(expenseRepository.findByIdAndGroupIdForUpdate(expense.id, group.id)).thenReturn(expense)
+        whenever(expenseSplitRepository.findAllWithUserByExpenseId(expense.id)).thenReturn(splits)
+        // member1 has left, so only the owner is still active
+        whenever(groupService.internalGetActiveGroupMembers(group.id)).thenReturn(listOf(buildGroupMember(group, owner)))
+
+        assertThrows<BusinessRuleException> { service.deleteExpense(group.id, expense.id) }
+
+        assertThat(expense.deletedAt).isNull()
+        verify(expenseRepository, never()).save(any())
+        verify(auditLogService, never()).log(any(), any(), any(), any(), anyOrNull(), anyOrNull())
+        verify(notificationService, never()).sendBulkNotifications(any(), any(), any(), any(), any(), any())
+    }
+
+    private fun buildExpense(
+        group: Group,
+        payer: User,
+        createdBy: User,
+    ) = Expense(
+        group = group,
+        payer = payer,
+        title = "Dinner",
+        amount = 100L,
+        splitType = SplitType.EQUAL,
+        category = null,
+        notes = null,
+        receiptUrl = null,
+        createdBy = createdBy,
+    )
 
     private fun buildGroup(
         id: UUID = UUID.randomUUID(),

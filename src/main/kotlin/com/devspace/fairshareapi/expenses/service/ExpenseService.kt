@@ -17,6 +17,7 @@ import com.devspace.fairshareapi.expenses.repository.ExpenseRepository
 import com.devspace.fairshareapi.expenses.repository.ExpenseSplitRepository
 import com.devspace.fairshareapi.groups.domain.Group
 import com.devspace.fairshareapi.groups.domain.GroupMember
+import com.devspace.fairshareapi.groups.domain.MemberRole
 import com.devspace.fairshareapi.groups.service.GroupService
 import com.devspace.fairshareapi.notifications.domain.NotificationType
 import com.devspace.fairshareapi.notifications.domain.ResourceType
@@ -34,6 +35,7 @@ import org.springframework.data.domain.Pageable
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import java.math.BigDecimal
+import java.time.Instant
 import java.time.LocalDate
 import java.util.UUID
 
@@ -272,6 +274,81 @@ class ExpenseService(
                 ?: throw ExpenseNotFoundException(expenseId)
 
         return expense.toDetailDTO(expenseSplitRepository.findAllWithUserByExpenseId(expenseId))
+    }
+
+    @Transactional
+    fun deleteExpense(
+        groupId: UUID,
+        expenseId: UUID,
+    ) {
+        val userId = userService.getAuthenticatedUserId()
+
+        val caller =
+            groupService.internalGetActiveMember(groupId, userId)
+                ?: throw UnauthorizedException("You do not have access to this group.")
+
+        val expense =
+            expenseRepository.findByIdAndGroupIdForUpdate(expenseId, groupId)
+                ?: throw ExpenseNotFoundException(expenseId)
+
+        if (expense.createdBy.id != userId && caller.role != MemberRole.ADMIN) {
+            throw UnauthorizedException("Only the person who added this expense or an admin can delete it.")
+        }
+
+        expense.group.requireNotArchived()
+
+        val splits = expenseSplitRepository.findAllWithUserByExpenseId(expenseId)
+        val activeMembers = groupService.internalGetActiveGroupMembers(groupId)
+        val activeUserIds = activeMembers.map { it.user.id }.toSet()
+        requireNoFormerMemberAffected(expense, splits, activeUserIds)
+
+        expense.deletedAt = Instant.now()
+        expenseRepository.save(expense)
+
+        auditLogService.log(
+            groupId = groupId,
+            action = AuditAction.EXPENSE_DELETED,
+            resourceType = AuditResourceType.EXPENSE,
+            resourceId = expense.id,
+            beforeState = mapOf("amount" to expense.amount, "title" to expense.title),
+            afterState = mapOf("deletedAt" to expense.deletedAt.toString()),
+        )
+
+        val recipients = (splits.map { it.user.id } + expense.payer.id).toSet().filter { it in activeUserIds && it != userId }
+        if (recipients.isNotEmpty()) {
+            notificationService.sendBulkNotifications(
+                userIds = recipients,
+                type = NotificationType.EXPENSE_DELETED,
+                resourceId = expense.id,
+                resourceType = ResourceType.EXPENSE,
+                inApp = true,
+                email = true,
+            )
+        }
+    }
+
+    /**
+     * Deleting an expense takes back what the payer paid and each share. Someone who has left or been
+     * removed went with a zero balance and can no longer settle, so their balance must not change.
+     */
+    private fun requireNoFormerMemberAffected(
+        expense: Expense,
+        splits: List<ExpenseSplit>,
+        activeUserIds: Set<UUID>,
+    ) {
+        val change = mutableMapOf<UUID, Long>()
+        change.merge(expense.payer.id, -expense.amount, Long::plus)
+        splits.forEach { change.merge(it.user.id, it.amount, Long::plus) }
+
+        val affected = change.filter { (userId, amount) -> amount != 0L && userId !in activeUserIds }.keys
+        if (affected.isEmpty()) return
+
+        val names =
+            affected.map { id -> splits.firstOrNull { it.user.id == id }?.user?.displayName ?: expense.payer.displayName }
+        throw BusinessRuleException(
+            "This expense can't be deleted because it would change the balance of " +
+                "${names.sorted().joinToString(", ")}, who is no longer in the group.",
+        )
     }
 
     @Transactional(readOnly = true)

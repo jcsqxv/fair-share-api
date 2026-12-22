@@ -12,6 +12,7 @@ import org.springframework.data.domain.Pageable
 import org.springframework.data.domain.Sort
 import org.springframework.data.web.PageableDefault
 import org.springframework.http.HttpStatus
+import org.springframework.web.bind.annotation.DeleteMapping
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.ModelAttribute
 import org.springframework.web.bind.annotation.PathVariable
@@ -39,6 +40,13 @@ class ExpenseController(
         @PathVariable groupId: UUID,
         @PathVariable expenseId: UUID,
     ): ExpenseDetailDTO = expenseService.getExpense(groupId, expenseId)
+
+    @DeleteMapping("/{expenseId}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    fun deleteExpense(
+        @PathVariable groupId: UUID,
+        @PathVariable expenseId: UUID,
+    ) = expenseService.deleteExpense(groupId, expenseId)
 
     @GetMapping
     fun getExpenses(
