@@ -60,7 +60,9 @@ class ExpenseService(
             throw UnauthorizedException("You do not have access to this group.")
         }
 
-        val group = groupService.internalGetGroupAndValidateStatus(groupId)
+        // Lock before reading the members, so the checks below see any change that finished first
+        val group = groupService.internalLockGroup(groupId)
+        group.requireNotArchived()
 
         val activeMembers = groupService.internalGetActiveGroupMembers(groupId)
 
@@ -283,19 +285,26 @@ class ExpenseService(
     ) {
         val userId = userService.getAuthenticatedUserId()
 
+        if (!groupService.isActiveMember(groupId, userId)) {
+            throw UnauthorizedException("You do not have access to this group.")
+        }
+
+        // Lock before reading anything below, so a second delete waits and then finds the expense gone
+        val group = groupService.internalLockGroup(groupId)
+
         val caller =
             groupService.internalGetActiveMember(groupId, userId)
                 ?: throw UnauthorizedException("You do not have access to this group.")
 
         val expense =
-            expenseRepository.findByIdAndGroupIdForUpdate(expenseId, groupId)
+            expenseRepository.findByIdAndGroupId(expenseId, groupId)
                 ?: throw ExpenseNotFoundException(expenseId)
 
         if (expense.createdBy.id != userId && caller.role != MemberRole.ADMIN) {
             throw UnauthorizedException("Only the person who added this expense or an admin can delete it.")
         }
 
-        expense.group.requireNotArchived()
+        group.requireNotArchived()
 
         val splits = expenseSplitRepository.findAllWithUserByExpenseId(expenseId)
         val activeMembers = groupService.internalGetActiveGroupMembers(groupId)

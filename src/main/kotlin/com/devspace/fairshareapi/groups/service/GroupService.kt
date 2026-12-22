@@ -154,13 +154,13 @@ class GroupService(
     ): GroupMemberDTO {
         val callerId = userService.getAuthenticatedUserId()
 
+        // 1. Validate caller is an active ADMIN, and only then lock the group and check its status
+        validateAdminAccess(groupId, callerId)
+        internalLockGroup(groupId).requireNotArchived()
+
+        // 2. Check the caller again on the state after the lock, then the target
         val activeMembers = internalGetActiveGroupMembers(groupId)
-
-        // 1. Validate caller is an active ADMIN, and only then the group's status
         validateAdminFromMembers(activeMembers, callerId)
-        internalGetGroupAndValidateStatus(groupId)
-
-        // 2. Validate target is an active member
         val targetMember = getTargetMember(activeMembers, targetUserId)
 
         if (targetMember.role == request.role) {
@@ -198,13 +198,13 @@ class GroupService(
     ) {
         val callerId = userService.getAuthenticatedUserId()
 
+        // 1. Validate caller is an active ADMIN, and only then lock the group and check its status
+        validateAdminAccess(groupId, callerId)
+        internalLockGroup(groupId).requireNotArchived()
+
+        // 2. Check the caller again on the state after the lock, then the target
         val activeMembers = internalGetActiveGroupMembers(groupId)
-
-        // 1. Validate caller is an active ADMIN, and only then the group's status
         validateAdminFromMembers(activeMembers, callerId)
-        internalGetGroupAndValidateStatus(groupId)
-
-        // 2. Validate target is an active member
         val targetMember = getTargetMember(activeMembers, targetUserId)
 
         // 3. Block if target has non-zero derived balance
@@ -237,10 +237,14 @@ class GroupService(
     fun leaveGroup(groupId: UUID) {
         val callerId = userService.getAuthenticatedUserId()
 
-        val activeMembers = internalGetActiveGroupMembers(groupId)
+        if (!isActiveMember(groupId, callerId)) {
+            throw UnauthorizedException("You are not an active member of this group.")
+        }
+        internalLockGroup(groupId).requireNotArchived()
 
+        // Read the members after the lock, so the checks below see any change that finished first
+        val activeMembers = internalGetActiveGroupMembers(groupId)
         val callerMember = getCallerMember(activeMembers, callerId)
-        internalGetGroupAndValidateStatus(groupId)
 
         // 1. Block if caller is the last admin
         if (callerMember.role == MemberRole.ADMIN) {
@@ -285,7 +289,8 @@ class GroupService(
     ) {
         val userId = userService.getAuthenticatedUserId()
         validateAdminAccess(groupId, userId)
-        val group = internalGetGroupAndValidateStatus(groupId, requiredStatus)
+        val group = internalLockGroup(groupId)
+        validateStatus(group, requiredStatus)
 
         val beforeSnapshot = group.toSnapshot()
         group.status = newStatus
@@ -296,6 +301,14 @@ class GroupService(
 
     internal fun internalGetActiveGroupMembers(groupId: UUID): List<GroupMember> =
         groupMemberRepository.findAllWithUserByGroupIdAndStatus(groupId, MemberStatus.ACTIVE)
+
+    /**
+     * Locks the group's row until the transaction ends. Every change to a group's balances, members,
+     * roles or status calls this first, after the caller's access check and before reading anything
+     * it validates, so two such changes never act on the same stale state.
+     */
+    internal fun internalLockGroup(groupId: UUID): Group =
+        groupRepository.findByIdForUpdate(groupId) ?: throw GroupNotFoundException(groupId)
 
     internal fun internalGetActiveMember(
         groupId: UUID,
@@ -311,11 +324,11 @@ class GroupService(
         groupId: UUID,
         userId: UUID,
     ) {
-        val member =
-            groupMemberRepository.findByGroupIdAndUserIdAndStatus(groupId, userId, MemberStatus.ACTIVE)
+        val role =
+            groupMemberRepository.findRoleByGroupIdAndUserIdAndStatus(groupId, userId, MemberStatus.ACTIVE)
                 ?: throw UnauthorizedException("You are not an active member of this group.")
 
-        if (member.role != MemberRole.ADMIN) {
+        if (role != MemberRole.ADMIN) {
             throw UnauthorizedException("Admin access required to modify group details.")
         }
     }
@@ -332,11 +345,10 @@ class GroupService(
         return member
     }
 
-    internal fun internalGetGroupAndValidateStatus(
-        groupId: UUID,
-        requiredStatus: GroupStatus = GroupStatus.ACTIVE,
-    ): Group {
-        val group = groupRepository.findById(groupId).orElseThrow { GroupNotFoundException(groupId) }
+    private fun validateStatus(
+        group: Group,
+        requiredStatus: GroupStatus,
+    ) {
         when (requiredStatus) {
             GroupStatus.ACTIVE -> {
                 group.requireNotArchived()
@@ -346,7 +358,6 @@ class GroupService(
                 if (group.status != GroupStatus.ARCHIVED) throw BusinessRuleException("Group is not archived.")
             }
         }
-        return group
     }
 
     private fun getCallerMember(

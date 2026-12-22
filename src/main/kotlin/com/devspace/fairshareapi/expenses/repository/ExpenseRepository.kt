@@ -1,11 +1,9 @@
 package com.devspace.fairshareapi.expenses.repository
 
 import com.devspace.fairshareapi.expenses.domain.Expense
-import jakarta.persistence.LockModeType
 import org.springframework.data.domain.Page
 import org.springframework.data.domain.Pageable
 import org.springframework.data.jpa.repository.JpaRepository
-import org.springframework.data.jpa.repository.Lock
 import org.springframework.data.jpa.repository.Query
 import org.springframework.data.repository.query.Param
 import java.time.LocalDate
@@ -18,14 +16,6 @@ interface ExpenseRepository : JpaRepository<Expense, UUID> {
     ): Expense?
 
     fun findAllByGroupId(groupId: UUID): List<Expense>
-
-    // Locks the row, so a second delete or edit waits and then sees the first one's result
-    @Lock(LockModeType.PESSIMISTIC_WRITE)
-    @Query("SELECT e FROM Expense e WHERE e.id = :id AND e.group.id = :groupId")
-    fun findByIdAndGroupIdForUpdate(
-        @Param("id") id: UUID,
-        @Param("groupId") groupId: UUID,
-    ): Expense?
 
     // bypasses @SQLRestriction to include soft-deleted
     @Query(
