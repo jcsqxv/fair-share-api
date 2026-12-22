@@ -32,7 +32,7 @@ class UserServiceTest {
 
     @BeforeEach
     fun setup() {
-        service = UserService(userRepository, exchangeRateService, currentUserProvider, mock(), ImageUrls(mock()), mock())
+        service = UserService(userRepository, exchangeRateService, currentUserProvider, ImageUrls(mock()), mock())
         whenever(currentUserProvider.getAuthenticatedUserId()).thenReturn(authenticatedUserId)
     }
 

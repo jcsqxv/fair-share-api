@@ -1,25 +1,21 @@
 package com.devspace.fairshareapi.users.controller
 
-import com.devspace.fairshareapi.shared.security.ApiSecurityTestBase
+import com.devspace.fairshareapi.shared.storage.S3ApiTestBase
 import com.devspace.fairshareapi.users.repository.UserRepository
 import com.jayway.jsonpath.JsonPath
 import org.assertj.core.api.Assertions.assertThat
 import org.hamcrest.Matchers.containsString
 import org.hamcrest.Matchers.hasItem
 import org.hamcrest.Matchers.startsWith
-import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.mockito.kotlin.any
 import org.mockito.kotlin.doThrow
 import org.mockito.kotlin.whenever
 import org.springframework.beans.factory.annotation.Autowired
-import org.springframework.beans.factory.annotation.Value
 import org.springframework.http.MediaType
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.mock.web.MockMultipartFile
-import org.springframework.test.context.DynamicPropertyRegistry
-import org.springframework.test.context.DynamicPropertySource
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean
 import org.springframework.test.web.servlet.ResultActionsDsl
 import org.springframework.test.web.servlet.delete
@@ -27,62 +23,20 @@ import org.springframework.test.web.servlet.get
 import org.springframework.test.web.servlet.multipart
 import org.springframework.test.web.servlet.patch
 import org.springframework.test.web.servlet.post
-import org.testcontainers.localstack.LocalStackContainer
-import org.testcontainers.utility.DockerImageName
-import software.amazon.awssdk.services.s3.S3Client
 
 /** Avatar upload and delete against a real S3 (LocalStack), with keys stored and links presigned (FS-057). */
-class AvatarIntegrationTest : ApiSecurityTestBase() {
-    companion object {
-        private val localStack: LocalStackContainer =
-            LocalStackContainer(DockerImageName.parse("localstack/localstack:3")).withServices("s3")
-
-        init {
-            localStack.start()
-        }
-
-        @JvmStatic
-        @DynamicPropertySource
-        fun s3Properties(registry: DynamicPropertyRegistry) {
-            registry.add("aws.s3.endpoint") { localStack.endpoint.toString() }
-            registry.add("aws.s3.region") { localStack.region }
-            registry.add("aws.s3.access-key") { localStack.accessKey }
-            registry.add("aws.s3.secret-key") { localStack.secretKey }
-        }
-
-        private val PNG = byteArrayOf(0x89.toByte(), 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A) + ByteArray(64)
-        private val JPEG = byteArrayOf(0xFF.toByte(), 0xD8.toByte(), 0xFF.toByte(), 0xE0.toByte()) + ByteArray(64)
-        private val WEBP = "RIFF".toByteArray() + byteArrayOf(0, 0, 0, 0) + "WEBP".toByteArray() + ByteArray(64)
-        private val GIF = "GIF89a".toByteArray() + ByteArray(64)
-    }
-
-    @Autowired
-    private lateinit var s3Client: S3Client
-
+class AvatarIntegrationTest : S3ApiTestBase() {
     @Autowired
     private lateinit var jdbcTemplate: JdbcTemplate
 
     @MockitoSpyBean
     private lateinit var userRepositorySpy: UserRepository
 
-    @Value($$"${aws.s3.bucket}")
-    private lateinit var bucket: String
-
     private lateinit var ama: TestUser
 
     @BeforeEach
     fun setUp() {
-        if (s3Client.listBuckets().buckets().none { it.name() == bucket }) {
-            s3Client.createBucket { it.bucket(bucket) }
-        }
         ama = createUser("Ama")
-    }
-
-    @AfterEach
-    fun emptyBucket() {
-        s3Client.listObjectsV2 { it.bucket(bucket) }.contents().forEach { obj ->
-            s3Client.deleteObject { it.bucket(bucket).key(obj.key()) }
-        }
     }
 
     @Test
@@ -244,8 +198,6 @@ class AvatarIntegrationTest : ApiSecurityTestBase() {
         }
 
     private fun account(user: TestUser): ResultActionsDsl = mockMvc.get("/api/v1/account") { header("Authorization", user.bearer) }
-
-    private fun objectKeys(): List<String> = s3Client.listObjectsV2 { it.bucket(bucket) }.contents().map { it.key() }
 
     private fun storedKey(user: TestUser): String? =
         jdbcTemplate.queryForObject("SELECT avatar_key FROM users WHERE id = ?", String::class.java, user.id)

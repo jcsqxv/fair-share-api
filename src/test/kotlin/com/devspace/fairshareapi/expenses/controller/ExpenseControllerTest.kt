@@ -4,6 +4,7 @@ import com.devspace.fairshareapi.expenses.domain.SplitType
 import com.devspace.fairshareapi.expenses.dto.ExpenseDetailDTO
 import com.devspace.fairshareapi.expenses.dto.ExpenseSummaryDTO
 import com.devspace.fairshareapi.expenses.service.ExpenseService
+import com.devspace.fairshareapi.expenses.service.ReceiptService
 import com.devspace.fairshareapi.shared.exception.BusinessRuleException
 import com.devspace.fairshareapi.shared.exception.GlobalExceptionHandler
 import com.devspace.fairshareapi.users.service.IdentitySyncService
@@ -44,6 +45,9 @@ class ExpenseControllerTest {
 
     @MockitoBean
     lateinit var expenseService: ExpenseService
+
+    @MockitoBean
+    lateinit var receiptService: ReceiptService
 
     @MockitoBean
     lateinit var identitySyncService: IdentitySyncService

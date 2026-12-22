@@ -20,7 +20,24 @@ data class ExpenseRateKey(
     ) = originalCurrency.equals(currency, ignoreCase = true) && expenseDate == date
 }
 
+/** Who added and who paid an expense, read before the group lock to check who may change its receipt. */
+data class ExpenseOwners(
+    val createdById: UUID,
+    val payerId: UUID,
+)
+
 interface ExpenseRepository : JpaRepository<Expense, UUID> {
+    @Query(
+        """
+        SELECT new com.devspace.fairshareapi.expenses.repository.ExpenseOwners(e.createdBy.id, e.payer.id)
+        FROM Expense e WHERE e.id = :id AND e.group.id = :groupId
+    """,
+    )
+    fun findOwners(
+        @Param("id") id: UUID,
+        @Param("groupId") groupId: UUID,
+    ): ExpenseOwners?
+
     @Query(
         """
         SELECT new com.devspace.fairshareapi.expenses.repository.ExpenseRateKey(e.originalCurrency, e.expenseDate)
