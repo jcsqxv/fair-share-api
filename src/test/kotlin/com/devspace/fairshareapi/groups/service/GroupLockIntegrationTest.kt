@@ -18,6 +18,7 @@ import org.springframework.test.web.servlet.ResultActionsDsl
 import org.springframework.test.web.servlet.delete
 import org.springframework.test.web.servlet.patch
 import org.springframework.test.web.servlet.post
+import org.springframework.test.web.servlet.put
 import java.sql.Connection
 import java.time.LocalDate
 import java.util.UUID
@@ -99,6 +100,39 @@ class GroupLockIntegrationTest : ApiSecurityTestBase() {
         ).andExpect {
             status { isBadRequest() }
             jsonPath("$.error.message", containsString("Kofi"))
+        }
+    }
+
+    @Test
+    fun `editing an expense waits, then sees that a participant it adds has left`() {
+        val expenseId =
+            dataSource.connection.use { c ->
+                c.autoCommit = false
+                insertExpense(c, payer = ama, ama, kofi).also { c.commit() }
+            }
+
+        whileGroupLocked(
+            change = { setStatus(it, yaw, MemberStatus.LEFT) },
+            request = {
+                mockMvc.put("/api/v1/groups/${group.id}/expenses/$expenseId") {
+                    header("Authorization", ama.bearer)
+                    contentType = MediaType.APPLICATION_JSON
+                    content =
+                        """
+                        {
+                          "title": "Dinner",
+                          "amount": 1500,
+                          "payerId": "${ama.id}",
+                          "expenseDate": "${LocalDate.now()}",
+                          "splitType": "EQUAL",
+                          "splits": [{"userId":"${ama.id}"},{"userId":"${kofi.id}"},{"userId":"${yaw.id}"}]
+                        }
+                        """.trimIndent()
+                }
+            },
+        ).andExpect {
+            status { isBadRequest() }
+            jsonPath("$.error.message", containsString("not an active member"))
         }
     }
 
