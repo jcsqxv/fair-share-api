@@ -7,9 +7,11 @@ import com.devspace.fairshareapi.expenses.service.ExpenseService
 import com.devspace.fairshareapi.expenses.service.ReceiptService
 import com.devspace.fairshareapi.shared.exception.BusinessRuleException
 import com.devspace.fairshareapi.shared.exception.GlobalExceptionHandler
+import com.devspace.fairshareapi.shared.idempotency.IdempotentResult
 import com.devspace.fairshareapi.users.service.IdentitySyncService
 import org.junit.jupiter.api.Test
 import org.mockito.kotlin.any
+import org.mockito.kotlin.anyOrNull
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
@@ -67,7 +69,8 @@ class ExpenseControllerTest {
     @Test
     fun `POST expenses returns 201 with expense detail`() {
         val groupId = UUID.randomUUID()
-        whenever(expenseService.createExpense(any(), any())).thenReturn(buildExpenseDetailDTO(groupId))
+        whenever(expenseService.createExpense(any(), any(), anyOrNull()))
+            .thenReturn(IdempotentResult(buildExpenseDetailDTO(groupId), replayed = false))
 
         val payerId = UUID.randomUUID()
         val splitUserId = UUID.randomUUID()
@@ -133,7 +136,7 @@ class ExpenseControllerTest {
     @Test
     fun `POST expenses returns 400 for business rule violation`() {
         val groupId = UUID.randomUUID()
-        whenever(expenseService.createExpense(any(), any())).thenThrow(BusinessRuleException("Invalid something"))
+        whenever(expenseService.createExpense(any(), any(), anyOrNull())).thenThrow(BusinessRuleException("Invalid something"))
 
         val payerId = UUID.randomUUID()
         val splitUserId = UUID.randomUUID()

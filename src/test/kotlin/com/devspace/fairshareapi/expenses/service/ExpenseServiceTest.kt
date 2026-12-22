@@ -70,6 +70,7 @@ class ExpenseServiceTest {
                 notificationService,
                 exchangeRateService,
                 ImageUrls(mock()),
+                mock(),
             )
         whenever(userService.getAuthenticatedUser()).thenReturn(owner)
         whenever(groupService.isActiveMember(any(), eq(owner.id))).thenReturn(true)
