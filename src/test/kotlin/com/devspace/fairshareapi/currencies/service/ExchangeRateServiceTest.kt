@@ -9,11 +9,15 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import org.mockito.kotlin.any
 import org.mockito.kotlin.mock
+import org.mockito.kotlin.never
+import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 import org.springframework.cache.Cache
 import org.springframework.cache.CacheManager
+import org.springframework.web.client.ResourceAccessException
 import java.math.BigDecimal
 import java.time.LocalDate
+import java.time.ZoneOffset
 
 class ExchangeRateServiceTest {
     private val exchangeRateCacheService: ExchangeRateCacheService = mock()
@@ -137,5 +141,45 @@ class ExchangeRateServiceTest {
         val result = service.isCurrencySupported("GHS")
 
         assertThat(result).isFalse()
+    }
+
+    @Test
+    fun `getRateOn uses the latest rate for today, because the provider has no future rates`() {
+        val latest = ExchangeRateResponse("EUR", "USD", BigDecimal("1.1"), stale = false, date = LocalDate.now(ZoneOffset.UTC))
+        whenever(exchangeRateCacheService.getCachedConversionRate("EUR", "USD")).thenReturn(latest)
+
+        val result = service.getRateOn("EUR", "USD", LocalDate.now(ZoneOffset.UTC))
+
+        assertThat(result).isEqualTo(latest)
+        verify(exchangeRateCacheService, never()).getCachedConversionRateOn(any(), any(), any())
+    }
+
+    @Test
+    fun `getRateOn asks for a past date's rate`() {
+        val date = LocalDate.now(ZoneOffset.UTC).minusDays(30)
+        val dated = ExchangeRateResponse("EUR", "USD", BigDecimal("1.08"), stale = false, date = date)
+        whenever(exchangeRateCacheService.getCachedConversionRateOn("EUR", "USD", date)).thenReturn(dated)
+
+        assertThat(service.getRateOn("EUR", "USD", date)).isEqualTo(dated)
+    }
+
+    @Test
+    fun `a network error with nothing cached becomes a 503`() {
+        val date = LocalDate.now(ZoneOffset.UTC).minusDays(30)
+        whenever(exchangeRateCacheService.getCachedConversionRateOn("EUR", "USD", date))
+            .thenThrow(ResourceAccessException("timed out"))
+        whenever(cacheManager.getCache("exchangeRates")).thenReturn(cache)
+
+        assertThrows<ServiceUnavailableException> { service.getRateOn("EUR", "USD", date) }
+    }
+
+    @Test
+    fun `getMinorUnitMultiplier scales a dated market rate to minor units`() {
+        val date = LocalDate.now(ZoneOffset.UTC).minusDays(30)
+        whenever(exchangeRateCacheService.getCachedConversionRateOn("USD", "JPY", date))
+            .thenReturn(ExchangeRateResponse("USD", "JPY", BigDecimal("149.5"), stale = false, date = date))
+
+        // One cent is 1.495 yen
+        assertThat(service.getMinorUnitMultiplier("USD", "JPY", date)).isEqualByComparingTo(BigDecimal("1.495"))
     }
 }

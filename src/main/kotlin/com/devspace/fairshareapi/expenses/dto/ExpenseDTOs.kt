@@ -8,6 +8,7 @@ import jakarta.validation.constraints.Min
 import jakarta.validation.constraints.NotBlank
 import jakarta.validation.constraints.NotEmpty
 import jakarta.validation.constraints.NotNull
+import jakarta.validation.constraints.Pattern
 import jakarta.validation.constraints.Size
 import org.springframework.format.annotation.DateTimeFormat
 import java.math.BigDecimal
@@ -29,8 +30,12 @@ data class CreateExpenseRequest(
     @field:NotBlank(message = "Title is required.")
     @field:Size(min = 1, max = 120, message = "Title must be between 1 and 120 characters.")
     val title: String,
+    /** In minor units of [currency]: GHS 2375.79 is 237579, JPY 1500 is 1500. */
     @field:Min(value = 1, message = "Amount must be greater than 0.")
     val amount: Long,
+    /** The currency [amount] and exact shares are in. Leave it out for the group's currency. */
+    @field:Pattern(regexp = "^[A-Za-z]{3}$", message = "Currency must be a 3-letter code.")
+    val currency: String? = null,
     @field:NotNull(message = "Payer ID is required.")
     val payerId: UUID,
     @field:NotNull(message = "Expense date is required.")
@@ -59,7 +64,12 @@ data class ExpenseDetailDTO(
     val groupId: UUID,
     val payerId: UUID,
     val title: String,
-    val amount: Long,
+    val originalAmount: Long,
+    val originalCurrency: String,
+    val groupAmount: Long,
+    val groupCurrency: String,
+    val exchangeRate: BigDecimal,
+    val rateDate: LocalDate,
     val splitType: SplitType,
     val category: String?,
     val expenseDate: LocalDate,
@@ -73,13 +83,15 @@ data class ExpenseDetailDTO(
 )
 
 /**
- * One person's share: [groupAmount] in the group's currency, and [targetAmount] in their own
- * ([targetCurrency]) at the [exchangeRate] saved with the expense. Both are in minor units.
+ * One person's share: [originalAmount] in the expense's original currency, [groupAmount] in the
+ * group's currency, and [targetAmount] in their own ([targetCurrency]) at the [exchangeRate] saved
+ * with the expense. All are in minor units.
  */
 data class ExpenseSplitDTO(
     val id: UUID,
     val userId: UUID,
     val displayName: String,
+    val originalAmount: Long,
     val groupAmount: Long,
     val targetAmount: Long,
     val targetCurrency: String,
@@ -92,7 +104,12 @@ fun Expense.toDetailDTO(splits: List<ExpenseSplit>): ExpenseDetailDTO =
         groupId = this.group.id,
         payerId = this.payer.id,
         title = this.title,
-        amount = this.amount,
+        originalAmount = this.originalAmount,
+        originalCurrency = this.originalCurrency,
+        groupAmount = this.amount,
+        groupCurrency = this.group.currency,
+        exchangeRate = this.exchangeRate,
+        rateDate = this.rateDate,
         splitType = this.splitType,
         category = this.category,
         expenseDate = this.expenseDate,
@@ -110,6 +127,7 @@ fun ExpenseSplit.toDTO(): ExpenseSplitDTO =
         id = this.id,
         userId = this.user.id,
         displayName = this.user.displayName,
+        originalAmount = this.originalAmount,
         groupAmount = this.amount,
         targetAmount = this.targetAmount(),
         targetCurrency = this.targetCurrency,
@@ -126,7 +144,10 @@ data class ExpenseSummaryDTO(
     val title: String,
     val category: String?,
     val expenseDate: LocalDate,
-    val amount: Long,
+    val originalAmount: Long,
+    val originalCurrency: String,
+    val groupAmount: Long,
+    val groupCurrency: String,
     val splitType: SplitType,
     val notes: String?,
     val yourShare: Long,
@@ -150,7 +171,10 @@ fun Expense.toSummaryDTO(split: ExpenseSplit?): ExpenseSummaryDTO {
         title = this.title,
         category = this.category,
         expenseDate = this.expenseDate,
-        amount = this.amount,
+        originalAmount = this.originalAmount,
+        originalCurrency = this.originalCurrency,
+        groupAmount = this.amount,
+        groupCurrency = this.group.currency,
         splitType = this.splitType,
         notes = this.notes,
         yourShare = shareAmount,

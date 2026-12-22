@@ -245,20 +245,22 @@ class GroupLockIntegrationTest : ApiSecurityTestBase() {
         val expenseId = UUID.randomUUID()
         connection.execute(
             """
-            INSERT INTO expenses (id, group_id, payer_id, title, amount, split_type, created_by)
-            VALUES (?, ?, ?, 'Dinner', ?, 'EQUAL', ?)
+            INSERT INTO expenses (id, group_id, payer_id, title, amount, split_type, created_by,
+                                  original_currency, original_amount, exchange_rate, rate_date)
+            VALUES (?, ?, ?, 'Dinner', ?, 'EQUAL', ?, 'USD', ?, 1, CURRENT_DATE)
             """.trimIndent(),
             expenseId,
             group.id,
             payer.id,
             participants.size * 500L,
             payer.id,
+            participants.size * 500L,
         )
         participants.forEach {
             connection.execute(
                 """
-                INSERT INTO expense_splits (id, expense_id, user_id, amount, target_currency, exchange_rate)
-                VALUES (?, ?, ?, 500, 'USD', 1)
+                INSERT INTO expense_splits (id, expense_id, user_id, amount, target_currency, exchange_rate, original_amount)
+                VALUES (?, ?, ?, 500, 'USD', 1, 500)
                 """.trimIndent(),
                 UUID.randomUUID(),
                 expenseId,

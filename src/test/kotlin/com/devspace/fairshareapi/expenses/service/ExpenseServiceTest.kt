@@ -71,6 +71,7 @@ class ExpenseServiceTest {
             )
         whenever(userService.getAuthenticatedUser()).thenReturn(owner)
         whenever(groupService.isActiveMember(any(), eq(owner.id))).thenReturn(true)
+        whenever(groupService.internalGetGroupCurrency(any())).thenReturn("USD")
     }
 
     @Test

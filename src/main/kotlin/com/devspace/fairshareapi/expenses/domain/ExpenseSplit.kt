@@ -25,6 +25,9 @@ class ExpenseSplit(
     var amount: Long,
     @Column(nullable = false, length = 3)
     var targetCurrency: String,
-    @Column(nullable = false, precision = 19, scale = 6)
+    @Column(nullable = false, precision = 24, scale = 10)
     var exchangeRate: BigDecimal,
+    // The share in the expense's original currency; [amount] is in the group's
+    @Column(nullable = false)
+    var originalAmount: Long = amount,
 ) : BaseEntity()
