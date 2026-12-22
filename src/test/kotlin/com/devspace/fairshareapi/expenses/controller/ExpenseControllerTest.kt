@@ -10,6 +10,7 @@ import com.devspace.fairshareapi.users.service.IdentitySyncService
 import org.junit.jupiter.api.Test
 import org.mockito.kotlin.any
 import org.mockito.kotlin.eq
+import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc
@@ -24,6 +25,7 @@ import org.springframework.security.config.annotation.web.configuration.EnableWe
 import org.springframework.security.web.SecurityFilterChain
 import org.springframework.test.context.bean.override.mockito.MockitoBean
 import org.springframework.test.web.servlet.MockMvc
+import org.springframework.test.web.servlet.delete
 import org.springframework.test.web.servlet.get
 import org.springframework.test.web.servlet.post
 import java.time.Instant
@@ -153,6 +155,18 @@ class ExpenseControllerTest {
                 status { isBadRequest() }
                 jsonPath("$.error.code") { value("BUSINESS_RULE_VIOLATION") }
             }
+    }
+
+    @Test
+    fun `DELETE expense returns 204 and calls the service`() {
+        val groupId = UUID.randomUUID()
+        val expenseId = UUID.randomUUID()
+
+        mockMvc
+            .delete("/api/v1/groups/$groupId/expenses/$expenseId")
+            .andExpect { status { isNoContent() } }
+
+        verify(expenseService).deleteExpense(groupId, expenseId)
     }
 
     @Test

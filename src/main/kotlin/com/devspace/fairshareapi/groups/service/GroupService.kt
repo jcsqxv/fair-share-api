@@ -297,6 +297,11 @@ class GroupService(
     internal fun internalGetActiveGroupMembers(groupId: UUID): List<GroupMember> =
         groupMemberRepository.findAllWithUserByGroupIdAndStatus(groupId, MemberStatus.ACTIVE)
 
+    internal fun internalGetActiveMember(
+        groupId: UUID,
+        userId: UUID,
+    ): GroupMember? = groupMemberRepository.findByGroupIdAndUserIdAndStatus(groupId, userId, MemberStatus.ACTIVE)
+
     internal fun isActiveMember(
         groupId: UUID,
         userId: UUID,
