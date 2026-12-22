@@ -38,7 +38,6 @@ import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 import java.time.Instant
-import java.util.Optional
 
 class GroupServiceTest {
     private val groupRepository: GroupRepository = mock()
@@ -284,9 +283,9 @@ class GroupServiceTest {
             groupMemberRepository.findAllWithUserByGroupIdAndStatus(eq(group.id), anyOrNull()),
         ).thenReturn(listOf(newMember))
         whenever(
-            groupMemberRepository.findByGroupIdAndUserIdAndStatus(eq(group.id), eq(owner.id), anyOrNull()),
-        ).thenReturn(newMember)
-        whenever(groupRepository.findById(group.id)).thenReturn(Optional.of(group))
+            groupMemberRepository.findRoleByGroupIdAndUserIdAndStatus(eq(group.id), eq(owner.id), anyOrNull()),
+        ).thenReturn(newMember.role)
+        whenever(groupRepository.findByIdForUpdate(group.id)).thenReturn(group)
         whenever(groupRepository.save(any<Group>())).thenAnswer { it.arguments[0] as Group }
         whenever(groupMemberRepository.save(any<GroupMember>())).thenAnswer { it.arguments[0] as GroupMember }
 
@@ -304,9 +303,9 @@ class GroupServiceTest {
             groupMemberRepository.findAllWithUserByGroupIdAndStatus(eq(group.id), anyOrNull()),
         ).thenReturn(listOf(newMember))
         whenever(
-            groupMemberRepository.findByGroupIdAndUserIdAndStatus(eq(group.id), eq(owner.id), anyOrNull()),
-        ).thenReturn(newMember)
-        whenever(groupRepository.findById(group.id)).thenReturn(Optional.of(group))
+            groupMemberRepository.findRoleByGroupIdAndUserIdAndStatus(eq(group.id), eq(owner.id), anyOrNull()),
+        ).thenReturn(newMember.role)
+        whenever(groupRepository.findByIdForUpdate(group.id)).thenReturn(group)
 
         assertThrows<UnauthorizedException> {
             service.archiveGroup(group.id)
@@ -321,9 +320,9 @@ class GroupServiceTest {
             groupMemberRepository.findAllWithUserByGroupIdAndStatus(eq(group.id), anyOrNull()),
         ).thenReturn(listOf(newMember))
         whenever(
-            groupMemberRepository.findByGroupIdAndUserIdAndStatus(eq(group.id), eq(owner.id), anyOrNull()),
-        ).thenReturn(newMember)
-        whenever(groupRepository.findById(group.id)).thenReturn(Optional.of(group))
+            groupMemberRepository.findRoleByGroupIdAndUserIdAndStatus(eq(group.id), eq(owner.id), anyOrNull()),
+        ).thenReturn(newMember.role)
+        whenever(groupRepository.findByIdForUpdate(group.id)).thenReturn(group)
 
         assertThrows<ArchivedGroupException> {
             service.archiveGroup(group.id)
@@ -338,9 +337,9 @@ class GroupServiceTest {
             groupMemberRepository.findAllWithUserByGroupIdAndStatus(eq(group.id), anyOrNull()),
         ).thenReturn(listOf(newMember))
         whenever(
-            groupMemberRepository.findByGroupIdAndUserIdAndStatus(eq(group.id), eq(owner.id), anyOrNull()),
-        ).thenReturn(newMember)
-        whenever(groupRepository.findById(group.id)).thenReturn(Optional.of(group))
+            groupMemberRepository.findRoleByGroupIdAndUserIdAndStatus(eq(group.id), eq(owner.id), anyOrNull()),
+        ).thenReturn(newMember.role)
+        whenever(groupRepository.findByIdForUpdate(group.id)).thenReturn(group)
         whenever(groupRepository.save(any<Group>())).thenAnswer { it.arguments[0] as Group }
         whenever(groupMemberRepository.save(any<GroupMember>())).thenAnswer { it.arguments[0] as GroupMember }
 
@@ -358,9 +357,9 @@ class GroupServiceTest {
             groupMemberRepository.findAllWithUserByGroupIdAndStatus(eq(group.id), anyOrNull()),
         ).thenReturn(listOf(newMember))
         whenever(
-            groupMemberRepository.findByGroupIdAndUserIdAndStatus(eq(group.id), eq(owner.id), anyOrNull()),
-        ).thenReturn(newMember)
-        whenever(groupRepository.findById(group.id)).thenReturn(Optional.of(group))
+            groupMemberRepository.findRoleByGroupIdAndUserIdAndStatus(eq(group.id), eq(owner.id), anyOrNull()),
+        ).thenReturn(newMember.role)
+        whenever(groupRepository.findByIdForUpdate(group.id)).thenReturn(group)
 
         assertThrows<UnauthorizedException> {
             service.reactivateGroup(group.id)
@@ -375,9 +374,9 @@ class GroupServiceTest {
             groupMemberRepository.findAllWithUserByGroupIdAndStatus(eq(group.id), anyOrNull()),
         ).thenReturn(listOf(newMember))
         whenever(
-            groupMemberRepository.findByGroupIdAndUserIdAndStatus(eq(group.id), eq(owner.id), anyOrNull()),
-        ).thenReturn(newMember)
-        whenever(groupRepository.findById(group.id)).thenReturn(Optional.of(group))
+            groupMemberRepository.findRoleByGroupIdAndUserIdAndStatus(eq(group.id), eq(owner.id), anyOrNull()),
+        ).thenReturn(newMember.role)
+        whenever(groupRepository.findByIdForUpdate(group.id)).thenReturn(group)
 
         assertThrows<BusinessRuleException> {
             service.reactivateGroup(group.id)
@@ -420,7 +419,11 @@ class GroupServiceTest {
         val targetUser = buildUser()
         val targetMember = buildGroupMember(group, MemberRole.MEMBER, targetUser)
 
-        whenever(groupRepository.findById(group.id)).thenReturn(Optional.of(group))
+        whenever(groupRepository.findByIdForUpdate(group.id)).thenReturn(group)
+        whenever(groupMemberRepository.findRoleByGroupIdAndUserIdAndStatus(group.id, owner.id, MemberStatus.ACTIVE))
+            .thenReturn(caller.role)
+        whenever(groupMemberRepository.existsByGroupIdAndUserIdAndStatus(group.id, owner.id, MemberStatus.ACTIVE))
+            .thenReturn(true)
         whenever(groupMemberRepository.findAllWithUserByGroupIdAndStatus(eq(group.id), eq(MemberStatus.ACTIVE)))
             .thenReturn(listOf(caller, targetMember))
         whenever(groupMemberRepository.save(any<GroupMember>())).thenAnswer { it.arguments[0] as GroupMember }
@@ -449,7 +452,11 @@ class GroupServiceTest {
         val targetUser = buildUser()
         val targetMember = buildGroupMember(group, MemberRole.ADMIN, targetUser)
 
-        whenever(groupRepository.findById(group.id)).thenReturn(Optional.of(group))
+        whenever(groupRepository.findByIdForUpdate(group.id)).thenReturn(group)
+        whenever(groupMemberRepository.findRoleByGroupIdAndUserIdAndStatus(group.id, owner.id, MemberStatus.ACTIVE))
+            .thenReturn(caller.role)
+        whenever(groupMemberRepository.existsByGroupIdAndUserIdAndStatus(group.id, owner.id, MemberStatus.ACTIVE))
+            .thenReturn(true)
         whenever(groupMemberRepository.findAllWithUserByGroupIdAndStatus(eq(group.id), eq(MemberStatus.ACTIVE)))
             .thenReturn(listOf(caller, targetMember))
         whenever(groupMemberRepository.save(any<GroupMember>())).thenAnswer { it.arguments[0] as GroupMember }
@@ -476,7 +483,11 @@ class GroupServiceTest {
         val group = buildGroup()
         val caller = buildGroupMember(group, MemberRole.ADMIN, owner)
 
-        whenever(groupRepository.findById(group.id)).thenReturn(Optional.of(group))
+        whenever(groupRepository.findByIdForUpdate(group.id)).thenReturn(group)
+        whenever(groupMemberRepository.findRoleByGroupIdAndUserIdAndStatus(group.id, owner.id, MemberStatus.ACTIVE))
+            .thenReturn(caller.role)
+        whenever(groupMemberRepository.existsByGroupIdAndUserIdAndStatus(group.id, owner.id, MemberStatus.ACTIVE))
+            .thenReturn(true)
         whenever(groupMemberRepository.findAllWithUserByGroupIdAndStatus(eq(group.id), eq(MemberStatus.ACTIVE)))
             .thenReturn(listOf(caller))
 
@@ -496,7 +507,11 @@ class GroupServiceTest {
         val caller = buildGroupMember(group, MemberRole.ADMIN, owner)
         val targetUser = buildUser()
 
-        whenever(groupRepository.findById(group.id)).thenReturn(Optional.of(group))
+        whenever(groupRepository.findByIdForUpdate(group.id)).thenReturn(group)
+        whenever(groupMemberRepository.findRoleByGroupIdAndUserIdAndStatus(group.id, owner.id, MemberStatus.ACTIVE))
+            .thenReturn(caller.role)
+        whenever(groupMemberRepository.existsByGroupIdAndUserIdAndStatus(group.id, owner.id, MemberStatus.ACTIVE))
+            .thenReturn(true)
         whenever(groupMemberRepository.findAllWithUserByGroupIdAndStatus(eq(group.id), eq(MemberStatus.ACTIVE)))
             .thenReturn(listOf(caller))
 
@@ -515,7 +530,11 @@ class GroupServiceTest {
         val caller = buildGroupMember(group, MemberRole.MEMBER, owner)
         val targetUser = buildUser()
 
-        whenever(groupRepository.findById(group.id)).thenReturn(Optional.of(group))
+        whenever(groupRepository.findByIdForUpdate(group.id)).thenReturn(group)
+        whenever(groupMemberRepository.findRoleByGroupIdAndUserIdAndStatus(group.id, owner.id, MemberStatus.ACTIVE))
+            .thenReturn(caller.role)
+        whenever(groupMemberRepository.existsByGroupIdAndUserIdAndStatus(group.id, owner.id, MemberStatus.ACTIVE))
+            .thenReturn(true)
         whenever(groupMemberRepository.findAllWithUserByGroupIdAndStatus(eq(group.id), eq(MemberStatus.ACTIVE)))
             .thenReturn(listOf(caller))
 
@@ -532,7 +551,11 @@ class GroupServiceTest {
         val targetUser = buildUser()
         val targetMember = buildGroupMember(group, MemberRole.MEMBER, targetUser)
 
-        whenever(groupRepository.findById(group.id)).thenReturn(Optional.of(group))
+        whenever(groupRepository.findByIdForUpdate(group.id)).thenReturn(group)
+        whenever(groupMemberRepository.findRoleByGroupIdAndUserIdAndStatus(group.id, owner.id, MemberStatus.ACTIVE))
+            .thenReturn(caller.role)
+        whenever(groupMemberRepository.existsByGroupIdAndUserIdAndStatus(group.id, owner.id, MemberStatus.ACTIVE))
+            .thenReturn(true)
         whenever(groupMemberRepository.findAllWithUserByGroupIdAndStatus(eq(group.id), eq(MemberStatus.ACTIVE)))
             .thenReturn(listOf(caller, targetMember))
         whenever(balanceService.getDerivedBalance(any(), any())).thenReturn(0L)
@@ -551,7 +574,11 @@ class GroupServiceTest {
         val targetUser = buildUser()
         val targetMember = buildGroupMember(group, MemberRole.MEMBER, targetUser)
 
-        whenever(groupRepository.findById(group.id)).thenReturn(Optional.of(group))
+        whenever(groupRepository.findByIdForUpdate(group.id)).thenReturn(group)
+        whenever(groupMemberRepository.findRoleByGroupIdAndUserIdAndStatus(group.id, owner.id, MemberStatus.ACTIVE))
+            .thenReturn(caller.role)
+        whenever(groupMemberRepository.existsByGroupIdAndUserIdAndStatus(group.id, owner.id, MemberStatus.ACTIVE))
+            .thenReturn(true)
         whenever(groupMemberRepository.findAllWithUserByGroupIdAndStatus(eq(group.id), eq(MemberStatus.ACTIVE)))
             .thenReturn(listOf(caller, targetMember))
         whenever(balanceService.getDerivedBalance(any(), any())).thenReturn(100L)
@@ -567,7 +594,11 @@ class GroupServiceTest {
         val group = buildGroup()
         val caller = buildGroupMember(group, MemberRole.ADMIN, owner)
 
-        whenever(groupRepository.findById(group.id)).thenReturn(Optional.of(group))
+        whenever(groupRepository.findByIdForUpdate(group.id)).thenReturn(group)
+        whenever(groupMemberRepository.findRoleByGroupIdAndUserIdAndStatus(group.id, owner.id, MemberStatus.ACTIVE))
+            .thenReturn(caller.role)
+        whenever(groupMemberRepository.existsByGroupIdAndUserIdAndStatus(group.id, owner.id, MemberStatus.ACTIVE))
+            .thenReturn(true)
         whenever(groupMemberRepository.findAllWithUserByGroupIdAndStatus(eq(group.id), eq(MemberStatus.ACTIVE)))
             .thenReturn(listOf(caller))
 
@@ -582,7 +613,11 @@ class GroupServiceTest {
         val caller = buildGroupMember(group, MemberRole.MEMBER, owner)
         val adminMember = buildGroupMember(group, MemberRole.ADMIN, buildUser())
 
-        whenever(groupRepository.findById(group.id)).thenReturn(Optional.of(group))
+        whenever(groupRepository.findByIdForUpdate(group.id)).thenReturn(group)
+        whenever(groupMemberRepository.findRoleByGroupIdAndUserIdAndStatus(group.id, owner.id, MemberStatus.ACTIVE))
+            .thenReturn(caller.role)
+        whenever(groupMemberRepository.existsByGroupIdAndUserIdAndStatus(group.id, owner.id, MemberStatus.ACTIVE))
+            .thenReturn(true)
         whenever(groupMemberRepository.findAllWithUserByGroupIdAndStatus(eq(group.id), eq(MemberStatus.ACTIVE)))
             .thenReturn(listOf(caller, adminMember))
         whenever(balanceService.getDerivedBalance(any(), any())).thenReturn(0L)

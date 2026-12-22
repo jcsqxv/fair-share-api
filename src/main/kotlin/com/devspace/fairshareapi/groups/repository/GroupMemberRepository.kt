@@ -1,6 +1,7 @@
 package com.devspace.fairshareapi.groups.repository
 
 import com.devspace.fairshareapi.groups.domain.GroupMember
+import com.devspace.fairshareapi.groups.domain.MemberRole
 import com.devspace.fairshareapi.groups.domain.MemberStatus
 import org.springframework.data.jpa.repository.JpaRepository
 import org.springframework.data.jpa.repository.Query
@@ -12,6 +13,15 @@ interface GroupMemberRepository : JpaRepository<GroupMember, UUID> {
         groupId: UUID,
         userId: UUID,
     ): GroupMember?
+
+    // Only the role, not the member: a member loaded here would be reused, unchanged, by later queries in the
+    // same transaction, hiding changes that committed while it waited for the group's lock
+    @Query("SELECT m.role FROM GroupMember m WHERE m.group.id = :groupId AND m.user.id = :userId AND m.status = :status")
+    fun findRoleByGroupIdAndUserIdAndStatus(
+        @Param("groupId") groupId: UUID,
+        @Param("userId") userId: UUID,
+        @Param("status") status: MemberStatus,
+    ): MemberRole?
 
     fun findByGroupIdAndUserIdAndStatus(
         groupId: UUID,

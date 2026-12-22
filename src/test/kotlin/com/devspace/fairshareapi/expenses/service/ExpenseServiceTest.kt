@@ -91,7 +91,7 @@ class ExpenseServiceTest {
         assertThrows<UnauthorizedException> {
             service.createExpense(group.id, request)
         }
-        verify(groupService, never()).internalGetGroupAndValidateStatus(any(), any())
+        verify(groupService, never()).internalLockGroup(any())
         verify(expenseRepository, never()).save(any())
     }
 
@@ -102,7 +102,7 @@ class ExpenseServiceTest {
         val m1 = buildGroupMember(group, member1)
         val m2 = buildGroupMember(group, member2)
 
-        whenever(groupService.internalGetGroupAndValidateStatus(group.id)).thenReturn(group)
+        whenever(groupService.internalLockGroup(group.id)).thenReturn(group)
         whenever(groupService.internalGetActiveGroupMembers(group.id))
             .thenReturn(listOf(mOwner, m1, m2))
 
@@ -161,7 +161,7 @@ class ExpenseServiceTest {
         val mOwner = buildGroupMember(group, owner)
         val m1 = buildGroupMember(group, member1)
 
-        whenever(groupService.internalGetGroupAndValidateStatus(group.id)).thenReturn(group)
+        whenever(groupService.internalLockGroup(group.id)).thenReturn(group)
         whenever(groupService.internalGetActiveGroupMembers(group.id))
             .thenReturn(listOf(mOwner, m1))
 
@@ -195,7 +195,7 @@ class ExpenseServiceTest {
         val mOwner = buildGroupMember(group, owner)
         val m1 = buildGroupMember(group, member1)
 
-        whenever(groupService.internalGetGroupAndValidateStatus(group.id)).thenReturn(group)
+        whenever(groupService.internalLockGroup(group.id)).thenReturn(group)
         whenever(groupService.internalGetActiveGroupMembers(group.id))
             .thenReturn(listOf(mOwner, m1))
         whenever(expenseRepository.save(any<Expense>())).thenAnswer { it.arguments[0] as Expense }
@@ -222,7 +222,7 @@ class ExpenseServiceTest {
     @Test
     fun `createExpense throws ArchivedGroupException for archived group`() {
         val group = buildGroup(status = GroupStatus.ARCHIVED)
-        whenever(groupService.internalGetGroupAndValidateStatus(group.id)).thenThrow(ArchivedGroupException(group.id))
+        whenever(groupService.internalLockGroup(group.id)).thenReturn(group)
 
         val request =
             CreateExpenseRequest(
@@ -242,7 +242,7 @@ class ExpenseServiceTest {
     @Test
     fun `createExpense throws BusinessRuleException when expenseDate is too far in future`() {
         val group = buildGroup()
-        whenever(groupService.internalGetGroupAndValidateStatus(group.id)).thenReturn(group)
+        whenever(groupService.internalLockGroup(group.id)).thenReturn(group)
         whenever(groupService.internalGetActiveGroupMembers(group.id)).thenReturn(emptyList())
 
         val request =
@@ -265,7 +265,7 @@ class ExpenseServiceTest {
         val group = buildGroup()
         val m1 = buildGroupMember(group, member1)
 
-        whenever(groupService.internalGetGroupAndValidateStatus(group.id)).thenReturn(group)
+        whenever(groupService.internalLockGroup(group.id)).thenReturn(group)
         whenever(groupService.internalGetActiveGroupMembers(group.id)).thenReturn(listOf(m1))
 
         val request =
@@ -290,7 +290,7 @@ class ExpenseServiceTest {
         val group = buildGroup()
         val mOwner = buildGroupMember(group, owner)
 
-        whenever(groupService.internalGetGroupAndValidateStatus(group.id)).thenReturn(group)
+        whenever(groupService.internalLockGroup(group.id)).thenReturn(group)
         whenever(groupService.internalGetActiveGroupMembers(group.id)).thenReturn(listOf(mOwner))
 
         val request =
@@ -314,11 +314,12 @@ class ExpenseServiceTest {
     fun `deleteExpense rejects a caller who is not an active member before looking up the expense`() {
         val group = buildGroup()
         whenever(userService.getAuthenticatedUserId()).thenReturn(owner.id)
-        whenever(groupService.internalGetActiveMember(group.id, owner.id)).thenReturn(null)
+        whenever(groupService.isActiveMember(group.id, owner.id)).thenReturn(false)
 
         assertThrows<UnauthorizedException> { service.deleteExpense(group.id, UUID.randomUUID()) }
 
-        verify(expenseRepository, never()).findByIdAndGroupIdForUpdate(any(), any())
+        verify(groupService, never()).internalLockGroup(any())
+        verify(expenseRepository, never()).findByIdAndGroupId(any(), any())
     }
 
     @Test
@@ -327,7 +328,8 @@ class ExpenseServiceTest {
         val expense = buildExpense(group, payer = member1, createdBy = member1)
         whenever(userService.getAuthenticatedUserId()).thenReturn(owner.id)
         whenever(groupService.internalGetActiveMember(group.id, owner.id)).thenReturn(buildGroupMember(group, owner))
-        whenever(expenseRepository.findByIdAndGroupIdForUpdate(expense.id, group.id)).thenReturn(expense)
+        whenever(groupService.internalLockGroup(group.id)).thenReturn(group)
+        whenever(expenseRepository.findByIdAndGroupId(expense.id, group.id)).thenReturn(expense)
 
         assertThrows<UnauthorizedException> { service.deleteExpense(group.id, expense.id) }
 
@@ -345,7 +347,8 @@ class ExpenseServiceTest {
             }
         whenever(userService.getAuthenticatedUserId()).thenReturn(owner.id)
         whenever(groupService.internalGetActiveMember(group.id, owner.id)).thenReturn(buildGroupMember(group, owner))
-        whenever(expenseRepository.findByIdAndGroupIdForUpdate(expense.id, group.id)).thenReturn(expense)
+        whenever(groupService.internalLockGroup(group.id)).thenReturn(group)
+        whenever(expenseRepository.findByIdAndGroupId(expense.id, group.id)).thenReturn(expense)
         whenever(expenseSplitRepository.findAllWithUserByExpenseId(expense.id)).thenReturn(splits)
         // member1 has left, so only the owner is still active
         whenever(groupService.internalGetActiveGroupMembers(group.id)).thenReturn(listOf(buildGroupMember(group, owner)))
