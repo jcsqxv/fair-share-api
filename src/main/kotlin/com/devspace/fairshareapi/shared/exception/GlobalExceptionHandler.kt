@@ -1,28 +1,160 @@
 package com.devspace.fairshareapi.shared.exception
 
 import org.slf4j.LoggerFactory
+import org.springframework.beans.TypeMismatchException
+import org.springframework.http.HttpHeaders
 import org.springframework.http.HttpStatus
+import org.springframework.http.HttpStatusCode
 import org.springframework.http.ResponseEntity
+import org.springframework.http.converter.HttpMessageNotReadableException
 import org.springframework.security.authorization.AuthorizationDeniedException
 import org.springframework.web.bind.MethodArgumentNotValidException
+import org.springframework.web.bind.MissingServletRequestParameterException
 import org.springframework.web.bind.annotation.ExceptionHandler
 import org.springframework.web.bind.annotation.RestControllerAdvice
+import org.springframework.web.context.request.WebRequest
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException
+import org.springframework.web.multipart.MaxUploadSizeExceededException
+import org.springframework.web.multipart.support.MissingServletRequestPartException
+import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler
 
+/**
+ * Turns every error into `{"error": {code, message, details}}`. Errors Spring raises before a controller
+ * runs (an unreadable body, an unknown path, a wrong method) come through [ResponseEntityExceptionHandler],
+ * which gives each its proper 4xx status instead of leaving it to the 500 catch-all (FS-063).
+ */
 @RestControllerAdvice
-class GlobalExceptionHandler {
-    private val logger = LoggerFactory.getLogger(this::class.java)
+class GlobalExceptionHandler : ResponseEntityExceptionHandler() {
+    private val log = LoggerFactory.getLogger(this::class.java)
 
-    @ExceptionHandler(MethodArgumentNotValidException::class)
-    fun handleValidationException(ex: MethodArgumentNotValidException): ResponseEntity<ErrorResponse> {
+    override fun handleMethodArgumentNotValid(
+        ex: MethodArgumentNotValidException,
+        headers: HttpHeaders,
+        status: HttpStatusCode,
+        request: WebRequest,
+    ): ResponseEntity<Any>? {
         val details =
             ex.bindingResult.fieldErrors.map {
                 ErrorDetail(field = it.field, message = it.defaultMessage ?: "Invalid value")
             }
-        return ResponseEntity.badRequest().body(
+        return validationError(ex, headers, details)
+    }
+
+    override fun handleHttpMessageNotReadable(
+        ex: HttpMessageNotReadableException,
+        headers: HttpHeaders,
+        status: HttpStatusCode,
+        request: WebRequest,
+    ): ResponseEntity<Any>? {
+        val detail = UnreadableBody.describe(ex)
+        if (detail == null) {
+            logClientError(HttpStatus.BAD_REQUEST, ex, "body is missing or is not valid JSON")
+            return ResponseEntity.badRequest().headers(headers).body(
+                ErrorResponse(ErrorBody(code = "VALIDATION_ERROR", message = UnreadableBody.NOT_JSON)),
+            )
+        }
+        return validationError(ex, headers, listOf(detail))
+    }
+
+    override fun handleMissingServletRequestParameter(
+        ex: MissingServletRequestParameterException,
+        headers: HttpHeaders,
+        status: HttpStatusCode,
+        request: WebRequest,
+    ): ResponseEntity<Any>? = validationError(ex, headers, listOf(ErrorDetail(ex.parameterName, UnreadableBody.REQUIRED)))
+
+    override fun handleMissingServletRequestPart(
+        ex: MissingServletRequestPartException,
+        headers: HttpHeaders,
+        status: HttpStatusCode,
+        request: WebRequest,
+    ): ResponseEntity<Any>? = validationError(ex, headers, listOf(ErrorDetail(ex.requestPartName, UnreadableBody.REQUIRED)))
+
+    override fun handleTypeMismatch(
+        ex: TypeMismatchException,
+        headers: HttpHeaders,
+        status: HttpStatusCode,
+        request: WebRequest,
+    ): ResponseEntity<Any>? {
+        val name = (ex as? MethodArgumentTypeMismatchException)?.name ?: ex.propertyName ?: "value"
+        logClientError(HttpStatus.BAD_REQUEST, ex, "invalid value for '$name'")
+        return ResponseEntity.badRequest().headers(headers).body(
+            ErrorResponse(ErrorBody(code = "BAD_REQUEST", message = "Invalid value for parameter '$name'")),
+        )
+    }
+
+    override fun handleMaxUploadSizeExceededException(
+        ex: MaxUploadSizeExceededException,
+        headers: HttpHeaders,
+        status: HttpStatusCode,
+        request: WebRequest,
+    ): ResponseEntity<Any>? {
+        logClientError(HttpStatus.CONTENT_TOO_LARGE, ex, "upload over ${ex.maxUploadSize} bytes")
+        return ResponseEntity.status(HttpStatus.CONTENT_TOO_LARGE).headers(headers).body(
+            ErrorResponse(ErrorBody(code = "FILE_TOO_LARGE", message = FileTooLargeException().message ?: "File too large")),
+        )
+    }
+
+    /** Every other error Spring raises itself: keep its status and headers (such as `Allow` on a 405). */
+    override fun handleExceptionInternal(
+        ex: Exception,
+        body: Any?,
+        headers: HttpHeaders,
+        statusCode: HttpStatusCode,
+        request: WebRequest,
+    ): ResponseEntity<Any>? {
+        if (statusCode.is5xxServerError) {
+            log.error("Request failed: ${ex.message}", ex)
+        } else {
+            logClientError(statusCode, ex, ex.message ?: "")
+        }
+        // The client accepts no format we can write an error in
+        if (statusCode.value() == HttpStatus.NOT_ACCEPTABLE.value()) {
+            return ResponseEntity.status(statusCode).headers(headers).build()
+        }
+        val (code, message) = describeStatus(statusCode)
+        return ResponseEntity.status(statusCode).headers(headers).body(ErrorResponse(ErrorBody(code = code, message = message)))
+    }
+
+    private fun validationError(
+        ex: Exception,
+        headers: HttpHeaders,
+        details: List<ErrorDetail>,
+    ): ResponseEntity<Any> {
+        logClientError(HttpStatus.BAD_REQUEST, ex, "invalid ${details.joinToString { it.field ?: "" }}")
+        return ResponseEntity.badRequest().headers(headers).body(
             ErrorResponse(ErrorBody(code = "VALIDATION_ERROR", message = "Validation failed", details = details)),
         )
     }
+
+    /** The caller's mistake: a warning without a stack trace, and never the request body. */
+    private fun logClientError(
+        status: HttpStatusCode,
+        ex: Exception,
+        reason: String,
+    ) {
+        log.warn("Client error {} ({}): {}", status.value(), ex.javaClass.simpleName, reason)
+    }
+
+    private fun describeStatus(status: HttpStatusCode): Pair<String, String> =
+        when (status.value()) {
+            404 -> {
+                "NOT_FOUND" to "No endpoint matches this path."
+            }
+
+            405 -> {
+                "METHOD_NOT_ALLOWED" to "This method is not allowed on this path."
+            }
+
+            415 -> {
+                "UNSUPPORTED_MEDIA_TYPE" to "This content type is not supported. Send application/json."
+            }
+
+            else -> {
+                val known = HttpStatus.resolve(status.value())
+                (known?.name ?: "ERROR") to (known?.reasonPhrase ?: "The request could not be handled.")
+            }
+        }
 
     @ExceptionHandler(
         InvalidTokenException::class,
@@ -63,12 +195,6 @@ class GlobalExceptionHandler {
             ErrorResponse(ErrorBody(code = ex.code, message = ex.message ?: "Bad Request")),
         )
 
-    @ExceptionHandler(MethodArgumentTypeMismatchException::class)
-    fun handleArgumentTypeException(ex: MethodArgumentTypeMismatchException): ResponseEntity<ErrorResponse> =
-        ResponseEntity.badRequest().body(
-            ErrorResponse(ErrorBody(code = "BAD_REQUEST", message = "Invalid value for parameter '${ex.name}'")),
-        )
-
     @ExceptionHandler(FileTooLargeException::class)
     fun handleFileTooLargeException(ex: FileTooLargeException): ResponseEntity<ErrorResponse> =
         ResponseEntity.status(HttpStatus.CONTENT_TOO_LARGE).body(
@@ -98,7 +224,7 @@ class GlobalExceptionHandler {
         StorageException::class,
     )
     fun handleGenericException(ex: Exception): ResponseEntity<ErrorResponse> {
-        logger.error("Unhandled exception: ${ex.message}", ex)
+        log.error("Unhandled exception: ${ex.message}", ex)
         return ResponseEntity.internalServerError().body(
             ErrorResponse(ErrorBody(code = "INTERNAL_SERVER_ERROR", message = "An unexpected error occurred")),
         )
