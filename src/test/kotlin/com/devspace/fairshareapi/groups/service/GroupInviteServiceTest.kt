@@ -16,6 +16,7 @@ import com.devspace.fairshareapi.shared.exception.InvalidInviteException
 import com.devspace.fairshareapi.shared.exception.InviteNotFoundException
 import com.devspace.fairshareapi.shared.exception.MemberAlreadyExistsException
 import com.devspace.fairshareapi.shared.exception.UnauthorizedException
+import com.devspace.fairshareapi.shared.storage.ImageUrls
 import com.devspace.fairshareapi.users.domain.User
 import com.devspace.fairshareapi.users.service.UserService
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -31,6 +32,7 @@ import org.mockito.junit.jupiter.MockitoExtension
 import org.mockito.kotlin.any
 import org.mockito.kotlin.anyOrNull
 import org.mockito.kotlin.eq
+import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.nullableArgumentCaptor
 import org.mockito.kotlin.verify
@@ -75,6 +77,7 @@ class GroupInviteServiceTest {
                 groupRepository,
                 auditLogService,
                 userService,
+                ImageUrls(mock()),
                 frontendUrl,
             )
 

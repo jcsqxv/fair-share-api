@@ -20,6 +20,7 @@ import com.devspace.fairshareapi.shared.exception.InvalidInviteException
 import com.devspace.fairshareapi.shared.exception.InviteNotFoundException
 import com.devspace.fairshareapi.shared.exception.MemberAlreadyExistsException
 import com.devspace.fairshareapi.shared.exception.UnauthorizedException
+import com.devspace.fairshareapi.shared.storage.ImageUrls
 import com.devspace.fairshareapi.users.dto.UserSummaryDTO
 import com.devspace.fairshareapi.users.service.UserService
 import org.springframework.beans.factory.annotation.Value
@@ -38,6 +39,7 @@ class GroupInviteService(
     private val groupRepository: GroupRepository,
     private val auditLogService: AuditLogService,
     private val userService: UserService,
+    private val imageUrls: ImageUrls,
     @Value($$"${app.frontend.url:http://localhost:3000}") private val frontendUrl: String,
 ) {
     private val secureRandom = SecureRandom()
@@ -166,7 +168,7 @@ class GroupInviteService(
             mapOf("userId" to user.id, "role" to member.role.name),
         )
 
-        return invite.group.toDetailDTO(existingActiveMembers + member)
+        return invite.group.toDetailDTO(existingActiveMembers + member, imageUrls)
     }
 
     // ─── Private Helpers ─────────────────────────────────────────────────────
@@ -234,7 +236,7 @@ class GroupInviteService(
             useCount = this.useCount,
             active = this.active,
             effectivelyActive = this.active && this.expiresAt.isAfter(now),
-            createdBy = UserSummaryDTO(this.createdBy.id, this.createdBy.displayName, this.createdBy.avatarUrl),
+            createdBy = UserSummaryDTO(this.createdBy, imageUrls.avatar(this.createdBy)),
             createdAt = this.createdAt,
         )
     }

@@ -93,7 +93,7 @@ class IdentitySyncService(
             User(
                 email = profile.email,
                 displayName = profile.displayName,
-                avatarUrl = profile.avatarUrl,
+                providerAvatarUrl = profile.avatarUrl,
                 profileLastUpdatedBy = providerName,
             )
 
@@ -127,19 +127,19 @@ class IdentitySyncService(
             dirty = true
         }
 
-        if (user.profileLastUpdatedBy != "USER") {
-            if (profile.displayName != user.displayName) {
-                user.displayName = profile.displayName
-                dirty = true
-            }
-            if (profile.avatarUrl != null && profile.avatarUrl != user.avatarUrl) {
-                user.avatarUrl = profile.avatarUrl
-                dirty = true
-            }
+        if (user.profileLastUpdatedBy != "USER" && profile.displayName != user.displayName) {
+            user.displayName = profile.displayName
+            dirty = true
         }
 
-        if (dirty) {
-            user.profileLastUpdatedBy = providerName
+        // The provider's picture has its own column, so it never overwrites an upload and is always current
+        val pictureChanged = profile.avatarUrl != null && profile.avatarUrl != user.providerAvatarUrl
+        if (pictureChanged) {
+            user.providerAvatarUrl = profile.avatarUrl
+        }
+
+        if (dirty || pictureChanged) {
+            if (dirty) user.profileLastUpdatedBy = providerName
             val saved = userRepository.save(user)
             logger.debug("Synced profile for user id={} from provider={}", saved.id, providerName)
             return saved
@@ -168,10 +168,17 @@ class IdentitySyncService(
         return JwtProfile(
             email = email,
             displayName = extractDisplayName(jwt, email),
-            avatarUrl = jwt.getClaimAsString("picture"),
+            avatarUrl = jwt.getClaimAsString("picture")?.takeIf(::isHttpsLink),
             emailVerified = isEmailVerified(jwt),
         )
     }
+
+    /** A provider picture is shown to other members, so only a plain https link of a sane length is kept. */
+    private fun isHttpsLink(value: String): Boolean =
+        value.length <= MAX_PICTURE_URL_LENGTH &&
+            runCatching { java.net.URI(value) }
+                .getOrNull()
+                ?.let { it.scheme.equals("https", ignoreCase = true) && !it.host.isNullOrBlank() } == true
 
     /** Only a JSON boolean `true` counts; a missing or malformed claim is unverified. */
     private fun isEmailVerified(jwt: Jwt): Boolean = jwt.getClaim<Any>("email_verified") == true
@@ -182,4 +189,8 @@ class IdentitySyncService(
         val avatarUrl: String?,
         val emailVerified: Boolean,
     )
+
+    private companion object {
+        const val MAX_PICTURE_URL_LENGTH = 512
+    }
 }

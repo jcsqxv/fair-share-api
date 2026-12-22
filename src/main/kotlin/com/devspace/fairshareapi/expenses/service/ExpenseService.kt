@@ -28,6 +28,7 @@ import com.devspace.fairshareapi.shared.exception.BusinessRuleException
 import com.devspace.fairshareapi.shared.exception.ExpenseNotFoundException
 import com.devspace.fairshareapi.shared.exception.SplitAmountMismatchException
 import com.devspace.fairshareapi.shared.exception.UnauthorizedException
+import com.devspace.fairshareapi.shared.storage.ImageUrls
 import com.devspace.fairshareapi.users.domain.User
 import com.devspace.fairshareapi.users.service.UserService
 import org.springframework.data.domain.Page
@@ -50,6 +51,7 @@ class ExpenseService(
     private val auditLogService: AuditLogService,
     private val notificationService: NotificationService,
     private val exchangeRateService: ExchangeRateService,
+    private val imageUrls: ImageUrls,
 ) {
     @Transactional
     fun createExpense(
@@ -89,7 +91,7 @@ class ExpenseService(
         dispatchAuditLog(expense)
         dispatchNotifications(expense, activeMembers)
 
-        return expense.toDetailDTO(splits)
+        return expense.toDetailDTO(splits, imageUrls.presigned(expense.receiptKey))
     }
 
     /**
@@ -182,7 +184,6 @@ class ExpenseService(
         expense.title = request.title.trim()
         expense.category = request.category?.trim()
         expense.notes = request.notes?.trim()
-        expense.receiptUrl = request.receiptUrl?.trim()
         expense.payer = payer
         expense.amount = converted.total
         expense.splitType = request.splitType
@@ -223,7 +224,7 @@ class ExpenseService(
             )
         }
 
-        return expense.toDetailDTO(splits)
+        return expense.toDetailDTO(splits, imageUrls.presigned(expense.receiptKey))
     }
 
     private fun Expense.auditSnapshot(splits: List<ExpenseSplit>): Map<String, Any?> =
@@ -374,7 +375,6 @@ class ExpenseService(
                 category = request.category?.trim(),
                 expenseDate = request.expenseDate,
                 notes = request.notes?.trim(),
-                receiptUrl = request.receiptUrl?.trim(),
                 createdBy = createdBy,
                 deletedAt = null,
                 originalCurrency = conversion.currency,
@@ -457,7 +457,10 @@ class ExpenseService(
             expenseRepository.findByIdAndGroupIdIncludingDeleted(expenseId, groupId)
                 ?: throw ExpenseNotFoundException(expenseId)
 
-        return expense.toDetailDTO(expenseSplitRepository.findAllWithUserByExpenseId(expenseId))
+        return expense.toDetailDTO(
+            expenseSplitRepository.findAllWithUserByExpenseId(expenseId),
+            imageUrls.presigned(expense.receiptKey),
+        )
     }
 
     @Transactional
@@ -594,7 +597,7 @@ class ExpenseService(
 
         val dtos =
             expensesPage.content.map { expense ->
-                expense.toSummaryDTO(splitMap[expense.id])
+                expense.toSummaryDTO(splitMap[expense.id], imageUrls.presigned(expense.receiptKey))
             }
 
         return PageImpl(dtos, sanitizedPageable, expensesPage.totalElements)
@@ -616,7 +619,6 @@ class ExpenseService(
             "splitType" to "split_type",
             "payerId" to "payer_id",
             "groupId" to "group_id",
-            "receiptUrl" to "receipt_url",
             "deletedAt" to "deleted_at",
         )
 

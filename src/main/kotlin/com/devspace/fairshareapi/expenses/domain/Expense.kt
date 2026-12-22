@@ -44,8 +44,9 @@ class Expense(
     var expenseDate: LocalDate = LocalDate.now(),
     @Column(columnDefinition = "TEXT")
     var notes: String?,
+    // The uploaded receipt's storage key; responses show a presigned link, never the key
     @Column(length = 255)
-    var receiptUrl: String?,
+    var receiptKey: String? = null,
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "created_by", nullable = false, updatable = false)
     val createdBy: User,

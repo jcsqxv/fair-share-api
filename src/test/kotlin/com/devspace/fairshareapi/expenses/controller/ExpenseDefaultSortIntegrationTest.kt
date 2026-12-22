@@ -73,7 +73,7 @@ class ExpenseDefaultSortIntegrationTest : ApiSecurityTestBase() {
                 category = null,
                 expenseDate = date,
                 notes = null,
-                receiptUrl = null,
+                receiptKey = null,
                 createdBy = member.user,
             ),
         )

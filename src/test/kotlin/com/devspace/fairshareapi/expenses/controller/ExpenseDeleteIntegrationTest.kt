@@ -332,7 +332,7 @@ class ExpenseDeleteIntegrationTest : ApiSecurityTestBase() {
                     category = null,
                     expenseDate = LocalDate.now(),
                     notes = null,
-                    receiptUrl = null,
+                    receiptKey = null,
                     createdBy = createdBy.user,
                 ),
             )

@@ -5,6 +5,7 @@ import com.devspace.fairshareapi.groups.domain.GroupMember
 import com.devspace.fairshareapi.groups.domain.GroupStatus
 import com.devspace.fairshareapi.groups.domain.MemberRole
 import com.devspace.fairshareapi.groups.domain.MemberStatus
+import com.devspace.fairshareapi.shared.storage.ImageUrls
 import com.devspace.fairshareapi.users.dto.UserSummaryDTO
 import jakarta.validation.constraints.Future
 import jakarta.validation.constraints.NotBlank
@@ -26,19 +27,21 @@ data class GroupDetailDTO(
     val updatedAt: Instant,
 )
 
-fun Group.toDetailDTO(activeMembers: List<GroupMember>) =
-    GroupDetailDTO(
-        id = this.id,
-        name = this.name,
-        description = this.description,
-        currency = this.currency,
-        status = this.status,
-        endDate = this.endDate,
-        activeMembers = activeMembers.map { it.toDTO() },
-        createdBy = UserSummaryDTO(this.createdBy),
-        createdAt = this.createdAt,
-        updatedAt = this.updatedAt,
-    )
+fun Group.toDetailDTO(
+    activeMembers: List<GroupMember>,
+    imageUrls: ImageUrls,
+) = GroupDetailDTO(
+    id = this.id,
+    name = this.name,
+    description = this.description,
+    currency = this.currency,
+    status = this.status,
+    endDate = this.endDate,
+    activeMembers = activeMembers.map { it.toDTO(imageUrls) },
+    createdBy = UserSummaryDTO(this.createdBy, imageUrls.avatar(this.createdBy)),
+    createdAt = this.createdAt,
+    updatedAt = this.updatedAt,
+)
 
 data class GroupSummaryDTO(
     val id: UUID,
@@ -70,11 +73,11 @@ data class GroupMemberDTO(
     val joinedAt: Instant,
 )
 
-fun GroupMember.toDTO() =
+fun GroupMember.toDTO(imageUrls: ImageUrls) =
     GroupMemberDTO(
         userId = this.user.id,
         displayName = this.user.displayName,
-        avatarUrl = this.user.avatarUrl,
+        avatarUrl = imageUrls.avatar(this.user),
         role = this.role,
         status = this.status,
         joinedAt = this.joinedAt,

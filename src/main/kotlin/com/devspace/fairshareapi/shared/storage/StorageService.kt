@@ -24,15 +24,19 @@ class StorageService(
         private const val MAX_FILE_SIZE_MB: Long = 5
     }
 
+    /**
+     * Stores an image and returns its key, `{kind's folder}/{ownerId}/{random}.{ext}`. The folder comes
+     * from [kind], never from the caller, so no request can choose where a file goes (R6).
+     */
     fun upload(
         file: MultipartFile,
-        keyPrefix: String,
-        groupId: UUID,
+        kind: ImageKind,
+        ownerId: UUID,
     ): String {
         validateFileSize(file.size)
         val imageType = detectImageType(file)
 
-        val key = "$keyPrefix/$groupId/${UUID.randomUUID()}.${imageType.extension}"
+        val key = "${kind.folder}/$ownerId/${UUID.randomUUID()}.${imageType.extension}"
         s3Client.putObject(
             { builder ->
                 builder
@@ -58,15 +62,6 @@ class StorageService(
         return presignedRequest.url().toString()
     }
 
-    fun uploadAndGeneratePresignedUrl(
-        file: MultipartFile,
-        keyPrefix: String,
-        groupId: UUID,
-    ): String {
-        val key = upload(file, keyPrefix, groupId)
-        return generatePresignedUrl(key)
-    }
-
     fun delete(key: String) {
         s3Client.deleteObject { builder ->
             builder
@@ -90,6 +85,14 @@ class StorageService(
             throw FileTooLargeException()
         }
     }
+}
+
+/** What an image is for; each kind has its own folder, keyed by its owner (a user or a group). */
+enum class ImageKind(
+    val folder: String,
+) {
+    AVATAR("avatars"),
+    RECEIPT("receipts"),
 }
 
 private enum class ImageType(
