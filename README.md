@@ -199,7 +199,7 @@ fair-share-api/
 | **Users** | `/api/v1/users` | Fetch current user profile (`/me`), update profile metadata, sync external OIDC identity claims. |
 | **Groups** | `/api/v1/groups` | CRUD operations for groups, member management (`ADMIN`, `MEMBER`), member status updates (`ACTIVE`, `LEFT`, `REMOVED`). |
 | **Invites** | `/api/v1/groups/{groupId}/invites`, `/api/v1/groups/join` | List the group's invite links; activate or deactivate a link per duration preset (`SIX_HOURS`, `ONE_DAY`, `SEVEN_DAYS`, `THIRTY_DAYS`); join a group via invite code. See [Invite Links](#8-invite-links). |
-| **Expenses** | `/api/v1/groups/{groupId}/expenses` | Create, list and view group expenses with `EQUAL` or `EXACT` splits. `GET /{expenseId}` returns everyone's share in the group's currency and their own, including for deleted expenses. `DELETE /{expenseId}` soft-deletes an expense (its creator or an admin); balances stop counting it, and it is refused if it would change the balance of someone who has left. **Planned:** update, and `PERCENTAGE` and `SHARES` splits. |
+| **Expenses** | `/api/v1/groups/{groupId}/expenses` | Create, list and view group expenses with `EQUAL` or `EXACT` splits. An expense can be entered in any supported `currency`; it is converted once into the group's currency at the market rate for the expense date (today's for an expense dated tomorrow), and both amounts are kept. Amounts are in minor units of their currency: GHS 2375.79 is `237579`, JPY 1500 is `1500`. `GET /{expenseId}` returns everyone's share in the group's currency and their own, including for deleted expenses. `DELETE /{expenseId}` soft-deletes an expense (its creator or an admin); balances stop counting it, and it is refused if it would change the balance of someone who has left. **Planned:** update, and `PERCENTAGE` and `SHARES` splits. |
 | **Balances** | **Planned** | Today a member's balance is only checked internally before they leave or are removed. Planned: calculate pairwise group member balances and debt simplification transaction graph. |
 | **Currencies** | `/api/v1/currencies` | Retrieve supported currency codes (`/supported`). Conversion rates are fetched and cached internally when an expense is created. |
 | **Settlements** | **Planned** | Only the database schema and entities exist. Planned: submit debt payment settlement with proof (S3 presigned URL or ref number); confirm or reject settlements. |
@@ -307,6 +307,7 @@ Database schema versioning is managed via Flyway (`src/main/resources/db/migrati
 | `V9` | `V9__add_audit_logs_id_index.sql` | Indexing audit logs by `resource_id` / timestamp |
 | `V10` | `V10__update_expense_split_schema.sql` | Target currency and exchange rate on expense splits; amounts stored in minor units |
 | `V11` | `V11__remove_invite_codes_from_audit_logs.sql` | Remove invite codes from existing audit log entries |
+| `V12` | `V12__add_expense_original_currency.sql` | Original amount, currency, market rate and rate date on expenses; original share on splits; more precise split rates |
 
 ---
 

@@ -32,6 +32,11 @@ interface GroupRepository : JpaRepository<Group, UUID> {
         @Param("userId") userId: UUID,
     ): List<GroupSummaryDTO>
 
+    @Query("SELECT g.currency FROM Group g WHERE g.id = :id")
+    fun findCurrencyById(
+        @Param("id") id: UUID,
+    ): String?
+
     // Changes to one group take this lock first, so they happen one at a time (see GroupService.internalLockGroup)
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT g FROM Group g WHERE g.id = :id")

@@ -68,7 +68,7 @@ class ExpenseDetailIntegrationTest : ApiSecurityTestBase() {
             status { isOk() }
             jsonPath("$.id") { value(expense.id.toString()) }
             jsonPath("$.payerId") { value(ama.id.toString()) }
-            jsonPath("$.amount") { value(1001) }
+            jsonPath("$.groupAmount") { value(1001) }
             jsonPath("$.deleted") { value(false) }
             jsonPath("$.splits[*].displayName", contains("Ama", "Kofi"))
             jsonPath("$.splits[*].groupAmount", contains(501, 500))

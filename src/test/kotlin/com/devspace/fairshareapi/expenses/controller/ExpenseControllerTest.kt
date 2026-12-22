@@ -28,6 +28,7 @@ import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.delete
 import org.springframework.test.web.servlet.get
 import org.springframework.test.web.servlet.post
+import java.math.BigDecimal
 import java.time.Instant
 import java.time.LocalDate
 import java.util.UUID
@@ -90,7 +91,7 @@ class ExpenseControllerTest {
                 status { isCreated() }
                 jsonPath("$.id") { exists() }
                 jsonPath("$.title") { value("Dinner") }
-                jsonPath("$.amount") { value(100) }
+                jsonPath("$.groupAmount") { value(100) }
                 jsonPath("$.splitType") { value("EQUAL") }
                 jsonPath("$.groupId") { value(groupId.toString()) }
             }
@@ -201,7 +202,12 @@ class ExpenseControllerTest {
             groupId = groupId,
             payerId = UUID.randomUUID(),
             title = "Dinner",
-            amount = 100L,
+            originalAmount = 100L,
+            originalCurrency = "USD",
+            groupAmount = 100L,
+            groupCurrency = "USD",
+            exchangeRate = BigDecimal.ONE,
+            rateDate = LocalDate.now(),
             splitType = SplitType.EQUAL,
             category = null,
             expenseDate = LocalDate.now(),
@@ -220,7 +226,10 @@ class ExpenseControllerTest {
             groupId = groupId,
             payerId = UUID.randomUUID(),
             title = "Dinner",
-            amount = 100L,
+            originalAmount = 100L,
+            originalCurrency = "USD",
+            groupAmount = 100L,
+            groupCurrency = "USD",
             splitType = SplitType.EQUAL,
             category = "Food",
             expenseDate = LocalDate.now(),

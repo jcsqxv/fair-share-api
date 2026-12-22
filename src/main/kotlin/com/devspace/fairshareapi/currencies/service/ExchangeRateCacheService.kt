@@ -39,16 +39,29 @@ class ExchangeRateCacheService(
     fun getCachedConversionRate(
         baseCurrency: String,
         targetCurrency: String,
-    ): ExchangeRateResponse = fetchFromProvider(baseCurrency, targetCurrency)
+    ): ExchangeRateResponse = fetchFromProvider(baseCurrency, targetCurrency, date = null)
+
+    /**
+     * The rate published on [date], or the provider's latest within 14 days before it (weekends,
+     * holidays). The response's date says which. Only for past dates: the provider has no future rates.
+     */
+    @Cacheable(value = ["exchangeRates"], key = "#baseCurrency + '_' + #targetCurrency + '_' + #date")
+    fun getCachedConversionRateOn(
+        baseCurrency: String,
+        targetCurrency: String,
+        date: LocalDate,
+    ): ExchangeRateResponse = fetchFromProvider(baseCurrency, targetCurrency, date)
 
     private fun fetchFromProvider(
         baseCurrency: String,
         targetCurrency: String,
+        date: LocalDate?,
     ): ExchangeRateResponse {
+        val dateQuery = date?.let { "?date=$it" } ?: ""
         val response =
             restClient
                 .get()
-                .uri("$providerUrl/rate/$baseCurrency/$targetCurrency")
+                .uri("$providerUrl/rate/$baseCurrency/$targetCurrency$dateQuery")
                 .retrieve()
                 .body<ProviderAPIResponse>()
 
@@ -61,6 +74,7 @@ class ExchangeRateCacheService(
             targetCurrency = response.quote,
             rate = response.rate,
             stale = false,
+            date = LocalDate.parse(response.date),
         )
     }
 

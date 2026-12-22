@@ -310,6 +310,10 @@ class GroupService(
     internal fun internalLockGroup(groupId: UUID): Group =
         groupRepository.findByIdForUpdate(groupId) ?: throw GroupNotFoundException(groupId)
 
+    /** Only the currency, so no group entity is loaded before [internalLockGroup] (a currency never changes). */
+    internal fun internalGetGroupCurrency(groupId: UUID): String =
+        groupRepository.findCurrencyById(groupId) ?: throw GroupNotFoundException(groupId)
+
     internal fun internalGetActiveMember(
         groupId: UUID,
         userId: UUID,

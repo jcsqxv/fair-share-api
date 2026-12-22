@@ -9,6 +9,8 @@ import org.springframework.cache.get
 import org.springframework.stereotype.Service
 import org.springframework.web.client.RestClientException
 import java.math.BigDecimal
+import java.time.LocalDate
+import java.time.ZoneOffset
 
 @Service
 class ExchangeRateService(
@@ -19,45 +21,57 @@ class ExchangeRateService(
         baseCurrency: String,
         targetCurrency: String,
     ): ExchangeRateResponse =
-        try {
+        withStaleFallback("${baseCurrency}_$targetCurrency") {
             exchangeRateCacheService.getCachedConversionRate(baseCurrency, targetCurrency)
-        } catch (ex: RestClientException) {
-            staleFallback(baseCurrency, targetCurrency) ?: throw ex
-        } catch (ex: ServiceUnavailableException) {
-            staleFallback(baseCurrency, targetCurrency) ?: throw ex
         }
 
     /**
-     * Retrieves the market exchange rate and scales it to a minor-unit multiplier.
-     * Use this when multiplying stored minor units directly.
+     * The market rate for [date]. The provider has no rates for the future, so today or later
+     * gives the latest rate. The response's date is the date the rate was published.
      */
+    fun getRateOn(
+        baseCurrency: String,
+        targetCurrency: String,
+        date: LocalDate,
+    ): ExchangeRateResponse {
+        if (!date.isBefore(LocalDate.now(ZoneOffset.UTC))) {
+            return getConversionRate(baseCurrency, targetCurrency)
+        }
+        return withStaleFallback("${baseCurrency}_${targetCurrency}_$date") {
+            exchangeRateCacheService.getCachedConversionRateOn(baseCurrency, targetCurrency, date)
+        }
+    }
+
+    /** [getRateOn] as a factor for minor units (see [minorUnitMultiplier]). */
     fun getMinorUnitMultiplier(
         baseCurrency: String,
         targetCurrency: String,
+        date: LocalDate,
     ): BigDecimal {
         if (baseCurrency.equals(targetCurrency, ignoreCase = true)) {
             return BigDecimal.ONE
         }
-
-        val marketRate = getConversionRate(baseCurrency, targetCurrency).rate
-
-        val baseFractionDigits =
-            java.util.Currency
-                .getInstance(baseCurrency)
-                .defaultFractionDigits
-        val targetFractionDigits =
-            java.util.Currency
-                .getInstance(targetCurrency)
-                .defaultFractionDigits
-
-        return marketRate.scaleByPowerOfTen(targetFractionDigits - baseFractionDigits)
+        return minorUnitMultiplier(getRateOn(baseCurrency, targetCurrency, date).rate, baseCurrency, targetCurrency)
     }
 
-    private fun staleFallback(
-        baseCurrency: String,
-        targetCurrency: String,
-    ): ExchangeRateResponse? {
-        val cacheKey = "${baseCurrency}_$targetCurrency"
+    /**
+     * Falls back to the last cached rate when the provider fails. With nothing cached, a network
+     * error becomes a 503 instead of an unexplained 500.
+     */
+    private fun withStaleFallback(
+        cacheKey: String,
+        fetch: () -> ExchangeRateResponse,
+    ): ExchangeRateResponse =
+        try {
+            fetch()
+        } catch (ex: RestClientException) {
+            staleFallback(cacheKey)
+                ?: throw ServiceUnavailableException(message = "Exchange rates are temporarily unavailable.")
+        } catch (ex: ServiceUnavailableException) {
+            staleFallback(cacheKey) ?: throw ex
+        }
+
+    private fun staleFallback(cacheKey: String): ExchangeRateResponse? {
         val cached =
             cacheManager
                 .getCache("exchangeRates")

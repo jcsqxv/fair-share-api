@@ -16,6 +16,7 @@ import org.hibernate.annotations.SQLRestriction
 import org.springframework.data.annotation.CreatedDate
 import org.springframework.data.annotation.LastModifiedDate
 import org.springframework.data.jpa.domain.support.AuditingEntityListener
+import java.math.BigDecimal
 import java.time.Instant
 import java.time.LocalDate
 
@@ -55,4 +56,13 @@ class Expense(
     @Column(nullable = false)
     var updatedAt: Instant = Instant.now(),
     var deletedAt: Instant? = null,
+    // What was entered, and the market rate (with its date) that converted it into [amount]
+    @Column(nullable = false, length = 3)
+    var originalCurrency: String = group.currency,
+    @Column(nullable = false)
+    var originalAmount: Long = amount,
+    @Column(nullable = false, precision = 24, scale = 10)
+    var exchangeRate: BigDecimal = BigDecimal.ONE,
+    @Column(nullable = false)
+    var rateDate: LocalDate = expenseDate,
 ) : BaseEntity()
