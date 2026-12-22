@@ -85,7 +85,7 @@ Dynamic pagination and sorting parameters use `PageableSanitizer`, which caps th
 - **Caffeine**: In-memory caching layer for external exchange rate responses (`ExchangeRateCacheService`), reducing external HTTP dependencies.
 
 ### 7. Unified Error Handling
-Centralized `@RestControllerAdvice` (`GlobalExceptionHandler`) converts application exceptions into standard, structured JSON payloads (`ApiError`) with HTTP status codes and field-level validation errors.
+Centralized `@RestControllerAdvice` (`GlobalExceptionHandler`) turns every error into the same JSON shape, `{"error": {"code", "message", "details"}}`, with field-level `details` for validation errors. Errors Spring raises before a controller runs keep their 4xx status: a body that can't be read is a 400 `VALIDATION_ERROR` naming the field (for example `splits[1].amount`), and an unknown path, wrong method or wrong content type is a 404 `NOT_FOUND`, 405 `METHOD_NOT_ALLOWED` or 415 `UNSUPPORTED_MEDIA_TYPE`. Responses never include parser messages, and client errors are logged as warnings.
 
 ### 8. Invite Links
 Group invites follow a Discord-style model:
