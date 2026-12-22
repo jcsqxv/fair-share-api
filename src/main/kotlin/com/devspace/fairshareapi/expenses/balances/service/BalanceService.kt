@@ -1,14 +1,30 @@
 package com.devspace.fairshareapi.expenses.balances.service
 
 import jakarta.persistence.EntityManager
+import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate
 import org.springframework.stereotype.Service
+import org.springframework.transaction.annotation.Isolation
 import org.springframework.transaction.annotation.Transactional
 import java.util.UUID
 
+/** A group's balances and pairwise debts, read from one snapshot. */
+data class GroupBalances(
+    val balances: Map<UUID, Long>,
+    val debts: List<PairBalance>,
+)
+
+/**
+ * Balances are never stored: they are derived from the group's expenses and confirmed settlements
+ * (FS-029). A positive balance means the person is owed money; a negative one means they owe it.
+ * Amounts are minor units of the group's currency. Deleted expenses and shares, and settlements that
+ * are not CONFIRMED, never count.
+ */
 @Service
 class BalanceService(
     private val entityManager: EntityManager,
+    private val jdbcTemplate: NamedParameterJdbcTemplate,
 ) {
+    /** One member's balance; a single query, used to block leaving or removal while money is owed. */
     @Transactional(readOnly = true)
     fun getDerivedBalance(
         groupId: UUID,
@@ -33,5 +49,77 @@ class BalanceService(
                 .singleResult
 
         return (result as Number).toLong()
+    }
+
+    /**
+     * Everyone's balance in the group: every person who paid, shares an expense or took part in a
+     * confirmed settlement, including former members and anyone whose balance is now zero. The balances
+     * always add up to zero.
+     */
+    @Transactional(readOnly = true)
+    fun deriveBalances(groupId: UUID): Map<UUID, Long> =
+        jdbcTemplate
+            .query(BALANCES_SQL, mapOf("groupId" to groupId)) { rs, _ ->
+                rs.getObject("user_id", UUID::class.java) to rs.getLong("balance")
+            }.toMap()
+
+    /**
+     * Who owes whom before simplification: each participant owes the payer their share, and a confirmed
+     * settlement reduces what its payer owes its recipient. Both directions between two people are netted
+     * into one debt; pairs that net to zero are left out.
+     */
+    @Transactional(readOnly = true)
+    fun deriveRawBilateralBalances(groupId: UUID): List<PairBalance> =
+        BalanceNetting.net(
+            jdbcTemplate.query(DEBTS_SQL, mapOf("groupId" to groupId)) { rs, _ ->
+                PairBalance(
+                    debtorId = rs.getObject("debtor_id", UUID::class.java),
+                    creditorId = rs.getObject("creditor_id", UUID::class.java),
+                    amount = rs.getLong("amount"),
+                )
+            },
+        )
+
+    /**
+     * Balances and debts together. REPEATABLE READ makes both queries see the same snapshot, so an
+     * expense saved between them can't make the two disagree.
+     */
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
+    fun deriveGroupBalances(groupId: UUID): GroupBalances = GroupBalances(deriveBalances(groupId), deriveRawBilateralBalances(groupId))
+
+    private companion object {
+        val BALANCES_SQL =
+            """
+            SELECT user_id, SUM(delta) AS balance
+            FROM (
+                SELECT payer_id AS user_id, amount AS delta
+                FROM expenses WHERE group_id = :groupId AND deleted_at IS NULL
+                UNION ALL
+                SELECT es.user_id, -es.amount
+                FROM expense_splits es JOIN expenses e ON e.id = es.expense_id
+                WHERE e.group_id = :groupId AND e.deleted_at IS NULL AND es.deleted_at IS NULL
+                UNION ALL
+                SELECT payer_id, amount FROM settlements WHERE group_id = :groupId AND status = 'CONFIRMED'
+                UNION ALL
+                SELECT recipient_id, -amount FROM settlements WHERE group_id = :groupId AND status = 'CONFIRMED'
+            ) movements
+            GROUP BY user_id
+            """.trimIndent()
+
+        // A settlement from A to B cancels debt A owes B, which is the same as B owing A that amount
+        val DEBTS_SQL =
+            """
+            SELECT debtor_id, creditor_id, SUM(amount) AS amount
+            FROM (
+                SELECT es.user_id AS debtor_id, e.payer_id AS creditor_id, es.amount
+                FROM expense_splits es JOIN expenses e ON e.id = es.expense_id
+                WHERE e.group_id = :groupId AND e.deleted_at IS NULL AND es.deleted_at IS NULL
+                  AND es.user_id <> e.payer_id
+                UNION ALL
+                SELECT recipient_id, payer_id, amount
+                FROM settlements WHERE group_id = :groupId AND status = 'CONFIRMED'
+            ) owed
+            GROUP BY debtor_id, creditor_id
+            """.trimIndent()
     }
 }
