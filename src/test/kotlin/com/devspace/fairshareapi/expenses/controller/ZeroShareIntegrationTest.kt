@@ -72,7 +72,7 @@ class ZeroShareIntegrationTest : ApiSecurityTestBase() {
                 {
                   "title": "Snack",
                   "amount": $amount,
-                  "payerId": "${payer.id}",
+                  "payers": [{"userId": "${payer.id}"}],
                   "expenseDate": "${LocalDate.now()}",
                   "splitType": "$splitType",
                   "splits": [

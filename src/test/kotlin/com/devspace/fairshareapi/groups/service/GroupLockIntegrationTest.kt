@@ -58,9 +58,6 @@ class GroupLockIntegrationTest : ApiSecurityTestBase() {
     @AfterEach
     fun tearDown() {
         executor.shutdownNow()
-        jdbcTemplate.update(
-            "DELETE FROM expense_splits WHERE expense_id IN (SELECT id FROM expenses WHERE deleted_at IS NOT NULL)",
-        )
         jdbcTemplate.update("DELETE FROM expenses WHERE deleted_at IS NOT NULL")
     }
 
@@ -122,7 +119,7 @@ class GroupLockIntegrationTest : ApiSecurityTestBase() {
                         {
                           "title": "Dinner",
                           "amount": 1500,
-                          "payerId": "${ama.id}",
+                          "payers": [{"userId": "${ama.id}"}],
                           "expenseDate": "${LocalDate.now()}",
                           "splitType": "EQUAL",
                           "splits": [{"userId":"${ama.id}"},{"userId":"${kofi.id}"},{"userId":"${yaw.id}"}]
@@ -262,7 +259,7 @@ class GroupLockIntegrationTest : ApiSecurityTestBase() {
                 {
                   "title": "Dinner",
                   "amount": ${participants.size * 500},
-                  "payerId": "${payer.id}",
+                  "payers": [{"userId": "${payer.id}"}],
                   "expenseDate": "${LocalDate.now()}",
                   "splitType": "EQUAL",
                   "splits": [${participants.joinToString(",") { """{"userId":"${it.id}"}""" }}]
@@ -279,15 +276,22 @@ class GroupLockIntegrationTest : ApiSecurityTestBase() {
         val expenseId = UUID.randomUUID()
         connection.execute(
             """
-            INSERT INTO expenses (id, group_id, payer_id, title, amount, split_type, created_by,
+            INSERT INTO expenses (id, group_id, title, amount, split_type, created_by,
                                   original_currency, original_amount, exchange_rate, rate_date)
-            VALUES (?, ?, ?, 'Dinner', ?, 'EQUAL', ?, 'USD', ?, 1, CURRENT_DATE)
+            VALUES (?, ?, 'Dinner', ?, 'EQUAL', ?, 'USD', ?, 1, CURRENT_DATE)
             """.trimIndent(),
             expenseId,
             group.id,
-            payer.id,
             participants.size * 500L,
             payer.id,
+            participants.size * 500L,
+        )
+        connection.execute(
+            "INSERT INTO expense_payers (id, expense_id, user_id, amount, original_amount) VALUES (?, ?, ?, ?, ?)",
+            UUID.randomUUID(),
+            expenseId,
+            payer.id,
+            participants.size * 500L,
             participants.size * 500L,
         )
         participants.forEach {

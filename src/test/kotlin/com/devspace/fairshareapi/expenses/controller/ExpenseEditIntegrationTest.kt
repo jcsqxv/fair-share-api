@@ -72,9 +72,6 @@ class ExpenseEditIntegrationTest : ApiSecurityTestBase() {
     @AfterEach
     fun removeRowsOtherTestsCannotClean() {
         jdbcTemplate.update("DELETE FROM settlements WHERE group_id = ?", group.id)
-        jdbcTemplate.update(
-            "DELETE FROM expense_splits WHERE expense_id IN (SELECT id FROM expenses WHERE deleted_at IS NOT NULL)",
-        )
         jdbcTemplate.update("DELETE FROM expenses WHERE deleted_at IS NOT NULL")
     }
 
@@ -90,7 +87,7 @@ class ExpenseEditIntegrationTest : ApiSecurityTestBase() {
         ).andExpect {
             status { isOk() }
             jsonPath("$.title") { value("Lunch") }
-            jsonPath("$.payerId") { value(yaw.id.toString()) }
+            jsonPath("$.payers[0].userId") { value(yaw.id.toString()) }
             jsonPath("$.groupAmount") { value(1000) }
             jsonPath("$.splitType") { value("EXACT") }
             jsonPath("$.splits[*].userId", contains(ama.id.toString(), yaw.id.toString()))
@@ -493,7 +490,7 @@ class ExpenseEditIntegrationTest : ApiSecurityTestBase() {
               "amount": $amount,
               $currencyField
               $notesField
-              "payerId": "${payer.id}",
+              "payers": [{"userId": "${payer.id}"}],
               "expenseDate": "$expenseDate",
               "splitType": "$splitType",
               "splits": [$splits]

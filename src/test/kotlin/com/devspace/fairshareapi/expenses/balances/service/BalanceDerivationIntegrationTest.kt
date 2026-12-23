@@ -47,10 +47,6 @@ class BalanceDerivationIntegrationTest : ApiSecurityTestBase() {
         val inGroups = "SELECT group_id FROM group_members WHERE user_id = ANY (?)"
         transactionTemplate.executeWithoutResult {
             jdbcTemplate.update("DELETE FROM settlements WHERE group_id IN ($inGroups)", groups)
-            jdbcTemplate.update(
-                "DELETE FROM expense_splits WHERE expense_id IN (SELECT id FROM expenses WHERE group_id IN ($inGroups))",
-                groups,
-            )
             jdbcTemplate.update("DELETE FROM expenses WHERE group_id IN ($inGroups)", groups)
         }
     }
@@ -174,6 +170,47 @@ class BalanceDerivationIntegrationTest : ApiSecurityTestBase() {
     }
 
     @Test
+    fun `when several people pay, those who paid less than their share owe those who paid more`() {
+        // Dinner of 900: Ama paid 600 and Kofi 300; shares are Ama 100, Kofi 200, Yaw 600
+        addExpense(payer = null, ama to 100, kofi to 200, yaw to 600, payers = listOf(ama to 600, kofi to 300))
+
+        assertThat(balanceService.deriveBalances(group.id))
+            .isEqualTo(mapOf(ama.id to 500L, kofi.id to 100L, yaw.id to -600L))
+        assertThat(balanceService.deriveRawBilateralBalances(group.id))
+            .containsExactlyInAnyOrder(PairBalance(yaw.id, ama.id, 500), PairBalance(yaw.id, kofi.id, 100))
+    }
+
+    @Test
+    fun `a bill everyone paid their own part of leaves no one owing`() {
+        addExpense(payer = null, ama to 500, kofi to 500, payers = listOf(ama to 500, kofi to 500))
+
+        assertThat(balanceService.deriveBalances(group.id)).isEqualTo(mapOf(ama.id to 0L, kofi.id to 0L))
+        assertThat(balanceService.deriveRawBilateralBalances(group.id)).isEmpty()
+    }
+
+    @Test
+    fun `debts from several shared bills and settlements still rebuild each person's balance`() {
+        addExpense(payer = null, ama to 334, kofi to 333, yaw to 333, payers = listOf(kofi to 700, yaw to 300))
+        addExpense(payer = null, ama to 101, kofi to 100, yaw to 99, payers = listOf(ama to 150, yaw to 150))
+        addExpense(payer = kofi, kofi to 1250, yaw to 750)
+        addSettlement(from = ama, to = kofi, amount = 200, status = "CONFIRMED")
+
+        val balances = balanceService.deriveBalances(group.id)
+        val debts = balanceService.deriveRawBilateralBalances(group.id)
+
+        assertThat(balances.values.sum()).isZero()
+        val rebuilt = mutableMapOf<UUID, Long>()
+        debts.forEach {
+            rebuilt.merge(it.creditorId, it.amount, Long::plus)
+            rebuilt.merge(it.debtorId, -it.amount, Long::plus)
+        }
+        assertThat(rebuilt.filterValues { it != 0L }).isEqualTo(balances.filterValues { it != 0L })
+        listOf(ama, kofi, yaw).forEach {
+            assertThat(balanceService.getDerivedBalance(group.id, it.id)).isEqualTo(balances.getValue(it.id))
+        }
+    }
+
+    @Test
     fun `the single-member check agrees with the group balances`() {
         addExpense(payer = ama, ama to 334, kofi to 333, yaw to 333)
         addExpense(payer = kofi, kofi to 1250, yaw to 750)
@@ -209,8 +246,9 @@ class BalanceDerivationIntegrationTest : ApiSecurityTestBase() {
     }
 
     private fun addExpense(
-        payer: TestUser,
+        payer: TestUser?,
         vararg shares: Pair<TestUser, Long>,
+        payers: List<Pair<TestUser, Long>>? = null,
         deleted: Boolean = false,
         deletedShare: Pair<TestUser, Long>? = null,
         originalCurrency: String = "USD",
@@ -222,18 +260,27 @@ class BalanceDerivationIntegrationTest : ApiSecurityTestBase() {
             val expenseId = UUID.randomUUID()
             jdbcTemplate.update(
                 """
-                INSERT INTO expenses (id, group_id, payer_id, title, amount, split_type, created_by, deleted_at,
+                INSERT INTO expenses (id, group_id, title, amount, split_type, created_by, deleted_at,
                                       original_currency, original_amount, exchange_rate, rate_date)
-                VALUES (?, ?, ?, 'Dinner', ?, 'EXACT', ?, ${if (deleted) "now()" else "NULL"}, ?, ?, 1, CURRENT_DATE)
+                VALUES (?, ?, 'Dinner', ?, 'EXACT', ?, ${if (deleted) "now()" else "NULL"}, ?, ?, 1, CURRENT_DATE)
                 """.trimIndent(),
                 expenseId,
                 inGroup.id,
-                payer.id,
                 total,
-                payer.id,
+                ama.id,
                 originalCurrency,
                 originalAmount ?: total,
             )
+            (payers ?: listOf(payer!! to total)).forEach { (user, paid) ->
+                jdbcTemplate.update(
+                    "INSERT INTO expense_payers (id, expense_id, user_id, amount, original_amount) VALUES (?, ?, ?, ?, ?)",
+                    UUID.randomUUID(),
+                    expenseId,
+                    user.id,
+                    paid,
+                    paid,
+                )
+            }
             // A deleted expense keeps its shares active, as the app does; only the expense is marked deleted
             shares.forEach { (user, amount) -> addShare(expenseId, user, amount, deleted = false) }
             deletedShare?.let { (user, amount) -> addShare(expenseId, user, amount, deleted = true) }

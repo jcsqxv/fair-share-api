@@ -113,7 +113,7 @@ class ArchivedGroupIntegrationTest : ApiSecurityTestBase() {
                 HttpMethod.POST,
                 "/expenses",
                 """
-                {"title": "Dinner", "amount": 3000, "payerId": "${admin.id}", "expenseDate": "${LocalDate.now()}",
+                {"title": "Dinner", "amount": 3000, "payers": [{"userId": "${admin.id}"}], "expenseDate": "${LocalDate.now()}",
                  "splitType": "EQUAL", "splits": [{"userId": "${admin.id}"}, {"userId": "${member.id}"}]}
                 """.trimIndent(),
             ),

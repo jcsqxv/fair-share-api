@@ -81,7 +81,7 @@ class ExpenseControllerTest {
             {
                 "title": "Dinner",
                 "amount": 100,
-                "payerId": "$payerId",
+                "payers": [{"userId": "$payerId"}],
                 "expenseDate": "$expenseDate",
                 "splitType": "EQUAL",
                 "splits": [
@@ -116,7 +116,7 @@ class ExpenseControllerTest {
             {
                 "title": "",
                 "amount": -10,
-                "payerId": "${UUID.randomUUID()}",
+                "payers": [{"userId": "${UUID.randomUUID()}"}],
                 "expenseDate": "${LocalDate.now()}",
                 "splitType": "EQUAL",
                 "splits": []
@@ -146,7 +146,7 @@ class ExpenseControllerTest {
             {
                 "title": "Dinner",
                 "amount": 100,
-                "payerId": "$payerId",
+                "payers": [{"userId": "$payerId"}],
                 "expenseDate": "${LocalDate.now()}",
                 "splitType": "EQUAL",
                 "splits": [
@@ -193,7 +193,7 @@ class ExpenseControllerTest {
                     {
                         "title": "Dinner",
                         "amount": 100,
-                        "payerId": "${UUID.randomUUID()}",
+                        "payers": [{"userId": "${UUID.randomUUID()}"}],
                         "expenseDate": "${LocalDate.now()}",
                         "splitType": "EQUAL",
                         "splits": [{ "userId": "${UUID.randomUUID()}" }]
@@ -215,7 +215,7 @@ class ExpenseControllerTest {
                     {
                         "title": "",
                         "amount": -10,
-                        "payerId": "${UUID.randomUUID()}",
+                        "payers": [{"userId": "${UUID.randomUUID()}"}],
                         "expenseDate": "${LocalDate.now()}",
                         "splitType": "EQUAL",
                         "splits": []
@@ -256,7 +256,7 @@ class ExpenseControllerTest {
         ExpenseDetailDTO(
             id = UUID.randomUUID(),
             groupId = groupId,
-            payerId = UUID.randomUUID(),
+            payers = emptyList(),
             title = "Dinner",
             originalAmount = 100L,
             originalCurrency = "USD",
@@ -280,7 +280,7 @@ class ExpenseControllerTest {
         ExpenseSummaryDTO(
             id = UUID.randomUUID(),
             groupId = groupId,
-            payerId = UUID.randomUUID(),
+            payers = emptyList(),
             title = "Dinner",
             originalAmount = 100L,
             originalCurrency = "USD",

@@ -10,7 +10,7 @@ import java.time.LocalDate
 /** The FS-063 cases through the real security chain. */
 class RequestErrorIntegrationTest : ApiSecurityTestBase() {
     @Test
-    fun `adding an expense without a payer names the missing field`() {
+    fun `adding an expense without a split type names the missing field`() {
         val ama = createUser("Ama")
         val group = createGroup(ama)
 
@@ -24,14 +24,14 @@ class RequestErrorIntegrationTest : ApiSecurityTestBase() {
                       "title": "Dinner",
                       "amount": 900,
                       "expenseDate": "${LocalDate.now()}",
-                      "splitType": "EQUAL",
+                      "payers": [{"userId": "${ama.id}"}],
                       "splits": [{"userId": "${ama.id}"}]
                     }
                     """.trimIndent()
             }.andExpect {
                 status { isBadRequest() }
                 jsonPath("$.error.code") { value("VALIDATION_ERROR") }
-                jsonPath("$.error.details[0].field") { value("payerId") }
+                jsonPath("$.error.details[0].field") { value("splitType") }
             }
     }
 

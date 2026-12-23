@@ -20,23 +20,13 @@ data class ExpenseRateKey(
     ) = originalCurrency.equals(currency, ignoreCase = true) && expenseDate == date
 }
 
-/** Who added and who paid an expense, read before the group lock to check who may change its receipt. */
-data class ExpenseOwners(
-    val createdById: UUID,
-    val payerId: UUID,
-)
-
 interface ExpenseRepository : JpaRepository<Expense, UUID> {
-    @Query(
-        """
-        SELECT new com.devspace.fairshareapi.expenses.repository.ExpenseOwners(e.createdBy.id, e.payer.id)
-        FROM Expense e WHERE e.id = :id AND e.group.id = :groupId
-    """,
-    )
-    fun findOwners(
+    /** Who added an expense, read before the group lock to check who may change its receipt. */
+    @Query("SELECT e.createdBy.id FROM Expense e WHERE e.id = :id AND e.group.id = :groupId")
+    fun findCreatedById(
         @Param("id") id: UUID,
         @Param("groupId") groupId: UUID,
-    ): ExpenseOwners?
+    ): UUID?
 
     @Query(
         """
@@ -78,7 +68,7 @@ interface ExpenseRepository : JpaRepository<Expense, UUID> {
             SELECT * FROM expenses e
             WHERE e.group_id = :groupId
               AND (CAST(:category AS text) IS NULL OR e.category = :category)
-              AND (CAST(:payerId AS uuid) IS NULL OR e.payer_id = :payerId)
+              AND (CAST(:payerId AS uuid) IS NULL OR EXISTS (SELECT 1 FROM expense_payers p WHERE p.expense_id = e.id AND p.user_id = :payerId))
               AND (CAST(:fromDate AS date) IS NULL OR e.expense_date >= :fromDate)
               AND (CAST(:toDate AS date) IS NULL OR e.expense_date <= :toDate)
               AND (:includeDeleted = TRUE OR e.deleted_at IS NULL)
@@ -87,7 +77,7 @@ interface ExpenseRepository : JpaRepository<Expense, UUID> {
             SELECT COUNT(*) FROM expenses e
             WHERE e.group_id = :groupId
               AND (CAST(:category AS text) IS NULL OR e.category = :category)
-              AND (CAST(:payerId AS uuid) IS NULL OR e.payer_id = :payerId)
+              AND (CAST(:payerId AS uuid) IS NULL OR EXISTS (SELECT 1 FROM expense_payers p WHERE p.expense_id = e.id AND p.user_id = :payerId))
               AND (CAST(:fromDate AS date) IS NULL OR e.expense_date >= :fromDate)
               AND (CAST(:toDate AS date) IS NULL OR e.expense_date <= :toDate)
               AND (:includeDeleted = TRUE OR e.deleted_at IS NULL)

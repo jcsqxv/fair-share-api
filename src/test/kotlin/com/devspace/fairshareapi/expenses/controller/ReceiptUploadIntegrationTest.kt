@@ -66,9 +66,6 @@ class ReceiptUploadIntegrationTest : S3ApiTestBase() {
     @AfterEach
     fun tearDown() {
         executor.shutdownNow()
-        jdbcTemplate.update(
-            "DELETE FROM expense_splits WHERE expense_id IN (SELECT id FROM expenses WHERE deleted_at IS NOT NULL)",
-        )
         jdbcTemplate.update("DELETE FROM expenses WHERE deleted_at IS NOT NULL")
     }
 
@@ -315,7 +312,7 @@ class ReceiptUploadIntegrationTest : S3ApiTestBase() {
                     contentType = MediaType.APPLICATION_JSON
                     content =
                         """
-                        {"title": "Dinner", "amount": 900, "payerId": "${payer.id}",
+                        {"title": "Dinner", "amount": 900, "payers": [{"userId": "${payer.id}"}],
                          "expenseDate": "${LocalDate.now()}", "splitType": "EQUAL",
                          "splits": [{"userId": "${payer.id}"}, {"userId": "${by.id}"}]}
                         """.trimIndent()

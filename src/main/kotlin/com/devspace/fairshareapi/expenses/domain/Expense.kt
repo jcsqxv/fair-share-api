@@ -28,9 +28,6 @@ class Expense(
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "group_id", nullable = false, updatable = false)
     val group: Group,
-    @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "payer_id", nullable = false)
-    var payer: User,
     @Column(nullable = false, length = 120)
     var title: String,
     @Column(nullable = false)

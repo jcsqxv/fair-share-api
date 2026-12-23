@@ -158,7 +158,6 @@ class ExpenseSoftDeleteFilterTest : BaseIntegrationTest() {
     private fun buildExpense(deletedAt: Instant?) =
         Expense(
             group = testGroup,
-            payer = payer,
             title = "Test Expense",
             amount = 5000L,
             splitType = SplitType.EQUAL,

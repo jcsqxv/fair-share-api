@@ -5,6 +5,7 @@ import com.devspace.fairshareapi.audit.domain.AuditResourceType
 import com.devspace.fairshareapi.audit.service.AuditLogService
 import com.devspace.fairshareapi.currencies.service.ExchangeRateService
 import com.devspace.fairshareapi.expenses.domain.Expense
+import com.devspace.fairshareapi.expenses.domain.ExpensePayer
 import com.devspace.fairshareapi.expenses.domain.ExpenseSplit
 import com.devspace.fairshareapi.expenses.domain.SplitType
 import com.devspace.fairshareapi.expenses.dto.ExpenseDetailDTO
@@ -13,11 +14,11 @@ import com.devspace.fairshareapi.expenses.dto.ExpenseRequest
 import com.devspace.fairshareapi.expenses.dto.ExpenseSummaryDTO
 import com.devspace.fairshareapi.expenses.dto.toDetailDTO
 import com.devspace.fairshareapi.expenses.dto.toSummaryDTO
+import com.devspace.fairshareapi.expenses.repository.ExpensePayerRepository
 import com.devspace.fairshareapi.expenses.repository.ExpenseRateKey
 import com.devspace.fairshareapi.expenses.repository.ExpenseRepository
 import com.devspace.fairshareapi.expenses.repository.ExpenseSplitRepository
 import com.devspace.fairshareapi.groups.domain.Group
-import com.devspace.fairshareapi.groups.domain.GroupMember
 import com.devspace.fairshareapi.groups.domain.MemberRole
 import com.devspace.fairshareapi.groups.service.GroupService
 import com.devspace.fairshareapi.notifications.domain.NotificationType
@@ -49,6 +50,7 @@ import java.util.UUID
 class ExpenseService(
     private val expenseRepository: ExpenseRepository,
     private val expenseSplitRepository: ExpenseSplitRepository,
+    private val expensePayerRepository: ExpensePayerRepository,
     private val groupService: GroupService,
     private val userService: UserService,
     private val auditLogService: AuditLogService,
@@ -101,23 +103,24 @@ class ExpenseService(
 
         validateExpenseRequest(request, usersById.keys)
 
-        val payer = usersById.getValue(request.payerId)
         val participants = request.splits.map { usersById.getValue(it.userId) }
-
         val originalShares = originalShares(request)
-        val converted = convert(request, originalShares, conversion, groupCurrency)
+        val originalPaid = originalPayments(request, originalShares)
+        val payers = originalPaid.map { usersById.getValue(it.first) }
+        val converted = convert(request, originalPaid.map { it.second }, originalShares, conversion, groupCurrency)
 
-        val expense = saveExpense(group, payer, user, request, conversion, converted.total)
+        val expense = saveExpense(group, user, request, conversion, converted.total)
+        val savedPayers = savePayers(expense, payers, originalPaid.map { it.second }, converted.paid)
         val splits = saveSplits(expense, participants, originalShares, converted.shares)
 
-        dispatchAuditLog(expense)
-        dispatchNotifications(expense, activeMembers)
+        dispatchAuditLog(expense, savedPayers)
+        dispatchNotifications(expense, (payers + participants).map { it.id }, user.id)
 
-        return expense.toDetailDTO(splits, imageUrls.presigned(expense.receiptKey))
+        return expense.toDetailDTO(savedPayers, splits, imageUrls.presigned(expense.receiptKey))
     }
 
     /**
-     * Replaces the whole expense. If the money is unchanged (payer, amounts, currency, rate, date, split
+     * Replaces the whole expense. If the money is unchanged (payers, amounts, currency, rate, date, split
      * type and shares), the shares are kept and only the descriptive fields change.
      */
     @Transactional
@@ -171,42 +174,43 @@ class ExpenseService(
                 }
 
         val oldSplits = expenseSplitRepository.findAllWithUserByExpenseId(expenseId)
+        val oldPayers = expensePayerRepository.findAllWithUserByExpenseId(expenseId)
         val activeMembers = groupService.internalGetActiveGroupMembers(groupId)
         val activeUserIds = activeMembers.map { it.user.id }.toSet()
 
         // People already on the expense may stay on it after leaving, as long as their balance doesn't change
         val usersById =
-            (oldSplits.map { it.user } + expense.payer + activeMembers.map { it.user }).associateBy { it.id }
-        val allowedIds = activeUserIds + oldSplits.map { it.user.id } + expense.payer.id
+            (oldSplits.map { it.user } + oldPayers.map { it.user } + activeMembers.map { it.user }).associateBy { it.id }
+        val allowedIds = activeUserIds + oldSplits.map { it.user.id } + oldPayers.map { it.user.id }
         validateExpenseRequest(request, allowedIds)
 
-        val payer = usersById.getValue(request.payerId)
         val participants = request.splits.map { usersById.getValue(it.userId) }
-
         val originalShares = originalShares(request)
-        val converted = convert(request, originalShares, conversion, groupCurrency)
+        val originalPaid = originalPayments(request, originalShares)
+        val payers = originalPaid.map { usersById.getValue(it.first) }
+        val converted = convert(request, originalPaid.map { it.second }, originalShares, conversion, groupCurrency)
 
-        val before = netPositions(expense.payer.id, expense.amount, oldSplits.map { it.user.id to it.amount })
-        val after = netPositions(payer.id, converted.total, participants.map { it.id }.zip(converted.shares))
+        val before = netPositions(oldPayers.map { it.user.id to it.amount }, oldSplits.map { it.user.id to it.amount })
+        val after = netPositions(payers.map { it.id }.zip(converted.paid), participants.map { it.id }.zip(converted.shares))
         requireNoFormerMemberAffected(before, after, activeUserIds, usersById, "edited")
 
-        val beforeState = expense.auditSnapshot(oldSplits)
+        val beforeState = expense.auditSnapshot(oldPayers, oldSplits)
         val moneyUnchanged =
-            expense.payer.id == payer.id &&
-                expense.amount == converted.total &&
+            expense.amount == converted.total &&
                 expense.originalAmount == request.amount &&
                 expense.originalCurrency == conversion.currency &&
                 expense.exchangeRate.compareTo(conversion.rate) == 0 &&
                 expense.rateDate == conversion.rateDate &&
                 expense.expenseDate == request.expenseDate &&
                 expense.splitType == request.splitType &&
+                oldPayers.associate { it.user.id to (it.originalAmount to it.amount) } ==
+                payers.indices.associate { payers[it].id to (originalPaid[it].second to converted.paid[it]) } &&
                 oldSplits.associate { it.user.id to (it.originalAmount to it.amount) } ==
                 participants.indices.associate { participants[it].id to (originalShares[it] to converted.shares[it]) }
 
         expense.title = request.title.trim()
         expense.category = request.category?.trim()
         expense.notes = request.notes?.trim()
-        expense.payer = payer
         expense.amount = converted.total
         expense.splitType = request.splitType
         expense.expenseDate = request.expenseDate
@@ -216,12 +220,14 @@ class ExpenseService(
         expense.rateDate = conversion.rateDate
         expenseRepository.save(expense)
 
-        val splits =
+        val (savedPayers, splits) =
             if (moneyUnchanged) {
-                oldSplits
+                oldPayers to oldSplits
             } else {
+                expensePayerRepository.deleteAllByExpenseId(expenseId)
                 expenseSplitRepository.deleteAllByExpenseId(expenseId)
-                saveSplits(expense, participants, originalShares, converted.shares)
+                savePayers(expense, payers, originalPaid.map { it.second }, converted.paid) to
+                    saveSplits(expense, participants, originalShares, converted.shares)
             }
 
         auditLogService.log(
@@ -230,11 +236,10 @@ class ExpenseService(
             resourceType = AuditResourceType.EXPENSE,
             resourceId = expense.id,
             beforeState = beforeState,
-            afterState = expense.auditSnapshot(splits),
+            afterState = expense.auditSnapshot(savedPayers, splits),
         )
 
-        val involved = oldSplits.map { it.user.id } + expense.payer.id + before.keys + after.keys
-        val recipients = involved.toSet().filter { it in activeUserIds && it != userId }
+        val recipients = (before.keys + after.keys).filter { it in activeUserIds && it != userId }
         if (recipients.isNotEmpty()) {
             notificationService.sendBulkNotifications(
                 userIds = recipients,
@@ -246,13 +251,16 @@ class ExpenseService(
             )
         }
 
-        return expense.toDetailDTO(splits, imageUrls.presigned(expense.receiptKey))
+        return expense.toDetailDTO(savedPayers, splits, imageUrls.presigned(expense.receiptKey))
     }
 
-    private fun Expense.auditSnapshot(splits: List<ExpenseSplit>): Map<String, Any?> =
+    private fun Expense.auditSnapshot(
+        payers: List<ExpensePayer>,
+        splits: List<ExpenseSplit>,
+    ): Map<String, Any?> =
         mapOf(
             "title" to title,
-            "payerId" to payer.id,
+            "payers" to payers.auditSnapshot(),
             "groupAmount" to amount,
             "originalAmount" to originalAmount,
             "originalCurrency" to originalCurrency,
@@ -265,6 +273,9 @@ class ExpenseService(
                     mapOf("userId" to it.user.id, "originalAmount" to it.originalAmount, "groupAmount" to it.amount)
                 },
         )
+
+    private fun List<ExpensePayer>.auditSnapshot() =
+        map { mapOf("userId" to it.user.id, "originalAmount" to it.originalAmount, "groupAmount" to it.amount) }
 
     private fun requestCurrency(
         request: ExpenseRequest,
@@ -281,18 +292,29 @@ class ExpenseService(
         }
     }
 
+    /** The total, what each payer paid and each share, in the group's currency. */
+    private data class ConvertedMoney(
+        val total: Long,
+        val paid: List<Long>,
+        val shares: List<Long>,
+    )
+
+    // Payments and shares are converted from the same total with the same rounding, so each adds up to it exactly
     private fun convert(
         request: ExpenseRequest,
+        originalPaid: List<Long>,
         originalShares: List<Long>,
         conversion: Conversion,
         groupCurrency: String,
-    ): ShareConversion.Converted {
-        val converted =
+    ): ConvertedMoney {
+        val shares =
             ShareConversion.convert(request.amount, originalShares, conversion.rate, conversion.currency, groupCurrency)
-        if (converted.total > ExpenseRequest.MAX_AMOUNT) {
+        if (shares.total > ExpenseRequest.MAX_AMOUNT) {
             throw BusinessRuleException("The amount is too large once converted to $groupCurrency.")
         }
-        return converted
+        val paid =
+            ShareConversion.convert(request.amount, originalPaid, conversion.rate, conversion.currency, groupCurrency, part = "payment")
+        return ConvertedMoney(shares.total, paid.shares, shares.shares)
     }
 
     /** The currency the expense was entered in, and the market rate that converts it into the group's. */
@@ -324,8 +346,29 @@ class ExpenseService(
         request: ExpenseRequest,
         allowedIds: Set<UUID>,
     ) {
-        if (!allowedIds.contains(request.payerId)) {
-            throw BusinessRuleException("Payer must be an active member of the group.")
+        val payers = request.payers
+        when {
+            request.eachPaidOwnShare && payers != null -> {
+                throw BusinessRuleException("Send either payers or eachPaidOwnShare, not both.")
+            }
+
+            !request.eachPaidOwnShare && payers == null -> {
+                throw BusinessRuleException("Say who paid: list the payers, or set eachPaidOwnShare if everyone paid their own share.")
+            }
+
+            payers != null && payers.isEmpty() -> {
+                throw BusinessRuleException("At least one payer is required.")
+            }
+        }
+        payers?.let { list ->
+            if (list.map { it.userId }.toSet().size != list.size) {
+                throw BusinessRuleException("A payer is listed more than once.")
+            }
+            list.forEach {
+                if (!allowedIds.contains(it.userId)) {
+                    throw BusinessRuleException("Payer '${it.userId}' is not an active member of the group.")
+                }
+            }
         }
 
         if (request.splits.isEmpty()) {
@@ -379,9 +422,37 @@ class ExpenseService(
             }
         }
 
+    /** What each payer paid in the currency the expense was entered in, in request order. */
+    private fun originalPayments(
+        request: ExpenseRequest,
+        originalShares: List<Long>,
+    ): List<Pair<UUID, Long>> {
+        if (request.eachPaidOwnShare) {
+            return request.splits.map { it.userId }.zip(originalShares)
+        }
+        val payers = requireNotNull(request.payers)
+        if (payers.size == 1) {
+            val amount = payers.single().amount
+            if (amount != null && amount != request.amount) {
+                throw BusinessRuleException("The payer's amount must equal the expense amount when one person paid.")
+            }
+            return listOf(payers.single().userId to request.amount)
+        }
+        val amounts =
+            payers.map {
+                it.amount ?: throw BusinessRuleException("An amount is required for each payer when several people paid.")
+            }
+        val sum = amounts.sum()
+        if (sum != request.amount) {
+            throw BusinessRuleException(
+                "Payer amounts must add up to the expense amount. Expected ${request.amount}, but got $sum.",
+            )
+        }
+        return payers.map { it.userId }.zip(amounts)
+    }
+
     private fun saveExpense(
         group: Group,
-        payer: User,
         createdBy: User,
         request: ExpenseRequest,
         conversion: Conversion,
@@ -390,7 +461,6 @@ class ExpenseService(
         val expense =
             Expense(
                 group = group,
-                payer = payer,
                 title = request.title.trim(),
                 amount = groupAmount,
                 splitType = request.splitType,
@@ -406,6 +476,18 @@ class ExpenseService(
             )
         return expenseRepository.save(expense)
     }
+
+    private fun savePayers(
+        expense: Expense,
+        payers: List<User>,
+        originalPaid: List<Long>,
+        groupPaid: List<Long>,
+    ): List<ExpensePayer> =
+        expensePayerRepository.saveAll(
+            payers.mapIndexed { index, payer ->
+                ExpensePayer(expense = expense, user = payer, amount = groupPaid[index], originalAmount = originalPaid[index])
+            },
+        )
 
     private fun saveSplits(
         expense: Expense,
@@ -438,24 +520,30 @@ class ExpenseService(
             exchangeRateService.getMinorUnitMultiplier(expense.group.currency, targetCurrency, expense.expenseDate)
         }
 
-    private fun dispatchAuditLog(expense: Expense) {
+    private fun dispatchAuditLog(
+        expense: Expense,
+        payers: List<ExpensePayer>,
+    ) {
         auditLogService.log(
             groupId = expense.group.id,
             action = AuditAction.EXPENSE_CREATED,
             resourceType = AuditResourceType.EXPENSE,
             resourceId = expense.id,
             beforeState = null,
-            afterState = mapOf("amount" to expense.amount, "title" to expense.title),
+            afterState = mapOf("amount" to expense.amount, "title" to expense.title, "payers" to payers.auditSnapshot()),
         )
     }
 
+    /** Everyone who paid or shares the expense, except whoever added it (FS-065); all are active members. */
     private fun dispatchNotifications(
         expense: Expense,
-        activeMembers: List<GroupMember>,
+        involved: List<UUID>,
+        creatorId: UUID,
     ) {
-        val userIds = activeMembers.map { it.user.id }
+        val recipients = involved.toSet() - creatorId
+        if (recipients.isEmpty()) return
         notificationService.sendBulkNotifications(
-            userIds = userIds,
+            userIds = recipients.toList(),
             type = NotificationType.EXPENSE_ADDED,
             resourceId = expense.id,
             resourceType = ResourceType.EXPENSE,
@@ -480,6 +568,7 @@ class ExpenseService(
                 ?: throw ExpenseNotFoundException(expenseId)
 
         return expense.toDetailDTO(
+            expensePayerRepository.findAllWithUserByExpenseId(expenseId),
             expenseSplitRepository.findAllWithUserByExpenseId(expenseId),
             imageUrls.presigned(expense.receiptKey),
         )
@@ -514,10 +603,11 @@ class ExpenseService(
         group.requireNotArchived()
 
         val splits = expenseSplitRepository.findAllWithUserByExpenseId(expenseId)
+        val payers = expensePayerRepository.findAllWithUserByExpenseId(expenseId)
         val activeMembers = groupService.internalGetActiveGroupMembers(groupId)
         val activeUserIds = activeMembers.map { it.user.id }.toSet()
-        val usersById = (splits.map { it.user } + expense.payer).associateBy { it.id }
-        val before = netPositions(expense.payer.id, expense.amount, splits.map { it.user.id to it.amount })
+        val usersById = (splits.map { it.user } + payers.map { it.user }).associateBy { it.id }
+        val before = netPositions(payers.map { it.user.id to it.amount }, splits.map { it.user.id to it.amount })
         requireNoFormerMemberAffected(before, emptyMap(), activeUserIds, usersById, "deleted")
 
         expense.deletedAt = Instant.now()
@@ -532,7 +622,7 @@ class ExpenseService(
             afterState = mapOf("deletedAt" to expense.deletedAt.toString()),
         )
 
-        val recipients = (splits.map { it.user.id } + expense.payer.id).toSet().filter { it in activeUserIds && it != userId }
+        val recipients = before.keys.filter { it in activeUserIds && it != userId }
         if (recipients.isNotEmpty()) {
             notificationService.sendBulkNotifications(
                 userIds = recipients,
@@ -547,11 +637,11 @@ class ExpenseService(
 
     /** What each person paid minus their share: their contribution to the group's balances. */
     private fun netPositions(
-        payerId: UUID,
-        total: Long,
+        paid: List<Pair<UUID, Long>>,
         shares: List<Pair<UUID, Long>>,
     ): Map<UUID, Long> {
-        val positions = mutableMapOf(payerId to total)
+        val positions = mutableMapOf<UUID, Long>()
+        paid.forEach { (userId, amount) -> positions.merge(userId, amount, Long::plus) }
         shares.forEach { (userId, share) -> positions.merge(userId, -share, Long::plus) }
         return positions
     }
@@ -616,16 +706,22 @@ class ExpenseService(
         val expenseIds = expensesPage.content.map { it.id }
         val splits = expenseSplitRepository.findByExpenseIdInAndUserIdIncludingDeleted(expenseIds, userId)
         val splitMap = splits.associateBy { it.expense.id }
+        val payersByExpense = expensePayerRepository.findAllWithUserByExpenseIdIn(expenseIds).groupBy { it.expense.id }
 
         val dtos =
             expensesPage.content.map { expense ->
-                expense.toSummaryDTO(splitMap[expense.id], imageUrls.presigned(expense.receiptKey))
+                expense.toSummaryDTO(
+                    payersByExpense[expense.id].orEmpty(),
+                    splitMap[expense.id],
+                    imageUrls.presigned(expense.receiptKey),
+                )
             }
 
         return PageImpl(dtos, sanitizedPageable, expensesPage.totalElements)
     }
 
-    // Every field the expenses list can be sorted by. Anything else is a 400.
+    // Every field the expenses list can be sorted by. Anything else is a 400; payerId has no single
+    // value once several people pay.
     private val expenseSortColumns =
         mapOf(
             "id" to "id",
@@ -639,7 +735,6 @@ class ExpenseService(
             "createdAt" to "created_at",
             "updatedAt" to "updated_at",
             "splitType" to "split_type",
-            "payerId" to "payer_id",
             "groupId" to "group_id",
             "deletedAt" to "deleted_at",
         )
