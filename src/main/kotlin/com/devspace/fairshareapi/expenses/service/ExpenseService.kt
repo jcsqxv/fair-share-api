@@ -7,7 +7,6 @@ import com.devspace.fairshareapi.currencies.service.ExchangeRateService
 import com.devspace.fairshareapi.expenses.domain.Expense
 import com.devspace.fairshareapi.expenses.domain.ExpensePayer
 import com.devspace.fairshareapi.expenses.domain.ExpenseSplit
-import com.devspace.fairshareapi.expenses.domain.SplitType
 import com.devspace.fairshareapi.expenses.dto.ExpenseDetailDTO
 import com.devspace.fairshareapi.expenses.dto.ExpenseFilterRequest
 import com.devspace.fairshareapi.expenses.dto.ExpenseRequest
@@ -27,7 +26,6 @@ import com.devspace.fairshareapi.notifications.service.NotificationService
 import com.devspace.fairshareapi.shared.PageableSanitizer
 import com.devspace.fairshareapi.shared.exception.BusinessRuleException
 import com.devspace.fairshareapi.shared.exception.ExpenseNotFoundException
-import com.devspace.fairshareapi.shared.exception.SplitAmountMismatchException
 import com.devspace.fairshareapi.shared.exception.UnauthorizedException
 import com.devspace.fairshareapi.shared.idempotency.IdempotencyScope
 import com.devspace.fairshareapi.shared.idempotency.IdempotencyService
@@ -103,11 +101,11 @@ class ExpenseService(
         val activeMembers = groupService.internalGetActiveGroupMembers(groupId)
         val usersById = activeMembers.associate { it.user.id to it.user }
 
-        validateExpenseRequest(request, usersById.keys)
+        ExpenseRequestRules.checkPeople(request, usersById.keys)
 
         val participants = request.splits.map { usersById.getValue(it.userId) }
-        val originalShares = originalShares(request)
-        val originalPaid = originalPayments(request, originalShares)
+        val originalShares = ExpenseRequestRules.originalShares(request)
+        val originalPaid = ExpenseRequestRules.originalPayments(request, originalShares)
         val payers = originalPaid.map { usersById.getValue(it.first) }
         val converted = convert(request, originalPaid.map { it.second }, originalShares, conversion, groupCurrency)
 
@@ -184,11 +182,11 @@ class ExpenseService(
         val usersById =
             (oldSplits.map { it.user } + oldPayers.map { it.user } + activeMembers.map { it.user }).associateBy { it.id }
         val allowedIds = activeUserIds + oldSplits.map { it.user.id } + oldPayers.map { it.user.id }
-        validateExpenseRequest(request, allowedIds)
+        ExpenseRequestRules.checkPeople(request, allowedIds)
 
         val participants = request.splits.map { usersById.getValue(it.userId) }
-        val originalShares = originalShares(request)
-        val originalPaid = originalPayments(request, originalShares)
+        val originalShares = ExpenseRequestRules.originalShares(request)
+        val originalPaid = ExpenseRequestRules.originalPayments(request, originalShares)
         val payers = originalPaid.map { usersById.getValue(it.first) }
         val converted = convert(request, originalPaid.map { it.second }, originalShares, conversion, groupCurrency)
 
@@ -345,116 +343,6 @@ class ExpenseService(
         val day = minOf(request.expenseDate, LocalDate.now(ZoneOffset.UTC))
         val rate = exchangeRateService.getRateOn(currency, groupCurrency, day)
         return Conversion(currency, rate.rate, rate.date ?: day)
-    }
-
-    /** [allowedIds]: active members, plus on an edit the people already on the expense. */
-    private fun validateExpenseRequest(
-        request: ExpenseRequest,
-        allowedIds: Set<UUID>,
-    ) {
-        val payers = request.payers
-        when {
-            request.eachPaidOwnShare && payers != null -> {
-                throw BusinessRuleException("Send either payers or eachPaidOwnShare, not both.")
-            }
-
-            !request.eachPaidOwnShare && payers == null -> {
-                throw BusinessRuleException("Say who paid: list the payers, or set eachPaidOwnShare if everyone paid their own share.")
-            }
-
-            payers != null && payers.isEmpty() -> {
-                throw BusinessRuleException("At least one payer is required.")
-            }
-        }
-        payers?.let { list ->
-            if (list.map { it.userId }.toSet().size != list.size) {
-                throw BusinessRuleException("A payer is listed more than once.")
-            }
-            list.forEach {
-                if (!allowedIds.contains(it.userId)) {
-                    throw BusinessRuleException("Payer '${it.userId}' is not an active member of the group.")
-                }
-            }
-        }
-
-        if (request.splits.isEmpty()) {
-            throw BusinessRuleException("At least one participant is required.")
-        }
-
-        if (request.splits
-                .map { it.userId }
-                .toSet()
-                .size != request.splits.size
-        ) {
-            throw BusinessRuleException("A participant is listed more than once.")
-        }
-
-        request.splits.forEach {
-            if (!allowedIds.contains(it.userId)) {
-                throw BusinessRuleException("Participant '${it.userId}' is not an active member of the group.")
-            }
-        }
-    }
-
-    /** Each participant's share in the currency the expense was entered in, in request order. */
-    private fun originalShares(request: ExpenseRequest): List<Long> =
-        when (request.splitType) {
-            SplitType.EQUAL -> {
-                val count = request.splits.size
-                if (request.amount < count) {
-                    throw BusinessRuleException("Amount is too small to split equally between $count participants.")
-                }
-                val base = request.amount / count
-                val remainder = (request.amount % count).toInt()
-                List(count) { index -> if (index < remainder) base + 1 else base }
-            }
-
-            SplitType.EXACT -> {
-                val shares =
-                    request.splits.map {
-                        val amount = it.amount ?: throw BusinessRuleException("Amount is required for exact splits.")
-                        if (amount < 1) {
-                            throw BusinessRuleException("Split amount must be greater than 0.")
-                        }
-                        amount
-                    }
-                val sum = shares.sum()
-                if (sum != request.amount) {
-                    throw SplitAmountMismatchException(
-                        "Exact split amounts must sum to the total expense amount. Expected ${request.amount}, but got $sum.",
-                    )
-                }
-                shares
-            }
-        }
-
-    /** What each payer paid in the currency the expense was entered in, in request order. */
-    private fun originalPayments(
-        request: ExpenseRequest,
-        originalShares: List<Long>,
-    ): List<Pair<UUID, Long>> {
-        if (request.eachPaidOwnShare) {
-            return request.splits.map { it.userId }.zip(originalShares)
-        }
-        val payers = requireNotNull(request.payers)
-        if (payers.size == 1) {
-            val amount = payers.single().amount
-            if (amount != null && amount != request.amount) {
-                throw BusinessRuleException("The payer's amount must equal the expense amount when one person paid.")
-            }
-            return listOf(payers.single().userId to request.amount)
-        }
-        val amounts =
-            payers.map {
-                it.amount ?: throw BusinessRuleException("An amount is required for each payer when several people paid.")
-            }
-        val sum = amounts.sum()
-        if (sum != request.amount) {
-            throw BusinessRuleException(
-                "Payer amounts must add up to the expense amount. Expected ${request.amount}, but got $sum.",
-            )
-        }
-        return payers.map { it.userId }.zip(amounts)
     }
 
     private fun saveExpense(
