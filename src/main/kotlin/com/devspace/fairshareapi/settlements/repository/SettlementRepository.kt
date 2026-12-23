@@ -8,6 +8,11 @@ import org.springframework.data.repository.query.Param
 import java.util.UUID
 
 interface SettlementRepository : JpaRepository<Settlement, UUID> {
+    fun findByIdAndGroupId(
+        id: UUID,
+        groupId: UUID,
+    ): Settlement?
+
     fun existsByGroupIdAndPayerIdAndRecipientIdAndStatus(
         groupId: UUID,
         payerId: UUID,
