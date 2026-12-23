@@ -350,13 +350,28 @@ class SettlementService(
     // Built from the stored row, also on a replay, so the photo's link is always freshly signed
     private fun toDTO(settlementId: UUID): SettlementDTO {
         val settlement = settlementRepository.findById(settlementId).orElseThrow { SettlementNotFoundException(settlementId) }
-        val users = userRepository.findAllById(setOf(settlement.payerId, settlement.recipientId)).associateBy { it.id }
-        return settlement.toDTO(
-            payer = users.getValue(settlement.payerId),
-            recipient = users.getValue(settlement.recipientId),
-            currency = groupService.internalGetGroupCurrency(settlement.groupId),
-            imageUrls = imageUrls,
-        )
+        return toDTOs(settlement.groupId, listOf(settlement)).single()
+    }
+
+    /**
+     * Responses for [settlements] of one group, with every payer and recipient loaded in one query and
+     * the currency once. Photo links are signed afresh each time, from the stored key.
+     */
+    private fun toDTOs(
+        groupId: UUID,
+        settlements: List<Settlement>,
+    ): List<SettlementDTO> {
+        if (settlements.isEmpty()) return emptyList()
+        val users = userRepository.findAllById(settlements.flatMap { listOf(it.payerId, it.recipientId) }.toSet()).associateBy { it.id }
+        val currency = groupService.internalGetGroupCurrency(groupId)
+        return settlements.map {
+            it.toDTO(
+                payer = users.getValue(it.payerId),
+                recipient = users.getValue(it.recipientId),
+                currency = currency,
+                imageUrls = imageUrls,
+            )
+        }
     }
 
     private fun sha256(bytes: ByteArray): String = HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(bytes))
