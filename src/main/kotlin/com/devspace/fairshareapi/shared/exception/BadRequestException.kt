@@ -32,3 +32,11 @@ class SplitAmountMismatchException(
 class InvalidSortException(
     allowed: Collection<String>,
 ) : BadRequestException("INVALID_SORT", "Unsupported sort field. Allowed fields: ${allowed.sorted().joinToString()}")
+
+/** The most that can be settled is the smaller of what the payer owes and what the recipient is owed. */
+class SettlementExceedsBalanceException(
+    val maximum: Long,
+) : BadRequestException(
+        "SETTLEMENT_EXCEEDS_BALANCE",
+        "A settlement can't be more than the payer owes or the recipient is owed. The most you can settle now is $maximum.",
+    )

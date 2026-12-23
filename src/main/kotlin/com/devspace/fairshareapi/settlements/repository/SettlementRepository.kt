@@ -1,7 +1,35 @@
 package com.devspace.fairshareapi.settlements.repository
 
 import com.devspace.fairshareapi.settlements.domain.Settlement
+import com.devspace.fairshareapi.settlements.domain.SettlementStatus
 import org.springframework.data.jpa.repository.JpaRepository
+import org.springframework.data.jpa.repository.Query
+import org.springframework.data.repository.query.Param
 import java.util.UUID
 
-interface SettlementRepository : JpaRepository<Settlement, UUID>
+interface SettlementRepository : JpaRepository<Settlement, UUID> {
+    fun existsByGroupIdAndPayerIdAndRecipientIdAndStatus(
+        groupId: UUID,
+        payerId: UUID,
+        recipientId: UUID,
+        status: SettlementStatus,
+    ): Boolean
+
+    /** What [userId] has sent in settlements that await confirmation. */
+    @Query(
+        "SELECT COALESCE(SUM(s.amount), 0) FROM Settlement s WHERE s.groupId = :groupId AND s.payerId = :userId AND s.status = 'PENDING'",
+    )
+    fun sumPendingPaidBy(
+        @Param("groupId") groupId: UUID,
+        @Param("userId") userId: UUID,
+    ): Long
+
+    /** What [userId] is due in settlements that await their confirmation. */
+    @Query(
+        "SELECT COALESCE(SUM(s.amount), 0) FROM Settlement s WHERE s.groupId = :groupId AND s.recipientId = :userId AND s.status = 'PENDING'",
+    )
+    fun sumPendingReceivedBy(
+        @Param("groupId") groupId: UUID,
+        @Param("userId") userId: UUID,
+    ): Long
+}

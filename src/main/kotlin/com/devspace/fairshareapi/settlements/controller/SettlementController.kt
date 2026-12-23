@@ -1,0 +1,54 @@
+package com.devspace.fairshareapi.settlements.controller
+
+import com.devspace.fairshareapi.expenses.controller.IDEMPOTENCY_KEY
+import com.devspace.fairshareapi.expenses.controller.IDEMPOTENT_REPLAYED
+import com.devspace.fairshareapi.settlements.dto.SettlementDTO
+import com.devspace.fairshareapi.settlements.dto.SettlementRequest
+import com.devspace.fairshareapi.settlements.service.SettlementService
+import com.devspace.fairshareapi.shared.idempotency.IdempotentResult
+import jakarta.validation.Valid
+import org.springframework.http.HttpStatus
+import org.springframework.http.MediaType
+import org.springframework.http.ResponseEntity
+import org.springframework.web.bind.annotation.PathVariable
+import org.springframework.web.bind.annotation.PostMapping
+import org.springframework.web.bind.annotation.RequestBody
+import org.springframework.web.bind.annotation.RequestHeader
+import org.springframework.web.bind.annotation.RequestMapping
+import org.springframework.web.bind.annotation.RequestPart
+import org.springframework.web.bind.annotation.RestController
+import org.springframework.web.multipart.MultipartFile
+import java.util.UUID
+
+/**
+ * Settlements in a group (FS-033). Amounts are in minor units of the group's currency. Proof is
+ * mandatory: send JSON with a `proofReference`, or a multipart request with the JSON as part `settlement`
+ * and a JPEG, PNG or WebP photo of up to 5 MB as part `proof`. An optional `Idempotency-Key` (a UUID)
+ * makes a retry return the first result instead of saving again.
+ */
+@RestController
+@RequestMapping("/api/v1/groups/{groupId}/settlements")
+class SettlementController(
+    private val settlementService: SettlementService,
+) {
+    @PostMapping(consumes = [MediaType.APPLICATION_JSON_VALUE])
+    fun initiateWithReference(
+        @PathVariable groupId: UUID,
+        @RequestHeader(IDEMPOTENCY_KEY, required = false) idempotencyKey: UUID?,
+        @Valid @RequestBody request: SettlementRequest,
+    ): ResponseEntity<SettlementDTO> = created(settlementService.initiateWithReference(groupId, request, idempotencyKey))
+
+    @PostMapping(consumes = [MediaType.MULTIPART_FORM_DATA_VALUE])
+    fun initiateWithPhoto(
+        @PathVariable groupId: UUID,
+        @RequestHeader(IDEMPOTENCY_KEY, required = false) idempotencyKey: UUID?,
+        @Valid @RequestPart("settlement") request: SettlementRequest,
+        @RequestPart("proof") proof: MultipartFile,
+    ): ResponseEntity<SettlementDTO> = created(settlementService.initiateWithPhoto(groupId, request, proof, idempotencyKey))
+
+    private fun created(result: IdempotentResult<SettlementDTO>): ResponseEntity<SettlementDTO> {
+        val response = ResponseEntity.status(HttpStatus.CREATED)
+        if (result.replayed) response.header(IDEMPOTENT_REPLAYED, "true")
+        return response.body(result.body)
+    }
+}
