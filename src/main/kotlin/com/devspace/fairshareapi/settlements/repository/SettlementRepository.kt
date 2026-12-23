@@ -20,6 +20,15 @@ interface SettlementRepository : JpaRepository<Settlement, UUID> {
         status: SettlementStatus,
     ): Boolean
 
+    /** Pending settlements in the group that name [userId] as payer or recipient. */
+    @Query(
+        "SELECT COUNT(s) FROM Settlement s WHERE s.groupId = :groupId AND s.status = 'PENDING' AND (s.payerId = :userId OR s.recipientId = :userId)",
+    )
+    fun countPending(
+        @Param("groupId") groupId: UUID,
+        @Param("userId") userId: UUID,
+    ): Long
+
     /** What [userId] has sent in settlements that await confirmation. */
     @Query(
         "SELECT COALESCE(SUM(s.amount), 0) FROM Settlement s WHERE s.groupId = :groupId AND s.payerId = :userId AND s.status = 'PENDING'",

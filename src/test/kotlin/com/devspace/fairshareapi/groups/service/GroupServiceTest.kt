@@ -70,6 +70,7 @@ class GroupServiceTest {
                 notificationService,
                 ImageUrls(mock()),
                 groupListQueries,
+                mock(),
             )
         whenever(userService.getAuthenticatedUser()).thenReturn(owner)
         whenever(userService.getAuthenticatedUserId()).thenReturn(owner.id)
