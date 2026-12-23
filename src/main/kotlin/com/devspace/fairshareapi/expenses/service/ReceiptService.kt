@@ -57,7 +57,7 @@ class ReceiptService(
                 saved.toDetailDTO(
                     expensePayerRepository.findAllWithUserByExpenseId(expenseId),
                     expenseSplitRepository.findAllWithUserByExpenseId(expenseId),
-                    imageUrls.presigned(newKey),
+                    imageUrls,
                 )
         }
     }
