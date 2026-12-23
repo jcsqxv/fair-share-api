@@ -11,13 +11,15 @@ import com.devspace.fairshareapi.groups.domain.GroupStatus
 import com.devspace.fairshareapi.groups.domain.MemberRole
 import com.devspace.fairshareapi.groups.domain.MemberStatus
 import com.devspace.fairshareapi.groups.dto.CreateGroupRequest
-import com.devspace.fairshareapi.groups.dto.GroupSummaryDTO
 import com.devspace.fairshareapi.groups.dto.UpdateGroupRequest
 import com.devspace.fairshareapi.groups.dto.UpdateMemberRoleRequest
+import com.devspace.fairshareapi.groups.repository.GroupListQueries
+import com.devspace.fairshareapi.groups.repository.GroupListRow
 import com.devspace.fairshareapi.groups.repository.GroupMemberRepository
 import com.devspace.fairshareapi.groups.repository.GroupRepository
 import com.devspace.fairshareapi.notifications.service.NotificationService
 import com.devspace.fairshareapi.shared.exception.ArchivedGroupException
+import com.devspace.fairshareapi.shared.exception.BadRequestException
 import com.devspace.fairshareapi.shared.exception.BusinessRuleException
 import com.devspace.fairshareapi.shared.exception.UnauthorizedException
 import com.devspace.fairshareapi.shared.exception.UnsettledBalanceException
@@ -38,6 +40,8 @@ import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
+import org.springframework.data.domain.PageRequest
+import org.springframework.data.domain.Sort
 import java.time.Instant
 
 class GroupServiceTest {
@@ -48,6 +52,7 @@ class GroupServiceTest {
     private val auditLogService: AuditLogService = mock()
     private val balanceService: BalanceService = mock()
     private val notificationService: NotificationService = mock()
+    private val groupListQueries: GroupListQueries = mock()
     private lateinit var service: GroupService
 
     private val owner = buildUser()
@@ -64,6 +69,7 @@ class GroupServiceTest {
                 balanceService,
                 notificationService,
                 ImageUrls(mock()),
+                groupListQueries,
             )
         whenever(userService.getAuthenticatedUser()).thenReturn(owner)
         whenever(userService.getAuthenticatedUserId()).thenReturn(owner.id)
@@ -118,42 +124,40 @@ class GroupServiceTest {
     }
 
     @Test
-    fun `getGroups returns list of GroupSummaryDTO for authenticated user`() {
+    fun `getGroups adds the caller's balance to each group on the page`() {
         val group = buildGroup()
-        val member1 = buildGroupMember(group, MemberRole.ADMIN, owner)
-        val member2 = buildGroupMember(group, MemberRole.MEMBER, buildUser())
-        whenever(
-            groupMemberRepository.findAllWithUserByGroupIdAndStatus(eq(group.id), anyOrNull()),
-        ).thenReturn(listOf(member1, member2))
-        whenever(groupRepository.findGroupSummariesByUserId(owner.id)).thenReturn(
-            listOf(
-                GroupSummaryDTO(
-                    group.id,
-                    group.name,
-                    group.description,
-                    group.currency,
-                    group.status,
-                    2L,
-                    group.createdAt,
-                ),
-            ),
-        )
+        val quiet = buildGroup()
+        whenever(groupListQueries.findPage(owner.id, 20, 0)).thenReturn(listOf(row(group), row(quiet)))
+        whenever(balanceService.deriveCallerBalances(owner.id, listOf(group.id, quiet.id))).thenReturn(mapOf(group.id to -250L))
 
-        val result = service.getGroups()
+        val result = service.getGroups(PageRequest.of(0, 20))
 
-        assertThat(result).hasSize(1)
-        assertThat(result.first().id).isEqualTo(group.id)
-        assertThat(result.first().activeMembers).isEqualTo(2L)
+        assertThat(result.content.map { it.id }).containsExactly(group.id, quiet.id)
+        assertThat(result.content.map { it.yourBalance }).containsExactly(-250L, 0L)
+        assertThat(result.content.first().activeMembers).isEqualTo(2L)
+        assertThat(result.totalElements).isEqualTo(2)
     }
 
     @Test
-    fun `getGroups returns empty list when user has no active group memberships`() {
-        whenever(groupRepository.findGroupSummariesByUserId(owner.id)).thenReturn(emptyList())
+    fun `getGroups returns an empty page when user has no active group memberships`() {
+        whenever(groupListQueries.findPage(owner.id, 20, 0)).thenReturn(emptyList())
 
-        val result = service.getGroups()
+        val result = service.getGroups(PageRequest.of(0, 20))
 
-        assertThat(result).isEmpty()
+        assertThat(result.content).isEmpty()
+        assertThat(result.totalElements).isZero()
     }
+
+    @Test
+    fun `getGroups caps the page size and refuses a sort`() {
+        whenever(groupListQueries.findPage(owner.id, 100, 0)).thenReturn(emptyList())
+
+        assertThat(service.getGroups(PageRequest.of(0, 500)).size).isEqualTo(100)
+        assertThrows<BadRequestException> { service.getGroups(PageRequest.of(0, 20, Sort.by("name"))) }
+    }
+
+    private fun row(group: Group) =
+        GroupListRow(group.id, group.name, group.description, group.currency, group.status, 2L, group.createdAt, group.updatedAt)
 
     @Test
     fun `getGroup returns GroupDetailDTO for active member`() {

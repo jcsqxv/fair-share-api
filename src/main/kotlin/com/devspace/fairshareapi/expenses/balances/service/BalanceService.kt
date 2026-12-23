@@ -52,6 +52,27 @@ class BalanceService(
     }
 
     /**
+     * The caller's balance in each of [groupIds], in one query whatever their number (FS-032); a group
+     * where the caller has nothing is left out. Counted the same way as [getDerivedBalance].
+     */
+    @Transactional(readOnly = true)
+    fun deriveCallerBalances(
+        userId: UUID,
+        groupIds: Collection<UUID>,
+    ): Map<UUID, Long> {
+        if (groupIds.isEmpty()) return emptyMap()
+        return entityManager
+            .createNativeQuery(CALLER_BALANCES_SQL)
+            .setParameter("userId", userId)
+            .setParameter("groupIds", groupIds)
+            .resultList
+            .associate {
+                val row = it as Array<*>
+                row[0] as UUID to (row[1] as Number).toLong()
+            }
+    }
+
+    /**
      * Everyone's balance in the group: every person who paid, shares an expense or took part in a
      * confirmed settlement, including former members and anyone whose balance is now zero. The balances
      * always add up to zero.
@@ -117,6 +138,27 @@ class BalanceService(
                 SELECT recipient_id, -amount FROM settlements WHERE group_id = :groupId AND status = 'CONFIRMED'
             ) movements
             GROUP BY user_id
+            """.trimIndent()
+
+        val CALLER_BALANCES_SQL =
+            """
+            SELECT group_id, SUM(delta) AS balance
+            FROM (
+                SELECT e.group_id, p.amount AS delta
+                FROM expense_payers p JOIN expenses e ON e.id = p.expense_id
+                WHERE p.user_id = :userId AND e.group_id IN (:groupIds) AND e.deleted_at IS NULL
+                UNION ALL
+                SELECT e.group_id, -es.amount
+                FROM expense_splits es JOIN expenses e ON e.id = es.expense_id
+                WHERE es.user_id = :userId AND e.group_id IN (:groupIds) AND e.deleted_at IS NULL AND es.deleted_at IS NULL
+                UNION ALL
+                SELECT group_id, amount FROM settlements
+                WHERE payer_id = :userId AND group_id IN (:groupIds) AND status = 'CONFIRMED'
+                UNION ALL
+                SELECT group_id, -amount FROM settlements
+                WHERE recipient_id = :userId AND group_id IN (:groupIds) AND status = 'CONFIRMED'
+            ) movements
+            GROUP BY group_id
             """.trimIndent()
 
         // Per expense and person: what they paid minus their share

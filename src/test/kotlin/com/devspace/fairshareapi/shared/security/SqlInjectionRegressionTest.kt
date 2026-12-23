@@ -45,8 +45,8 @@ class SqlInjectionRegressionTest : ApiSecurityTestBase() {
             .get("/api/v1/groups") { header("Authorization", caller.bearer) }
             .andExpect {
                 status { isOk() }
-                jsonPath("$.length()") { value(1) }
-                jsonPath("$[0].name") { value(name) }
+                jsonPath("$.content.length()") { value(1) }
+                jsonPath("$.content[0].name") { value(name) }
             }
     }
 }

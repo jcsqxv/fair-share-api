@@ -18,17 +18,23 @@ import com.devspace.fairshareapi.groups.dto.UpdateGroupRequest
 import com.devspace.fairshareapi.groups.dto.UpdateMemberRoleRequest
 import com.devspace.fairshareapi.groups.dto.toDTO
 import com.devspace.fairshareapi.groups.dto.toDetailDTO
+import com.devspace.fairshareapi.groups.repository.GroupListQueries
 import com.devspace.fairshareapi.groups.repository.GroupMemberRepository
 import com.devspace.fairshareapi.groups.repository.GroupRepository
 import com.devspace.fairshareapi.notifications.domain.NotificationType
 import com.devspace.fairshareapi.notifications.domain.ResourceType
 import com.devspace.fairshareapi.notifications.service.NotificationService
+import com.devspace.fairshareapi.shared.exception.BadRequestException
 import com.devspace.fairshareapi.shared.exception.BusinessRuleException
 import com.devspace.fairshareapi.shared.exception.GroupNotFoundException
 import com.devspace.fairshareapi.shared.exception.UnauthorizedException
 import com.devspace.fairshareapi.shared.exception.UnsettledBalanceException
 import com.devspace.fairshareapi.shared.storage.ImageUrls
 import com.devspace.fairshareapi.users.service.UserService
+import org.springframework.data.domain.Page
+import org.springframework.data.domain.PageRequest
+import org.springframework.data.domain.Pageable
+import org.springframework.data.support.PageableExecutionUtils
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import java.time.Instant
@@ -44,6 +50,7 @@ class GroupService(
     private val balanceService: BalanceService,
     private val notificationService: NotificationService,
     private val imageUrls: ImageUrls,
+    private val groupListQueries: GroupListQueries,
 ) {
     @Transactional
     fun createGroup(request: CreateGroupRequest): GroupDetailDTO {
@@ -78,9 +85,18 @@ class GroupService(
     }
 
     @Transactional(readOnly = true)
-    fun getGroups(): List<GroupSummaryDTO> {
+    fun getGroups(pageable: Pageable): Page<GroupSummaryDTO> {
         val userId = userService.getAuthenticatedUserId()
-        return groupRepository.findGroupSummariesByUserId(userId)
+        if (pageable.sort.isSorted) {
+            throw BadRequestException("INVALID_SORT", "Groups are always listed by most recent activity, so sort is not supported.")
+        }
+        val page = PageRequest.of(pageable.pageNumber, minOf(pageable.pageSize, MAX_PAGE_SIZE))
+
+        // At most three queries however many groups: the page, its total (skipped when the page holds them all) and the caller's balance in each group on it
+        val rows = groupListQueries.findPage(userId, page.pageSize, page.offset)
+        val balances = balanceService.deriveCallerBalances(userId, rows.map { it.id })
+        val content = rows.map { it.toDTO(yourBalance = balances[it.id] ?: 0L) }
+        return PageableExecutionUtils.getPage(content, page) { groupListQueries.countForUser(userId) }
     }
 
     @Transactional(readOnly = true)
@@ -432,5 +448,7 @@ class GroupService(
             "endDate" to this.endDate?.toString(),
         )
 }
+
+private const val MAX_PAGE_SIZE = 100
 
 private val FORMER_OR_ACTIVE = listOf(MemberStatus.ACTIVE, MemberStatus.LEFT, MemberStatus.REMOVED)
