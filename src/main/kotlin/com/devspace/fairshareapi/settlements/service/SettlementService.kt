@@ -11,6 +11,7 @@ import com.devspace.fairshareapi.notifications.service.NotificationService
 import com.devspace.fairshareapi.settlements.domain.ProofType
 import com.devspace.fairshareapi.settlements.domain.Settlement
 import com.devspace.fairshareapi.settlements.domain.SettlementStatus
+import com.devspace.fairshareapi.settlements.dto.DisputeRequest
 import com.devspace.fairshareapi.settlements.dto.SettlementDTO
 import com.devspace.fairshareapi.settlements.dto.SettlementRequest
 import com.devspace.fairshareapi.settlements.dto.toDTO
@@ -135,6 +136,30 @@ class SettlementService(
             AuditAction.SETTLEMENT_CONFIRMED,
             NotificationType.SETTLEMENT_CONFIRMED,
             settlement.payerId,
+        )
+        return toDTO(settlement.id)
+    }
+
+    /**
+     * The recipient says the payment did not arrive as described. The settlement never counts in a
+     * balance, and the payer, told why, can start a new one.
+     */
+    @Transactional
+    fun dispute(
+        groupId: UUID,
+        settlementId: UUID,
+        request: DisputeRequest,
+    ): SettlementDTO {
+        val reason = request.reason!!.trim()
+        val settlement = lockPending(groupId, settlementId, Party.RECIPIENT, "dispute")
+        settlement.disputeReason = reason
+        resolve(
+            settlement,
+            SettlementStatus.DISPUTED,
+            AuditAction.SETTLEMENT_DISPUTED,
+            NotificationType.SETTLEMENT_DISPUTED,
+            settlement.payerId,
+            details = mapOf("disputeReason" to reason),
         )
         return toDTO(settlement.id)
     }
