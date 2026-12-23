@@ -51,4 +51,10 @@ interface GroupMemberRepository : JpaRepository<GroupMember, UUID> {
         userId: UUID,
         status: MemberStatus,
     ): Boolean
+
+    fun existsByGroupIdAndUserIdAndStatusIn(
+        groupId: UUID,
+        userId: UUID,
+        statuses: Collection<MemberStatus>,
+    ): Boolean
 }
