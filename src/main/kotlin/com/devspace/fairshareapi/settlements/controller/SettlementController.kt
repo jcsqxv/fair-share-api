@@ -2,6 +2,7 @@ package com.devspace.fairshareapi.settlements.controller
 
 import com.devspace.fairshareapi.expenses.controller.IDEMPOTENCY_KEY
 import com.devspace.fairshareapi.expenses.controller.IDEMPOTENT_REPLAYED
+import com.devspace.fairshareapi.settlements.dto.DisputeRequest
 import com.devspace.fairshareapi.settlements.dto.SettlementDTO
 import com.devspace.fairshareapi.settlements.dto.SettlementRequest
 import com.devspace.fairshareapi.settlements.service.SettlementService
@@ -52,6 +53,14 @@ class SettlementController(
         @PathVariable groupId: UUID,
         @PathVariable settlementId: UUID,
     ): SettlementDTO = settlementService.confirm(groupId, settlementId)
+
+    /** The recipient disputes a pending settlement, with a reason of up to 500 characters (FS-035). */
+    @PostMapping("/{settlementId}/dispute")
+    fun dispute(
+        @PathVariable groupId: UUID,
+        @PathVariable settlementId: UUID,
+        @Valid @RequestBody request: DisputeRequest,
+    ): SettlementDTO = settlementService.dispute(groupId, settlementId, request)
 
     private fun created(result: IdempotentResult<SettlementDTO>): ResponseEntity<SettlementDTO> {
         val response = ResponseEntity.status(HttpStatus.CREATED)

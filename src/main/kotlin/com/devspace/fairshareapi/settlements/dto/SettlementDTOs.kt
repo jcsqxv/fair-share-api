@@ -9,11 +9,19 @@ import com.devspace.fairshareapi.users.domain.User
 import com.devspace.fairshareapi.users.dto.UserSummaryDTO
 import jakarta.validation.constraints.Max
 import jakarta.validation.constraints.Min
+import jakarta.validation.constraints.NotBlank
 import jakarta.validation.constraints.NotNull
 import jakarta.validation.constraints.Size
 import java.time.Instant
 import java.time.LocalDate
 import java.util.UUID
+
+/** Why the recipient disputes a settlement; told to the payer and kept on the settlement. */
+data class DisputeRequest(
+    @field:NotBlank
+    @field:Size(max = 500)
+    val reason: String?,
+)
 
 /**
  * A payment from the caller to [recipientId]. [amount] is in minor units of the group's currency (a
