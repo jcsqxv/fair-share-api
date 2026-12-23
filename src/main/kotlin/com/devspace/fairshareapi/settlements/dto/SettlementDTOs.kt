@@ -16,6 +16,12 @@ import java.time.Instant
 import java.time.LocalDate
 import java.util.UUID
 
+/** Filters for the settlement list: any of [status] (all when empty), and [userId] as payer or recipient. */
+data class SettlementFilterRequest(
+    val status: List<SettlementStatus>? = null,
+    val userId: UUID? = null,
+)
+
 /** Why the recipient disputes a settlement; told to the payer and kept on the settlement. */
 data class DisputeRequest(
     @field:NotBlank

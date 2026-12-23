@@ -3,9 +3,11 @@ package com.devspace.fairshareapi.settlements.controller
 import com.devspace.fairshareapi.groups.domain.Group
 import com.devspace.fairshareapi.shared.storage.S3ApiTestBase
 import com.jayway.jsonpath.JsonPath
+import jakarta.persistence.EntityManagerFactory
 import org.assertj.core.api.Assertions.assertThat
 import org.hamcrest.Matchers.containsString
 import org.hamcrest.Matchers.not
+import org.hibernate.SessionFactory
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -33,6 +35,9 @@ class SettlementReadIntegrationTest : S3ApiTestBase() {
 
     @Autowired
     private lateinit var transactionTemplate: TransactionTemplate
+
+    @Autowired
+    private lateinit var entityManagerFactory: EntityManagerFactory
 
     // A USD group: Ama is the admin; Kofi, Yaw and Esi are members
     private lateinit var ama: TestUser
@@ -141,6 +146,96 @@ class SettlementReadIntegrationTest : S3ApiTestBase() {
         }
     }
 
+    @Test
+    fun `a member lists the group's settlements, newest first`() {
+        val oldest = settlement(kofi, ama, status = "CONFIRMED", createdMinutesAgo = 30)
+        val middle = settlement(yaw, ama, status = "CANCELLED", createdMinutesAgo = 20)
+        val newest = settlement(esi, kofi, createdMinutesAgo = 10)
+        settlement(kofi, ama, inGroup = createGroup(ama, kofi))
+
+        assertThat(ids(list(yaw))).isEqualTo(listOf(newest, middle, oldest).map { it.toString() })
+        list(yaw).andExpect {
+            status { isOk() }
+            jsonPath("$.content[0].payer.displayName") { value("Esi") }
+            jsonPath("$.content[0].currency") { value("USD") }
+            jsonPath("$.page.totalElements") { value(3) }
+        }
+    }
+
+    @Test
+    fun `the list can be filtered by one status or several`() {
+        val pending = settlement(kofi, ama)
+        val disputed = settlement(yaw, ama, status = "DISPUTED", createdMinutesAgo = 5)
+        settlement(esi, ama, status = "CONFIRMED", createdMinutesAgo = 10)
+
+        assertThat(ids(list(ama, "?status=PENDING"))).isEqualTo(listOf(pending.toString()))
+        assertThat(ids(list(ama, "?status=PENDING&status=DISPUTED"))).isEqualTo(listOf(pending, disputed).map { it.toString() })
+        list(ama, "?status=REFUNDED").andExpect { status { isBadRequest() } }
+    }
+
+    @Test
+    fun `the list can be filtered to settlements involving one person`() {
+        val paid = settlement(kofi, ama)
+        val received = settlement(esi, kofi, status = "CONFIRMED", createdMinutesAgo = 5)
+        settlement(yaw, ama, createdMinutesAgo = 10)
+
+        assertThat(ids(list(ama, "?userId=${kofi.id}"))).isEqualTo(listOf(paid, received).map { it.toString() })
+        assertThat(ids(list(ama, "?userId=${kofi.id}&status=CONFIRMED"))).isEqualTo(listOf(received.toString()))
+        list(ama, "?userId=${outsider.id}").andExpect {
+            status { isOk() }
+            jsonPath("$.page.totalElements") { value(0) }
+        }
+    }
+
+    @Test
+    fun `the list is paged, at most 100 to a page, and sorts only by supported fields`() {
+        (1..3).forEach { settlement(kofi, ama, status = "CONFIRMED", createdMinutesAgo = it.toLong()) }
+
+        list(ama, "?size=2").andExpect {
+            jsonPath("$.content.length()") { value(2) }
+            jsonPath("$.page.size") { value(2) }
+            jsonPath("$.page.totalElements") { value(3) }
+            jsonPath("$.page.totalPages") { value(2) }
+        }
+        list(ama, "?size=2&page=1").andExpect { jsonPath("$.content.length()") { value(1) } }
+        list(ama, "?size=500").andExpect { jsonPath("$.page.size") { value(100) } }
+        list(ama, "?sort=amount,asc").andExpect { status { isOk() } }
+        list(ama, "?sort=payerId").andExpect {
+            status { isBadRequest() }
+            jsonPath("$.error.code") { value("INVALID_SORT") }
+        }
+    }
+
+    @Test
+    fun `only active members can list settlements`() {
+        settlement(kofi, ama)
+
+        list(outsider).andExpect { status { isForbidden() } }
+    }
+
+    @Test
+    fun `every photo in the list is a signed link`() {
+        settlement(kofi, ama, status = "CONFIRMED", proofKey = "settlement-proofs/${group.id}/a.jpg")
+        settlement(yaw, ama, proofKey = "settlement-proofs/${group.id}/b.jpg", createdMinutesAgo = 5)
+
+        list(ama).andExpect {
+            jsonPath("$.content[0].proofImageUrl", containsString("X-Amz-Signature"))
+            jsonPath("$.content[1].proofImageUrl", containsString("X-Amz-Signature"))
+        }
+    }
+
+    @Test
+    fun `listing takes the same number of queries however many settlements there are`() {
+        repeat(3) { settlement(kofi, ama, status = "CONFIRMED", createdMinutesAgo = it.toLong()) }
+        val few = queriesToList()
+
+        val people = listOf(kofi, yaw, esi, ama)
+        repeat(9) { settlement(people[it % 4], people[(it + 1) % 4], status = "CONFIRMED", createdMinutesAgo = it + 10L) }
+        val many = queriesToList()
+
+        assertThat(many).isEqualTo(few)
+    }
+
     /** Kofi owes Ama 300 for dinner and settles it with a photo of the payment. */
     private fun kofiPaysAmaWithPhoto(): UUID {
         mockMvc
@@ -215,6 +310,34 @@ class SettlementReadIntegrationTest : S3ApiTestBase() {
         caller: TestUser,
         settlementId: UUID,
     ): ResultActionsDsl = mockMvc.get("/api/v1/groups/${group.id}/settlements/$settlementId") { header("Authorization", caller.bearer) }
+
+    private fun list(
+        caller: TestUser,
+        query: String = "",
+    ): ResultActionsDsl = mockMvc.get("/api/v1/groups/${group.id}/settlements$query") { header("Authorization", caller.bearer) }
+
+    private fun ids(result: ResultActionsDsl): List<String> =
+        JsonPath.read(
+            result
+                .andExpect { status { isOk() } }
+                .andReturn()
+                .response.contentAsString,
+            "$.content[*].id",
+        )
+
+    private fun queriesToList(): Long {
+        // Once first, so a one-off lookup on the first request isn't counted
+        list(ama, "?size=100").andExpect { status { isOk() } }
+        val statistics = entityManagerFactory.unwrap(SessionFactory::class.java).statistics
+        statistics.isStatisticsEnabled = true
+        statistics.clear()
+        try {
+            list(ama, "?size=100").andExpect { status { isOk() } }
+            return statistics.prepareStatementCount
+        } finally {
+            statistics.isStatisticsEnabled = false
+        }
+    }
 
     private fun fetch(url: String): HttpResponse<ByteArray> =
         HttpClient.newHttpClient().use {
