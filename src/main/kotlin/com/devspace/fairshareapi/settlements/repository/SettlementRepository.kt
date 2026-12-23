@@ -2,6 +2,8 @@ package com.devspace.fairshareapi.settlements.repository
 
 import com.devspace.fairshareapi.settlements.domain.Settlement
 import com.devspace.fairshareapi.settlements.domain.SettlementStatus
+import org.springframework.data.domain.Page
+import org.springframework.data.domain.Pageable
 import org.springframework.data.jpa.repository.JpaRepository
 import org.springframework.data.jpa.repository.Query
 import org.springframework.data.repository.query.Param
@@ -19,6 +21,22 @@ interface SettlementRepository : JpaRepository<Settlement, UUID> {
         recipientId: UUID,
         status: SettlementStatus,
     ): Boolean
+
+    /** A page of the group's settlements in any of [statuses], involving [userId] as payer or recipient if given. */
+    @Query(
+        """
+        SELECT s FROM Settlement s
+        WHERE s.groupId = :groupId
+          AND s.status IN :statuses
+          AND (:userId IS NULL OR s.payerId = :userId OR s.recipientId = :userId)
+        """,
+    )
+    fun findForList(
+        @Param("groupId") groupId: UUID,
+        @Param("statuses") statuses: Collection<SettlementStatus>,
+        @Param("userId") userId: UUID?,
+        pageable: Pageable,
+    ): Page<Settlement>
 
     /** Pending settlements in the group that name [userId] as payer or recipient. */
     @Query(

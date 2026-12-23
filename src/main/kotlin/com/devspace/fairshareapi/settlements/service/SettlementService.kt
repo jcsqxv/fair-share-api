@@ -13,9 +13,11 @@ import com.devspace.fairshareapi.settlements.domain.Settlement
 import com.devspace.fairshareapi.settlements.domain.SettlementStatus
 import com.devspace.fairshareapi.settlements.dto.DisputeRequest
 import com.devspace.fairshareapi.settlements.dto.SettlementDTO
+import com.devspace.fairshareapi.settlements.dto.SettlementFilterRequest
 import com.devspace.fairshareapi.settlements.dto.SettlementRequest
 import com.devspace.fairshareapi.settlements.dto.toDTO
 import com.devspace.fairshareapi.settlements.repository.SettlementRepository
+import com.devspace.fairshareapi.shared.PageableSanitizer
 import com.devspace.fairshareapi.shared.exception.ArchivedGroupException
 import com.devspace.fairshareapi.shared.exception.BusinessRuleException
 import com.devspace.fairshareapi.shared.exception.InvalidStateTransitionException
@@ -32,6 +34,9 @@ import com.devspace.fairshareapi.shared.storage.ImageUploads
 import com.devspace.fairshareapi.shared.storage.ImageUrls
 import com.devspace.fairshareapi.users.repository.UserRepository
 import com.devspace.fairshareapi.users.service.UserService
+import org.springframework.data.domain.Page
+import org.springframework.data.domain.PageImpl
+import org.springframework.data.domain.Pageable
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import org.springframework.web.multipart.MultipartFile
@@ -182,6 +187,40 @@ class SettlementService(
             settlement.recipientId,
         )
         return toDTO(settlement.id)
+    }
+
+    /** One settlement, for any active member; its photo link is signed afresh (FS-037). */
+    @Transactional(readOnly = true)
+    fun getSettlement(
+        groupId: UUID,
+        settlementId: UUID,
+    ): SettlementDTO {
+        requireActiveMember(groupId)
+        val settlement =
+            settlementRepository.findByIdAndGroupId(settlementId, groupId) ?: throw SettlementNotFoundException(settlementId)
+        return toDTOs(groupId, listOf(settlement)).single()
+    }
+
+    /**
+     * A page of the group's settlements, newest first unless sorted by `createdAt`, `settledAt` or
+     * `amount`, for any active member (FS-038). Photo links are signed afresh on every item.
+     */
+    @Transactional(readOnly = true)
+    fun getSettlements(
+        groupId: UUID,
+        filter: SettlementFilterRequest,
+        pageable: Pageable,
+    ): Page<SettlementDTO> {
+        requireActiveMember(groupId)
+        val page =
+            PageableSanitizer.sanitize(pageable, allowedSorts = SORTABLE, tiebreakerColumn = "id")
+        val statuses = filter.status.orEmpty().ifEmpty { SettlementStatus.entries }
+        val settlements = settlementRepository.findForList(groupId, statuses, filter.userId, page)
+        return PageImpl(toDTOs(groupId, settlements.content), page, settlements.totalElements)
+    }
+
+    private fun requireActiveMember(groupId: UUID) {
+        if (!groupService.isActiveMember(groupId, userService.getAuthenticatedUserId())) throw noAccess()
     }
 
     /** Who may move a pending settlement on: the recipient confirms or disputes it, the payer cancels it. */
@@ -350,16 +389,34 @@ class SettlementService(
     // Built from the stored row, also on a replay, so the photo's link is always freshly signed
     private fun toDTO(settlementId: UUID): SettlementDTO {
         val settlement = settlementRepository.findById(settlementId).orElseThrow { SettlementNotFoundException(settlementId) }
-        val users = userRepository.findAllById(setOf(settlement.payerId, settlement.recipientId)).associateBy { it.id }
-        return settlement.toDTO(
-            payer = users.getValue(settlement.payerId),
-            recipient = users.getValue(settlement.recipientId),
-            currency = groupService.internalGetGroupCurrency(settlement.groupId),
-            imageUrls = imageUrls,
-        )
+        return toDTOs(settlement.groupId, listOf(settlement)).single()
+    }
+
+    /**
+     * Responses for [settlements] of one group, with every payer and recipient loaded in one query and
+     * the currency once. Photo links are signed afresh each time, from the stored key.
+     */
+    private fun toDTOs(
+        groupId: UUID,
+        settlements: List<Settlement>,
+    ): List<SettlementDTO> {
+        if (settlements.isEmpty()) return emptyList()
+        val users = userRepository.findAllById(settlements.flatMap { listOf(it.payerId, it.recipientId) }.toSet()).associateBy { it.id }
+        val currency = groupService.internalGetGroupCurrency(groupId)
+        return settlements.map {
+            it.toDTO(
+                payer = users.getValue(it.payerId),
+                recipient = users.getValue(it.recipientId),
+                currency = currency,
+                imageUrls = imageUrls,
+            )
+        }
     }
 
     private fun sha256(bytes: ByteArray): String = HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(bytes))
 
     private fun noAccess() = UnauthorizedException("You do not have access to this group.")
 }
+
+// The fields the settlement list can be sorted by; anything else is a 400
+private val SORTABLE = mapOf("createdAt" to "createdAt", "settledAt" to "settledAt", "amount" to "amount")

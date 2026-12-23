@@ -4,13 +4,21 @@ import com.devspace.fairshareapi.expenses.controller.IDEMPOTENCY_KEY
 import com.devspace.fairshareapi.expenses.controller.IDEMPOTENT_REPLAYED
 import com.devspace.fairshareapi.settlements.dto.DisputeRequest
 import com.devspace.fairshareapi.settlements.dto.SettlementDTO
+import com.devspace.fairshareapi.settlements.dto.SettlementFilterRequest
 import com.devspace.fairshareapi.settlements.dto.SettlementRequest
 import com.devspace.fairshareapi.settlements.service.SettlementService
 import com.devspace.fairshareapi.shared.idempotency.IdempotentResult
 import jakarta.validation.Valid
+import org.springdoc.core.annotations.ParameterObject
+import org.springframework.data.domain.Page
+import org.springframework.data.domain.Pageable
+import org.springframework.data.domain.Sort
+import org.springframework.data.web.PageableDefault
 import org.springframework.http.HttpStatus
 import org.springframework.http.MediaType
 import org.springframework.http.ResponseEntity
+import org.springframework.web.bind.annotation.GetMapping
+import org.springframework.web.bind.annotation.ModelAttribute
 import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.RequestBody
@@ -46,6 +54,27 @@ class SettlementController(
         @Valid @RequestPart("settlement") request: SettlementRequest,
         @RequestPart("proof") proof: MultipartFile,
     ): ResponseEntity<SettlementDTO> = created(settlementService.initiateWithPhoto(groupId, request, proof, idempotencyKey))
+
+    /**
+     * The group's settlements, newest first (FS-038). Filter by `status` (repeatable) and by `userId` as
+     * payer or recipient; `page` and `size` (default 20, at most 100); `sort` by `createdAt`, `settledAt`
+     * or `amount`.
+     */
+    @GetMapping
+    fun getSettlements(
+        @PathVariable groupId: UUID,
+        @ParameterObject @ModelAttribute filter: SettlementFilterRequest,
+        @ParameterObject
+        @PageableDefault(size = 20, sort = ["createdAt"], direction = Sort.Direction.DESC)
+        pageable: Pageable,
+    ): Page<SettlementDTO> = settlementService.getSettlements(groupId, filter, pageable)
+
+    /** One settlement, for any active member (FS-037). */
+    @GetMapping("/{settlementId}")
+    fun getSettlement(
+        @PathVariable groupId: UUID,
+        @PathVariable settlementId: UUID,
+    ): SettlementDTO = settlementService.getSettlement(groupId, settlementId)
 
     /** The recipient confirms a pending settlement; from then on it counts in the balances (FS-034). */
     @PostMapping("/{settlementId}/confirm")
