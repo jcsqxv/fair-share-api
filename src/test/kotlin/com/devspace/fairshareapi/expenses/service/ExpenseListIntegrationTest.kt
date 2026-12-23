@@ -2,9 +2,11 @@ package com.devspace.fairshareapi.expenses.service
 
 import com.devspace.fairshareapi.BaseIntegrationTest
 import com.devspace.fairshareapi.expenses.domain.Expense
+import com.devspace.fairshareapi.expenses.domain.ExpensePayer
 import com.devspace.fairshareapi.expenses.domain.ExpenseSplit
 import com.devspace.fairshareapi.expenses.domain.SplitType
 import com.devspace.fairshareapi.expenses.dto.ExpenseFilterRequest
+import com.devspace.fairshareapi.expenses.repository.ExpensePayerRepository
 import com.devspace.fairshareapi.expenses.repository.ExpenseRepository
 import com.devspace.fairshareapi.expenses.repository.ExpenseSplitRepository
 import com.devspace.fairshareapi.groups.domain.Group
@@ -46,6 +48,9 @@ class ExpenseListIntegrationTest : BaseIntegrationTest() {
 
     @Autowired
     lateinit var expenseSplitRepository: ExpenseSplitRepository
+
+    @Autowired
+    lateinit var expensePayerRepository: ExpensePayerRepository
 
     @Autowired
     lateinit var groupRepository: GroupRepository
@@ -157,7 +162,13 @@ class ExpenseListIntegrationTest : BaseIntegrationTest() {
 
         assertEquals(1, member2Page.totalElements)
         assertEquals("Movie", member2Page.content.first().title)
-        assertEquals(member2.id, member2Page.content.first().payerId)
+        assertEquals(
+            listOf(member2.id),
+            member2Page.content
+                .first()
+                .payers
+                .map { it.userId },
+        )
     }
 
     @Test
@@ -282,22 +293,25 @@ class ExpenseListIntegrationTest : BaseIntegrationTest() {
         category: String? = null,
         expenseDate: LocalDate = LocalDate.now(),
         deletedAt: Instant? = null,
-    ): Expense =
-        expenseRepository.save(
-            Expense(
-                group = group,
-                payer = payer,
-                title = title,
-                amount = amount,
-                splitType = SplitType.EQUAL,
-                category = category,
-                expenseDate = expenseDate,
-                notes = null,
-                receiptKey = null,
-                createdBy = member1,
-                deletedAt = deletedAt,
-            ),
-        )
+    ): Expense {
+        val expense =
+            expenseRepository.save(
+                Expense(
+                    group = group,
+                    title = title,
+                    amount = amount,
+                    splitType = SplitType.EQUAL,
+                    category = category,
+                    expenseDate = expenseDate,
+                    notes = null,
+                    receiptKey = null,
+                    createdBy = member1,
+                    deletedAt = deletedAt,
+                ),
+            )
+        expensePayerRepository.save(ExpensePayer(expense = expense, user = payer, amount = amount, originalAmount = amount))
+        return expense
+    }
 
     private fun saveSplit(
         expense: Expense,

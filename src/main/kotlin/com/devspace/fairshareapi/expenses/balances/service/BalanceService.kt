@@ -34,7 +34,7 @@ class BalanceService(
         val query =
             """
             SELECT
-                COALESCE((SELECT SUM(amount) FROM expenses WHERE group_id = :groupId AND payer_id = :userId AND deleted_at IS NULL), 0) -
+                COALESCE((SELECT SUM(p.amount) FROM expense_payers p JOIN expenses e ON p.expense_id = e.id WHERE e.group_id = :groupId AND p.user_id = :userId AND e.deleted_at IS NULL), 0) -
                 COALESCE((SELECT SUM(es.amount) FROM expense_splits es JOIN expenses e ON es.expense_id = e.id WHERE e.group_id = :groupId AND es.user_id = :userId AND e.deleted_at IS NULL AND es.deleted_at IS NULL), 0) +
                 COALESCE((SELECT SUM(amount) FROM settlements WHERE group_id = :groupId AND payer_id = :userId AND status = 'CONFIRMED'), 0) -
                 COALESCE((SELECT SUM(amount) FROM settlements WHERE group_id = :groupId AND recipient_id = :userId AND status = 'CONFIRMED'), 0)
@@ -64,21 +64,33 @@ class BalanceService(
             }.toMap()
 
     /**
-     * Who owes whom before simplification: each participant owes the payer their share, and a confirmed
-     * settlement reduces what its payer owes its recipient. Both directions between two people are netted
-     * into one debt; pairs that net to zero are left out.
+     * Who owes whom before simplification. Within each expense, those who paid less than their share owe
+     * those who paid more, in proportion ([DebtAllocation]); with one payer, each participant owes the
+     * payer their share. A confirmed settlement reduces what its payer owes its recipient. Both directions
+     * between two people are netted into one debt; pairs that net to zero are left out.
      */
     @Transactional(readOnly = true)
-    fun deriveRawBilateralBalances(groupId: UUID): List<PairBalance> =
-        BalanceNetting.net(
-            jdbcTemplate.query(DEBTS_SQL, mapOf("groupId" to groupId)) { rs, _ ->
+    fun deriveRawBilateralBalances(groupId: UUID): List<PairBalance> {
+        val netsByExpense = mutableMapOf<UUID, MutableMap<UUID, Long>>()
+        jdbcTemplate.query(EXPENSE_NETS_SQL, mapOf("groupId" to groupId)) { rs ->
+            netsByExpense
+                .getOrPut(rs.getObject("expense_id", UUID::class.java)) { mutableMapOf() }
+                .merge(rs.getObject("user_id", UUID::class.java), rs.getLong("net"), Math::addExact)
+        }
+        val fromExpenses = netsByExpense.values.flatMap { DebtAllocation.allocate(it) }
+
+        // A settlement from A to B cancels debt A owes B, which is the same as B owing A that amount
+        val fromSettlements =
+            jdbcTemplate.query(SETTLEMENTS_SQL, mapOf("groupId" to groupId)) { rs, _ ->
                 PairBalance(
-                    debtorId = rs.getObject("debtor_id", UUID::class.java),
-                    creditorId = rs.getObject("creditor_id", UUID::class.java),
+                    debtorId = rs.getObject("recipient_id", UUID::class.java),
+                    creditorId = rs.getObject("payer_id", UUID::class.java),
                     amount = rs.getLong("amount"),
                 )
-            },
-        )
+            }
+
+        return BalanceNetting.net(fromExpenses + fromSettlements)
+    }
 
     /**
      * Balances and debts together. REPEATABLE READ makes both queries see the same snapshot, so an
@@ -92,8 +104,9 @@ class BalanceService(
             """
             SELECT user_id, SUM(delta) AS balance
             FROM (
-                SELECT payer_id AS user_id, amount AS delta
-                FROM expenses WHERE group_id = :groupId AND deleted_at IS NULL
+                SELECT p.user_id, p.amount AS delta
+                FROM expense_payers p JOIN expenses e ON e.id = p.expense_id
+                WHERE e.group_id = :groupId AND e.deleted_at IS NULL
                 UNION ALL
                 SELECT es.user_id, -es.amount
                 FROM expense_splits es JOIN expenses e ON e.id = es.expense_id
@@ -106,20 +119,27 @@ class BalanceService(
             GROUP BY user_id
             """.trimIndent()
 
-        // A settlement from A to B cancels debt A owes B, which is the same as B owing A that amount
-        val DEBTS_SQL =
+        // Per expense and person: what they paid minus their share
+        val EXPENSE_NETS_SQL =
             """
-            SELECT debtor_id, creditor_id, SUM(amount) AS amount
+            SELECT expense_id, user_id, SUM(net) AS net
             FROM (
-                SELECT es.user_id AS debtor_id, e.payer_id AS creditor_id, es.amount
+                SELECT p.expense_id, p.user_id, p.amount AS net
+                FROM expense_payers p JOIN expenses e ON e.id = p.expense_id
+                WHERE e.group_id = :groupId AND e.deleted_at IS NULL
+                UNION ALL
+                SELECT es.expense_id, es.user_id, -es.amount
                 FROM expense_splits es JOIN expenses e ON e.id = es.expense_id
                 WHERE e.group_id = :groupId AND e.deleted_at IS NULL AND es.deleted_at IS NULL
-                  AND es.user_id <> e.payer_id
-                UNION ALL
-                SELECT recipient_id, payer_id, amount
-                FROM settlements WHERE group_id = :groupId AND status = 'CONFIRMED'
-            ) owed
-            GROUP BY debtor_id, creditor_id
+            ) parts
+            GROUP BY expense_id, user_id
+            """.trimIndent()
+
+        val SETTLEMENTS_SQL =
+            """
+            SELECT payer_id, recipient_id, SUM(amount) AS amount
+            FROM settlements WHERE group_id = :groupId AND status = 'CONFIRMED'
+            GROUP BY payer_id, recipient_id
             """.trimIndent()
     }
 }

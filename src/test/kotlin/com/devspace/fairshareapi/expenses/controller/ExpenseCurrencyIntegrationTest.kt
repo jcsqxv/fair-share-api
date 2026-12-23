@@ -262,7 +262,7 @@ class ExpenseCurrencyIntegrationTest : ApiSecurityTestBase() {
                   "title": "Dinner",
                   "amount": $amount,
                   $currencyField
-                  "payerId": "${ama.id}",
+                  "payers": [{"userId": "${ama.id}"}],
                   "expenseDate": "$expenseDate",
                   "splitType": "$splitType",
                   "splits": [$splits]

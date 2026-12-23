@@ -1,6 +1,7 @@
 package com.devspace.fairshareapi.expenses.dto
 
 import com.devspace.fairshareapi.expenses.domain.Expense
+import com.devspace.fairshareapi.expenses.domain.ExpensePayer
 import com.devspace.fairshareapi.expenses.domain.ExpenseSplit
 import com.devspace.fairshareapi.expenses.domain.SplitType
 import jakarta.validation.Valid
@@ -19,6 +20,7 @@ import java.util.UUID
 
 data class ExpenseFilterRequest(
     val category: String? = null,
+    /** Expenses this person paid any part of. */
     val payerId: UUID? = null,
     @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
     val fromDate: LocalDate? = null,
@@ -38,8 +40,14 @@ data class ExpenseRequest(
     /** The currency [amount] and exact shares are in. Leave it out for the group's currency. */
     @field:Pattern(regexp = "^[A-Za-z]{3}$", message = "Currency must be a 3-letter code.")
     val currency: String? = null,
-    @field:NotNull(message = "Payer ID is required.")
-    val payerId: UUID,
+    /**
+     * Who paid, in [currency]. One payer's amount can be left out and means the whole [amount]; with
+     * several, every amount is required and they add up to [amount]. Leave it out with [eachPaidOwnShare].
+     */
+    @field:Valid
+    val payers: List<ExpensePayerRequestDTO>? = null,
+    /** Everyone paid their own share, as with rent each person pays the landlord: the payers are the shares. */
+    val eachPaidOwnShare: Boolean = false,
     @field:NotNull(message = "Expense date is required.")
     val expenseDate: LocalDate,
     @field:NotNull(message = "Split type is required.")
@@ -58,6 +66,14 @@ data class ExpenseRequest(
     }
 }
 
+data class ExpensePayerRequestDTO(
+    @field:NotNull(message = "User ID is required.")
+    val userId: UUID,
+    @field:Min(value = 1, message = "Payer amount must be greater than 0.")
+    @field:Max(value = ExpenseRequest.MAX_AMOUNT, message = "Payer amount cannot exceed 1,000,000,000,000 minor units.")
+    val amount: Long? = null,
+)
+
 data class ExpenseSplitRequestDTO(
     @field:NotNull(message = "User ID is required.")
     val userId: UUID,
@@ -69,7 +85,7 @@ data class ExpenseSplitRequestDTO(
 data class ExpenseDetailDTO(
     val id: UUID,
     val groupId: UUID,
-    val payerId: UUID,
+    val payers: List<ExpensePayerDTO>,
     val title: String,
     val originalAmount: Long,
     val originalCurrency: String,
@@ -89,6 +105,22 @@ data class ExpenseDetailDTO(
     val splits: List<ExpenseSplitDTO>,
 )
 
+/** What one person paid: [originalAmount] in the expense's original currency, [groupAmount] in the group's. */
+data class ExpensePayerDTO(
+    val userId: UUID,
+    val displayName: String,
+    val originalAmount: Long,
+    val groupAmount: Long,
+)
+
+fun ExpensePayer.toDTO(): ExpensePayerDTO =
+    ExpensePayerDTO(
+        userId = this.user.id,
+        displayName = this.user.displayName,
+        originalAmount = this.originalAmount,
+        groupAmount = this.amount,
+    )
+
 /**
  * One person's share: [originalAmount] in the expense's original currency, [groupAmount] in the
  * group's currency, and [targetAmount] in their own ([targetCurrency]) at the [exchangeRate] saved
@@ -107,13 +139,14 @@ data class ExpenseSplitDTO(
 
 /** [receiptUrl]: a presigned link to the receipt, made for this response. */
 fun Expense.toDetailDTO(
+    payers: List<ExpensePayer>,
     splits: List<ExpenseSplit>,
     receiptUrl: String?,
 ): ExpenseDetailDTO =
     ExpenseDetailDTO(
         id = this.id,
         groupId = this.group.id,
-        payerId = this.payer.id,
+        payers = payers.map { it.toDTO() },
         title = this.title,
         originalAmount = this.originalAmount,
         originalCurrency = this.originalCurrency,
@@ -151,7 +184,7 @@ private fun ExpenseSplit.targetAmount(): Long = (this.amount.toBigDecimal() * th
 data class ExpenseSummaryDTO(
     val id: UUID,
     val groupId: UUID,
-    val payerId: UUID,
+    val payers: List<ExpensePayerDTO>,
     val title: String,
     val category: String?,
     val expenseDate: LocalDate,
@@ -171,6 +204,7 @@ data class ExpenseSummaryDTO(
 )
 
 fun Expense.toSummaryDTO(
+    payers: List<ExpensePayer>,
     split: ExpenseSplit?,
     receiptUrl: String?,
 ): ExpenseSummaryDTO {
@@ -181,7 +215,7 @@ fun Expense.toSummaryDTO(
     return ExpenseSummaryDTO(
         id = this.id,
         groupId = this.group.id,
-        payerId = this.payer.id,
+        payers = payers.map { it.toDTO() },
         title = this.title,
         category = this.category,
         expenseDate = this.expenseDate,

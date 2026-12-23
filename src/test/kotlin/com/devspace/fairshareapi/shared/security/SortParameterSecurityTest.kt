@@ -39,7 +39,7 @@ class SortParameterSecurityTest : ApiSecurityTestBase() {
                 header("Authorization", admin.bearer)
                 contentType = MediaType.APPLICATION_JSON
                 content =
-                    """{"title": "$title", "amount": $amount, "payerId": "${admin.id}",
+                    """{"title": "$title", "amount": $amount, "payers": [{"userId": "${admin.id}"}],
                        "expenseDate": "${LocalDate.now()}", "splitType": "EQUAL",
                        "splits": [{"userId": "${admin.id}"}]}"""
             }.andExpect { status { isCreated() } }
@@ -70,7 +70,7 @@ class SortParameterSecurityTest : ApiSecurityTestBase() {
     @ValueSource(
         strings = [
             "expenseDate,desc", "createdAt,asc", "updatedAt", "amount", "title",
-            "category", "notes", "splitType", "payerId", "deletedAt", "id", "createdBy",
+            "category", "notes", "splitType", "deletedAt", "id", "createdBy",
         ],
     )
     fun `known sort fields are accepted`(sort: String) {

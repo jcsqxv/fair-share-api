@@ -7,8 +7,10 @@ import com.devspace.fairshareapi.currencies.service.ExchangeRateService
 import com.devspace.fairshareapi.expenses.domain.Expense
 import com.devspace.fairshareapi.expenses.domain.ExpenseSplit
 import com.devspace.fairshareapi.expenses.domain.SplitType
+import com.devspace.fairshareapi.expenses.dto.ExpensePayerRequestDTO
 import com.devspace.fairshareapi.expenses.dto.ExpenseRequest
 import com.devspace.fairshareapi.expenses.dto.ExpenseSplitRequestDTO
+import com.devspace.fairshareapi.expenses.repository.ExpensePayerRepository
 import com.devspace.fairshareapi.expenses.repository.ExpenseRepository
 import com.devspace.fairshareapi.expenses.repository.ExpenseSplitRepository
 import com.devspace.fairshareapi.groups.domain.Group
@@ -46,6 +48,7 @@ import java.util.UUID
 class ExpenseServiceTest {
     private val expenseRepository: ExpenseRepository = mock()
     private val expenseSplitRepository: ExpenseSplitRepository = mock()
+    private val expensePayerRepository: ExpensePayerRepository = mock()
     private val groupService: GroupService = mock()
     private val userService: UserService = mock()
     private val auditLogService: AuditLogService = mock()
@@ -64,6 +67,7 @@ class ExpenseServiceTest {
             ExpenseService(
                 expenseRepository,
                 expenseSplitRepository,
+                expensePayerRepository,
                 groupService,
                 userService,
                 auditLogService,
@@ -86,7 +90,7 @@ class ExpenseServiceTest {
             ExpenseRequest(
                 title = "Dinner",
                 amount = 100L,
-                payerId = member1.id,
+                payers = listOf(ExpensePayerRequestDTO(member1.id)),
                 expenseDate = LocalDate.now(),
                 splitType = SplitType.EQUAL,
                 splits = listOf(ExpenseSplitRequestDTO(member1.id)),
@@ -117,7 +121,7 @@ class ExpenseServiceTest {
             ExpenseRequest(
                 title = "Dinner",
                 amount = 100L,
-                payerId = owner.id,
+                payers = listOf(ExpensePayerRequestDTO(owner.id)),
                 expenseDate = LocalDate.now(),
                 splitType = SplitType.EQUAL,
                 splits =
@@ -176,7 +180,7 @@ class ExpenseServiceTest {
             ExpenseRequest(
                 title = "Dinner",
                 amount = 150L,
-                payerId = owner.id,
+                payers = listOf(ExpensePayerRequestDTO(owner.id)),
                 expenseDate = LocalDate.now(),
                 splitType = SplitType.EXACT,
                 splits =
@@ -208,7 +212,7 @@ class ExpenseServiceTest {
             ExpenseRequest(
                 title = "Dinner",
                 amount = 150L, // Mismatch
-                payerId = owner.id,
+                payers = listOf(ExpensePayerRequestDTO(owner.id)),
                 expenseDate = LocalDate.now(),
                 splitType = SplitType.EXACT,
                 splits =
@@ -232,7 +236,7 @@ class ExpenseServiceTest {
             ExpenseRequest(
                 title = "Dinner",
                 amount = 100L,
-                payerId = owner.id,
+                payers = listOf(ExpensePayerRequestDTO(owner.id)),
                 expenseDate = LocalDate.now(),
                 splitType = SplitType.EQUAL,
                 splits = listOf(ExpenseSplitRequestDTO(owner.id)),
@@ -253,7 +257,7 @@ class ExpenseServiceTest {
             ExpenseRequest(
                 title = "Dinner",
                 amount = 100L,
-                payerId = owner.id,
+                payers = listOf(ExpensePayerRequestDTO(owner.id)),
                 expenseDate = LocalDate.now().plusDays(2),
                 splitType = SplitType.EQUAL,
                 splits = listOf(ExpenseSplitRequestDTO(owner.id)),
@@ -276,7 +280,7 @@ class ExpenseServiceTest {
             ExpenseRequest(
                 title = "Dinner",
                 amount = 100L,
-                payerId = owner.id, // Owner not active
+                payers = listOf(ExpensePayerRequestDTO(owner.id)), // Owner not active
                 expenseDate = LocalDate.now(),
                 splitType = SplitType.EQUAL,
                 splits = listOf(ExpenseSplitRequestDTO(member1.id)),
@@ -286,7 +290,7 @@ class ExpenseServiceTest {
             assertThrows<BusinessRuleException> {
                 service.createExpense(group.id, request)
             }
-        assertThat(ex.message).contains("Payer must be an active member")
+        assertThat(ex.message).contains("is not an active member of the group")
     }
 
     @Test
@@ -301,7 +305,7 @@ class ExpenseServiceTest {
             ExpenseRequest(
                 title = "Dinner",
                 amount = 100L,
-                payerId = owner.id,
+                payers = listOf(ExpensePayerRequestDTO(owner.id)),
                 expenseDate = LocalDate.now(),
                 splitType = SplitType.EQUAL,
                 splits = listOf(ExpenseSplitRequestDTO(member1.id)), // member1 is not active
@@ -329,7 +333,7 @@ class ExpenseServiceTest {
     @Test
     fun `deleteExpense rejects a member who neither added the expense nor is an admin`() {
         val group = buildGroup()
-        val expense = buildExpense(group, payer = member1, createdBy = member1)
+        val expense = buildExpense(group, createdBy = member1)
         whenever(userService.getAuthenticatedUserId()).thenReturn(owner.id)
         whenever(groupService.internalGetActiveMember(group.id, owner.id)).thenReturn(buildGroupMember(group, owner))
         whenever(groupService.internalLockGroup(group.id)).thenReturn(group)
@@ -344,7 +348,7 @@ class ExpenseServiceTest {
     @Test
     fun `deleteExpense refuses a change to a former member's balance and saves nothing`() {
         val group = buildGroup()
-        val expense = buildExpense(group, payer = owner, createdBy = owner)
+        val expense = buildExpense(group, createdBy = owner)
         val splits =
             listOf(owner, member1).map {
                 ExpenseSplit(expense = expense, user = it, amount = 50L, targetCurrency = "USD", exchangeRate = BigDecimal.ONE)
@@ -380,7 +384,7 @@ class ExpenseServiceTest {
     @Test
     fun `updateExpense rejects a member who neither added the expense nor is an admin`() {
         val group = buildGroup()
-        val expense = buildExpense(group, payer = member1, createdBy = member1)
+        val expense = buildExpense(group, createdBy = member1)
         whenever(userService.getAuthenticatedUserId()).thenReturn(owner.id)
         whenever(groupService.internalGetActiveMember(group.id, owner.id)).thenReturn(buildGroupMember(group, owner))
         whenever(groupService.internalLockGroup(group.id)).thenReturn(group)
@@ -397,7 +401,7 @@ class ExpenseServiceTest {
         ExpenseRequest(
             title = "Lunch",
             amount = 100L,
-            payerId = owner.id,
+            payers = listOf(ExpensePayerRequestDTO(owner.id)),
             expenseDate = LocalDate.now(),
             splitType = SplitType.EQUAL,
             splits = listOf(ExpenseSplitRequestDTO(owner.id)),
@@ -405,11 +409,9 @@ class ExpenseServiceTest {
 
     private fun buildExpense(
         group: Group,
-        payer: User,
         createdBy: User,
     ) = Expense(
         group = group,
-        payer = payer,
         title = "Dinner",
         amount = 100L,
         splitType = SplitType.EQUAL,

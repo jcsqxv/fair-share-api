@@ -7,7 +7,7 @@ import java.math.RoundingMode
 
 /**
  * Converts an expense entered in one currency into another, in minor units, so that the converted
- * shares always add up exactly to the converted total.
+ * shares (or payments) always add up exactly to the converted total.
  */
 internal object ShareConversion {
     data class Converted(
@@ -25,6 +25,7 @@ internal object ShareConversion {
         rate: BigDecimal,
         fromCurrency: String,
         toCurrency: String,
+        part: String = "share",
     ): Converted {
         val multiplier = minorUnitMultiplier(rate, fromCurrency, toCurrency)
 
@@ -48,7 +49,7 @@ internal object ShareConversion {
             .forEach { shares[it] += 1 }
 
         if (shares.any { it < 1 }) {
-            throw BusinessRuleException("A share is too small to convert to $toCurrency.")
+            throw BusinessRuleException("A $part is too small to convert to $toCurrency.")
         }
         return Converted(total, shares)
     }

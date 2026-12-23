@@ -6,6 +6,7 @@ import com.devspace.fairshareapi.audit.service.AuditLogService
 import com.devspace.fairshareapi.expenses.domain.Expense
 import com.devspace.fairshareapi.expenses.dto.ExpenseDetailDTO
 import com.devspace.fairshareapi.expenses.dto.toDetailDTO
+import com.devspace.fairshareapi.expenses.repository.ExpensePayerRepository
 import com.devspace.fairshareapi.expenses.repository.ExpenseRepository
 import com.devspace.fairshareapi.expenses.repository.ExpenseSplitRepository
 import com.devspace.fairshareapi.groups.domain.MemberRole
@@ -22,8 +23,8 @@ import org.springframework.web.multipart.MultipartFile
 import java.util.UUID
 
 /**
- * An expense's receipt image (FS-027). Only the person who added the expense, its payer or an admin may
- * change it. Every check runs before the upload, so a refused request stores nothing, and again under the
+ * An expense's receipt image (FS-027). Only the person who added the expense, any of its payers or an
+ * admin may change it. Every check runs before the upload, so a refused request stores nothing, and again under the
  * group's lock, which edits and deletes also take: an edit saves the whole expense row, so without the
  * lock it could overwrite a receipt saved while it ran.
  */
@@ -31,6 +32,7 @@ import java.util.UUID
 class ReceiptService(
     private val expenseRepository: ExpenseRepository,
     private val expenseSplitRepository: ExpenseSplitRepository,
+    private val expensePayerRepository: ExpensePayerRepository,
     private val groupService: GroupService,
     private val userService: UserService,
     private val auditLogService: AuditLogService,
@@ -52,7 +54,11 @@ class ReceiptService(
             val saved = expenseRepository.saveAndFlush(expense)
             audit(saved, previous)
             previous to
-                saved.toDetailDTO(expenseSplitRepository.findAllWithUserByExpenseId(expenseId), imageUrls.presigned(newKey))
+                saved.toDetailDTO(
+                    expensePayerRepository.findAllWithUserByExpenseId(expenseId),
+                    expenseSplitRepository.findAllWithUserByExpenseId(expenseId),
+                    imageUrls.presigned(newKey),
+                )
         }
     }
 
@@ -80,8 +86,8 @@ class ReceiptService(
         userId: UUID,
     ) {
         val role = groupService.internalGetActiveRole(groupId, userId) ?: throw noAccess()
-        val owners = expenseRepository.findOwners(expenseId, groupId) ?: throw ExpenseNotFoundException(expenseId)
-        requireCanChange(userId, role, owners.createdById, owners.payerId)
+        val createdById = expenseRepository.findCreatedById(expenseId, groupId) ?: throw ExpenseNotFoundException(expenseId)
+        requireCanChange(userId, role, createdById, expenseId)
         if (groupService.internalIsArchived(groupId)) throw ArchivedGroupException(groupId)
     }
 
@@ -93,7 +99,7 @@ class ReceiptService(
         val group = groupService.internalLockGroup(groupId)
         val caller = groupService.internalGetActiveMember(groupId, userId) ?: throw noAccess()
         val expense = expenseRepository.findByIdAndGroupId(expenseId, groupId) ?: throw ExpenseNotFoundException(expenseId)
-        requireCanChange(userId, caller.role, expense.createdBy.id, expense.payer.id)
+        requireCanChange(userId, caller.role, expense.createdBy.id, expenseId)
         group.requireNotArchived()
         return expense
     }
@@ -102,11 +108,11 @@ class ReceiptService(
         userId: UUID,
         role: MemberRole,
         createdById: UUID,
-        payerId: UUID,
+        expenseId: UUID,
     ) {
-        if (userId != createdById && userId != payerId && role != MemberRole.ADMIN) {
+        if (userId != createdById && role != MemberRole.ADMIN && !expensePayerRepository.isPayer(expenseId, userId)) {
             throw UnauthorizedException(
-                "Only the person who added this expense, the person who paid it or an admin can change its receipt.",
+                "Only the person who added this expense, someone who paid it or an admin can change its receipt.",
             )
         }
     }

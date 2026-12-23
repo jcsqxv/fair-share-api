@@ -2,8 +2,10 @@ package com.devspace.fairshareapi.expenses.controller
 
 import com.devspace.fairshareapi.expenses.balances.service.BalanceService
 import com.devspace.fairshareapi.expenses.domain.Expense
+import com.devspace.fairshareapi.expenses.domain.ExpensePayer
 import com.devspace.fairshareapi.expenses.domain.ExpenseSplit
 import com.devspace.fairshareapi.expenses.domain.SplitType
+import com.devspace.fairshareapi.expenses.repository.ExpensePayerRepository
 import com.devspace.fairshareapi.expenses.repository.ExpenseRepository
 import com.devspace.fairshareapi.expenses.repository.ExpenseSplitRepository
 import com.devspace.fairshareapi.groups.domain.Group
@@ -23,6 +25,7 @@ import org.springframework.test.web.servlet.ResultActionsDsl
 import org.springframework.test.web.servlet.delete
 import org.springframework.test.web.servlet.get
 import org.springframework.test.web.servlet.post
+import org.springframework.transaction.support.TransactionTemplate
 import java.math.BigDecimal
 import java.sql.Timestamp
 import java.time.Instant
@@ -35,6 +38,12 @@ class ExpenseDeleteIntegrationTest : ApiSecurityTestBase() {
 
     @Autowired
     private lateinit var expenseSplitRepository: ExpenseSplitRepository
+
+    @Autowired
+    private lateinit var expensePayerRepository: ExpensePayerRepository
+
+    @Autowired
+    private lateinit var transactionTemplate: TransactionTemplate
 
     @Autowired
     private lateinit var balanceService: BalanceService
@@ -62,9 +71,6 @@ class ExpenseDeleteIntegrationTest : ApiSecurityTestBase() {
     @AfterEach
     fun removeRowsOtherTestsCannotClean() {
         jdbcTemplate.update("DELETE FROM settlements WHERE group_id = ?", group.id)
-        jdbcTemplate.update(
-            "DELETE FROM expense_splits WHERE expense_id IN (SELECT id FROM expenses WHERE deleted_at IS NOT NULL)",
-        )
         jdbcTemplate.update("DELETE FROM expenses WHERE deleted_at IS NOT NULL")
     }
 
@@ -320,33 +326,37 @@ class ExpenseDeleteIntegrationTest : ApiSecurityTestBase() {
         createdBy: TestUser,
         vararg shares: Pair<TestUser, Long>,
         group: Group = this.group,
-    ): Expense {
-        val expense =
-            expenseRepository.save(
-                Expense(
-                    group = group,
-                    payer = payer.user,
-                    title = "Dinner",
-                    amount = shares.sumOf { it.second },
-                    splitType = SplitType.EXACT,
-                    category = null,
-                    expenseDate = LocalDate.now(),
-                    notes = null,
-                    receiptKey = null,
-                    createdBy = createdBy.user,
-                ),
-            )
-        expenseSplitRepository.saveAll(
-            shares.map { (user, amount) ->
-                ExpenseSplit(
-                    expense = expense,
-                    user = user.user,
-                    amount = amount,
-                    targetCurrency = "USD",
-                    exchangeRate = BigDecimal.ONE,
+    ): Expense =
+        // The expense, who paid it and its shares are saved together, as the database checks they add up
+        transactionTemplate.execute {
+            val expense =
+                expenseRepository.save(
+                    Expense(
+                        group = group,
+                        title = "Dinner",
+                        amount = shares.sumOf { it.second },
+                        splitType = SplitType.EXACT,
+                        category = null,
+                        expenseDate = LocalDate.now(),
+                        notes = null,
+                        receiptKey = null,
+                        createdBy = createdBy.user,
+                    ),
                 )
-            },
-        )
-        return expense
-    }
+            expenseSplitRepository.saveAll(
+                shares.map { (user, amount) ->
+                    ExpenseSplit(
+                        expense = expense,
+                        user = user.user,
+                        amount = amount,
+                        targetCurrency = "USD",
+                        exchangeRate = BigDecimal.ONE,
+                    )
+                },
+            )
+            expensePayerRepository.save(
+                ExpensePayer(expense = expense, user = payer.user, amount = expense.amount, originalAmount = expense.amount),
+            )
+            expense
+        }!!
 }

@@ -67,8 +67,8 @@ class IdempotencyIntegrationTest : ApiSecurityTestBase() {
         val id = JsonPath.read<String>(first, "$.id")
         assertThat(count("SELECT COUNT(*) FROM audit_logs WHERE resource_id = ?::uuid AND action = 'EXPENSE_CREATED'", id))
             .isEqualTo(1)
-        // One per active member (adding an expense notifies everyone, its creator included), not one per request
-        assertThat(count("SELECT COUNT(*) FROM notifications WHERE resource_id = ?::uuid", id)).isEqualTo(2)
+        // One per person on the expense other than its creator (here Kofi), not one per request
+        assertThat(count("SELECT COUNT(*) FROM notifications WHERE resource_id = ?::uuid", id)).isEqualTo(1)
     }
 
     @Test
@@ -245,7 +245,7 @@ class IdempotencyIntegrationTest : ApiSecurityTestBase() {
         title: String = "Dinner",
         amount: Long = 900,
     ) = """
-        {"title": "$title", "amount": $amount, "payerId": "${ama.id}", "expenseDate": "${LocalDate.now()}",
+        {"title": "$title", "amount": $amount, "payers": [{"userId": "${ama.id}"}], "expenseDate": "${LocalDate.now()}",
          "splitType": "EQUAL", "splits": [{"userId": "${ama.id}"}, {"userId": "${kofi.id}"}]}
         """.trimIndent()
 

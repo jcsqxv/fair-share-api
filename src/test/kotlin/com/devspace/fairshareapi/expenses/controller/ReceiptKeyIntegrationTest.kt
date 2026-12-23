@@ -84,7 +84,7 @@ class ReceiptKeyIntegrationTest : ApiSecurityTestBase() {
               "title": "$title",
               "amount": 900,
               $receipt
-              "payerId": "${ama.id}",
+              "payers": [{"userId": "${ama.id}"}],
               "expenseDate": "${LocalDate.now()}",
               "splitType": "EQUAL",
               "splits": [{"userId": "${ama.id}"}]

@@ -1,8 +1,10 @@
 package com.devspace.fairshareapi.expenses.controller
 
 import com.devspace.fairshareapi.expenses.domain.Expense
+import com.devspace.fairshareapi.expenses.domain.ExpensePayer
 import com.devspace.fairshareapi.expenses.domain.ExpenseSplit
 import com.devspace.fairshareapi.expenses.domain.SplitType
+import com.devspace.fairshareapi.expenses.repository.ExpensePayerRepository
 import com.devspace.fairshareapi.expenses.repository.ExpenseRepository
 import com.devspace.fairshareapi.expenses.repository.ExpenseSplitRepository
 import com.devspace.fairshareapi.groups.domain.Group
@@ -20,6 +22,7 @@ import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.test.web.servlet.ResultActionsDsl
 import org.springframework.test.web.servlet.get
+import org.springframework.transaction.support.TransactionTemplate
 import java.math.BigDecimal
 import java.time.Instant
 import java.time.LocalDate
@@ -31,6 +34,12 @@ class ExpenseDetailIntegrationTest : ApiSecurityTestBase() {
 
     @Autowired
     private lateinit var expenseSplitRepository: ExpenseSplitRepository
+
+    @Autowired
+    private lateinit var expensePayerRepository: ExpensePayerRepository
+
+    @Autowired
+    private lateinit var transactionTemplate: TransactionTemplate
 
     @Autowired
     private lateinit var entityManagerFactory: EntityManagerFactory
@@ -54,9 +63,6 @@ class ExpenseDetailIntegrationTest : ApiSecurityTestBase() {
     /** Repositories can't see soft-deleted expenses, and other tests' cleanup would fail on them. */
     @AfterEach
     fun removeDeletedExpenses() {
-        jdbcTemplate.update(
-            "DELETE FROM expense_splits WHERE expense_id IN (SELECT id FROM expenses WHERE deleted_at IS NOT NULL)",
-        )
         jdbcTemplate.update("DELETE FROM expenses WHERE deleted_at IS NOT NULL")
     }
 
@@ -67,7 +73,7 @@ class ExpenseDetailIntegrationTest : ApiSecurityTestBase() {
         getExpense(kofi, expense.id).andExpect {
             status { isOk() }
             jsonPath("$.id") { value(expense.id.toString()) }
-            jsonPath("$.payerId") { value(ama.id.toString()) }
+            jsonPath("$.payers[0].userId") { value(ama.id.toString()) }
             jsonPath("$.groupAmount") { value(1001) }
             jsonPath("$.deleted") { value(false) }
             jsonPath("$.splits[*].displayName", contains("Ama", "Kofi"))
@@ -198,33 +204,37 @@ class ExpenseDetailIntegrationTest : ApiSecurityTestBase() {
     private fun saveExpense(
         group: Group,
         vararg shares: Pair<TestUser, Long>,
-    ): Expense {
-        val expense =
-            expenseRepository.save(
-                Expense(
-                    group = group,
-                    payer = ama.user,
-                    title = "Dinner",
-                    amount = shares.sumOf { it.second },
-                    splitType = SplitType.EXACT,
-                    category = null,
-                    expenseDate = LocalDate.now(),
-                    notes = null,
-                    receiptKey = null,
-                    createdBy = ama.user,
-                ),
-            )
-        expenseSplitRepository.saveAll(
-            shares.map { (user, amount) ->
-                ExpenseSplit(
-                    expense = expense,
-                    user = user.user,
-                    amount = amount,
-                    targetCurrency = "EUR",
-                    exchangeRate = BigDecimal("0.9"),
+    ): Expense =
+        // The expense, who paid it and its shares are saved together, as the database checks they add up
+        transactionTemplate.execute {
+            val expense =
+                expenseRepository.save(
+                    Expense(
+                        group = group,
+                        title = "Dinner",
+                        amount = shares.sumOf { it.second },
+                        splitType = SplitType.EXACT,
+                        category = null,
+                        expenseDate = LocalDate.now(),
+                        notes = null,
+                        receiptKey = null,
+                        createdBy = ama.user,
+                    ),
                 )
-            },
-        )
-        return expense
-    }
+            expenseSplitRepository.saveAll(
+                shares.map { (user, amount) ->
+                    ExpenseSplit(
+                        expense = expense,
+                        user = user.user,
+                        amount = amount,
+                        targetCurrency = "EUR",
+                        exchangeRate = BigDecimal("0.9"),
+                    )
+                },
+            )
+            expensePayerRepository.save(
+                ExpensePayer(expense = expense, user = ama.user, amount = expense.amount, originalAmount = expense.amount),
+            )
+            expense
+        }!!
 }
