@@ -24,9 +24,11 @@ import com.devspace.fairshareapi.groups.repository.GroupRepository
 import com.devspace.fairshareapi.notifications.domain.NotificationType
 import com.devspace.fairshareapi.notifications.domain.ResourceType
 import com.devspace.fairshareapi.notifications.service.NotificationService
+import com.devspace.fairshareapi.settlements.repository.SettlementRepository
 import com.devspace.fairshareapi.shared.exception.BadRequestException
 import com.devspace.fairshareapi.shared.exception.BusinessRuleException
 import com.devspace.fairshareapi.shared.exception.GroupNotFoundException
+import com.devspace.fairshareapi.shared.exception.PendingSettlementsException
 import com.devspace.fairshareapi.shared.exception.UnauthorizedException
 import com.devspace.fairshareapi.shared.exception.UnsettledBalanceException
 import com.devspace.fairshareapi.shared.storage.ImageUrls
@@ -51,6 +53,7 @@ class GroupService(
     private val notificationService: NotificationService,
     private val imageUrls: ImageUrls,
     private val groupListQueries: GroupListQueries,
+    private val settlementRepository: SettlementRepository,
 ) {
     @Transactional
     fun createGroup(request: CreateGroupRequest): GroupDetailDTO {
@@ -225,8 +228,9 @@ class GroupService(
         validateAdminFromMembers(activeMembers, callerId)
         val targetMember = getTargetMember(activeMembers, targetUserId)
 
-        // 3. Block if target has non-zero derived balance
+        // 3. Block if target has non-zero derived balance, or a settlement they could no longer resolve
         validateZeroBalance(groupId, targetUserId)
+        validateNoPendingSettlements(groupId, targetUserId, self = false)
 
         targetMember.status = MemberStatus.REMOVED
         targetMember.leftAt = Instant.now()
@@ -272,8 +276,9 @@ class GroupService(
             }
         }
 
-        // 2. Block if caller has non-zero derived balance
+        // 2. Block if caller has non-zero derived balance, or a settlement they could no longer resolve
         validateZeroBalance(groupId, callerId)
+        validateNoPendingSettlements(groupId, callerId, self = true)
 
         callerMember.status = MemberStatus.LEFT
         callerMember.leftAt = Instant.now()
@@ -420,6 +425,15 @@ class GroupService(
         if (balance != 0L) {
             throw UnsettledBalanceException(balance)
         }
+    }
+
+    private fun validateNoPendingSettlements(
+        groupId: UUID,
+        userId: UUID,
+        self: Boolean,
+    ) {
+        val pending = settlementRepository.countPending(groupId, userId)
+        if (pending > 0) throw PendingSettlementsException(pending, self)
     }
 
     private fun auditLog(

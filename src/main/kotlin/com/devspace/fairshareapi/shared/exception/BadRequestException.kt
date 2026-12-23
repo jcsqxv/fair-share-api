@@ -33,6 +33,31 @@ class InvalidSortException(
     allowed: Collection<String>,
 ) : BadRequestException("INVALID_SORT", "Unsupported sort field. Allowed fields: ${allowed.sorted().joinToString()}")
 
+/**
+ * A member named on a pending settlement can't leave or be removed: once gone they could never confirm,
+ * dispute or cancel it. [self] says whether the caller is that member.
+ */
+class PendingSettlementsException(
+    val count: Long,
+    self: Boolean,
+) : BadRequestException(
+        "PENDING_SETTLEMENTS",
+        pendingSettlementsMessage(count, self),
+    )
+
+private fun pendingSettlementsMessage(
+    count: Long,
+    self: Boolean,
+): String {
+    val settlements = if (count == 1L) "1 pending settlement" else "$count pending settlements"
+    val them = if (count == 1L) "it" else "them"
+    return if (self) {
+        "You have $settlements in this group. Confirm, dispute or cancel $them before leaving."
+    } else {
+        "This member has $settlements in this group. They must be confirmed, disputed or cancelled before the member can be removed."
+    }
+}
+
 /** A settlement can only move out of PENDING, once. */
 class InvalidStateTransitionException(
     message: String,
