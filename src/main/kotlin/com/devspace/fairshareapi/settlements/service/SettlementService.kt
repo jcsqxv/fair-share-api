@@ -128,43 +128,78 @@ class SettlementService(
         groupId: UUID,
         settlementId: UUID,
     ): SettlementDTO {
+        val settlement = lockPending(groupId, settlementId, Party.RECIPIENT, "confirm")
+        resolve(
+            settlement,
+            SettlementStatus.CONFIRMED,
+            AuditAction.SETTLEMENT_CONFIRMED,
+            NotificationType.SETTLEMENT_CONFIRMED,
+            settlement.payerId,
+        )
+        return toDTO(settlement.id)
+    }
+
+    /** Who may move a pending settlement on: the recipient confirms or disputes it, the payer cancels it. */
+    private enum class Party { PAYER, RECIPIENT }
+
+    /**
+     * Locks the group, then loads the settlement and checks the caller is its [party] and it is still
+     * PENDING. Locking before the read stops confirm, dispute and cancel racing on one settlement.
+     */
+    private fun lockPending(
+        groupId: UUID,
+        settlementId: UUID,
+        party: Party,
+        verb: String,
+    ): Settlement {
         val callerId = userService.getAuthenticatedUserId()
         groupService.internalGetActiveRole(groupId, callerId) ?: throw noAccess()
 
-        // Lock before reading the settlement, so confirm, dispute and cancel can't race on it
         val group = groupService.internalLockGroup(groupId)
         if (!groupService.isActiveMember(groupId, callerId)) throw noAccess()
         group.requireNotArchived()
         val settlement =
             settlementRepository.findByIdAndGroupId(settlementId, groupId) ?: throw SettlementNotFoundException(settlementId)
-        if (settlement.recipientId != callerId) {
-            throw UnauthorizedException("Only the person who received the payment can confirm it.")
+        val partyId = if (party == Party.RECIPIENT) settlement.recipientId else settlement.payerId
+        if (partyId != callerId) {
+            val who = if (party == Party.RECIPIENT) "received" else "made"
+            throw UnauthorizedException("Only the person who $who the payment can $verb it.")
         }
         if (settlement.status != SettlementStatus.PENDING) {
-            throw InvalidStateTransitionException("This settlement is ${settlement.status.name.lowercase()}, so it can't be confirmed.")
+            throw InvalidStateTransitionException("This settlement is ${settlement.status.name.lowercase()}, so it is no longer pending.")
         }
+        return settlement
+    }
 
-        settlement.status = SettlementStatus.CONFIRMED
+    /** Moves a locked, pending [settlement] to [status], audits it, and tells [notify], the other person. */
+    private fun resolve(
+        settlement: Settlement,
+        status: SettlementStatus,
+        action: AuditAction,
+        notification: NotificationType,
+        notify: UUID,
+        details: Map<String, Any?> = emptyMap(),
+    ) {
+        settlement.status = status
         settlement.resolvedAt = Instant.now()
         settlementRepository.saveAndFlush(settlement)
 
         auditLogService.log(
-            groupId = groupId,
-            action = AuditAction.SETTLEMENT_CONFIRMED,
+            groupId = settlement.groupId,
+            action = action,
             resourceType = AuditResourceType.SETTLEMENT,
             resourceId = settlement.id,
             beforeState = mapOf("status" to SettlementStatus.PENDING.name),
-            afterState = mapOf("status" to settlement.status.name, "resolvedAt" to settlement.resolvedAt.toString()),
+            afterState = mapOf("status" to status.name, "resolvedAt" to settlement.resolvedAt.toString()) + details,
         )
         notificationService.sendNotification(
-            userId = settlement.payerId,
-            type = NotificationType.SETTLEMENT_CONFIRMED,
+            userId = notify,
+            type = notification,
             resourceId = settlement.id,
             resourceType = ResourceType.SETTLEMENT,
             inApp = true,
             email = true,
         )
-        return toDTO(settlement.id)
     }
 
     /** Checks that need no lock, run first so a refused photo is never uploaded; repeated under the lock. */
