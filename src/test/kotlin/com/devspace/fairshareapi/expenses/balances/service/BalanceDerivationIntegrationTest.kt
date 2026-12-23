@@ -333,8 +333,8 @@ class BalanceDerivationIntegrationTest : ApiSecurityTestBase() {
     ) {
         jdbcTemplate.update(
             """
-            INSERT INTO settlements (id, group_id, payer_id, recipient_id, amount, status, proof_type)
-            VALUES (?, ?, ?, ?, ?, ?, 'TRANSACTION_REFERENCE')
+            INSERT INTO settlements (id, group_id, payer_id, recipient_id, amount, status, proof_type, proof_reference)
+            VALUES (?, ?, ?, ?, ?, ?, 'TRANSACTION_REFERENCE', 'test')
             """.trimIndent(),
             UUID.randomUUID(),
             inGroup.id,

@@ -189,6 +189,18 @@ class GlobalExceptionHandler : ResponseEntityExceptionHandler() {
             ),
         )
 
+    @ExceptionHandler(SettlementExceedsBalanceException::class)
+    fun handleSettlementExceedsBalance(ex: SettlementExceedsBalanceException): ResponseEntity<ErrorResponse> =
+        ResponseEntity.badRequest().body(
+            ErrorResponse(
+                ErrorBody(
+                    code = ex.code,
+                    message = ex.message ?: "Settlement exceeds balance",
+                    details = listOf(ErrorDetail(field = "maximum", message = ex.maximum.toString())),
+                ),
+            ),
+        )
+
     @ExceptionHandler(BadRequestException::class)
     fun handleBadRequestExceptions(ex: BadRequestException): ResponseEntity<ErrorResponse> =
         ResponseEntity.badRequest().body(

@@ -36,7 +36,9 @@ class Settlement(
     @Column(nullable = false)
     @Enumerated(EnumType.STRING)
     var proofType: ProofType,
-    var proofImageUrl: String? = null,
+    // A storage key, never a link: links expire, so each response signs a fresh one
+    @Column(name = "proof_key")
+    var proofKey: String? = null,
     @Column(length = 200)
     var proofReference: String? = null,
     @Column(columnDefinition = "TEXT")
