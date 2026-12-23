@@ -62,6 +62,13 @@ class SettlementController(
         @Valid @RequestBody request: DisputeRequest,
     ): SettlementDTO = settlementService.dispute(groupId, settlementId, request)
 
+    /** The payer cancels their own pending settlement (FS-036). */
+    @PostMapping("/{settlementId}/cancel")
+    fun cancel(
+        @PathVariable groupId: UUID,
+        @PathVariable settlementId: UUID,
+    ): SettlementDTO = settlementService.cancel(groupId, settlementId)
+
     private fun created(result: IdempotentResult<SettlementDTO>): ResponseEntity<SettlementDTO> {
         val response = ResponseEntity.status(HttpStatus.CREATED)
         if (result.replayed) response.header(IDEMPOTENT_REPLAYED, "true")
