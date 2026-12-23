@@ -44,8 +44,8 @@ import java.util.UUID
 
 /**
  * Settlements: the caller says they paid another member, with mandatory proof (FS-033). It stays
- * PENDING, and out of every balance, until the recipient confirms it (FS-034). Amounts are in minor units
- * of the group's currency.
+ * PENDING, and out of every balance, until the recipient confirms it (FS-034) or disputes it (FS-035), or
+ * the payer cancels it (FS-036). Amounts are in minor units of the group's currency.
  */
 @Service
 class SettlementService(
@@ -160,6 +160,26 @@ class SettlementService(
             NotificationType.SETTLEMENT_DISPUTED,
             settlement.payerId,
             details = mapOf("disputeReason" to reason),
+        )
+        return toDTO(settlement.id)
+    }
+
+    /**
+     * The payer withdraws a settlement the recipient has not answered, for example to send it again with
+     * the right amount or proof. It never counted in a balance; the row and any photo stay as a record.
+     */
+    @Transactional
+    fun cancel(
+        groupId: UUID,
+        settlementId: UUID,
+    ): SettlementDTO {
+        val settlement = lockPending(groupId, settlementId, Party.PAYER, "cancel")
+        resolve(
+            settlement,
+            SettlementStatus.CANCELLED,
+            AuditAction.SETTLEMENT_CANCELLED,
+            NotificationType.SETTLEMENT_CANCELLED,
+            settlement.recipientId,
         )
         return toDTO(settlement.id)
     }
