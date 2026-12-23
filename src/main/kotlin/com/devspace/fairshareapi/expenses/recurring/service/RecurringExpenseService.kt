@@ -4,18 +4,23 @@ import com.devspace.fairshareapi.audit.domain.AuditAction
 import com.devspace.fairshareapi.audit.domain.AuditResourceType
 import com.devspace.fairshareapi.audit.service.AuditLogService
 import com.devspace.fairshareapi.currencies.service.ExchangeRateService
+import com.devspace.fairshareapi.expenses.dto.ExpenseRequest
 import com.devspace.fairshareapi.expenses.recurring.domain.Frequency
 import com.devspace.fairshareapi.expenses.recurring.domain.RecurringExpense
 import com.devspace.fairshareapi.expenses.recurring.domain.RecurringExpensePart
+import com.devspace.fairshareapi.expenses.recurring.domain.RecurringExpenseStatus
 import com.devspace.fairshareapi.expenses.recurring.domain.Schedule
 import com.devspace.fairshareapi.expenses.recurring.dto.RecurringExpenseDTO
 import com.devspace.fairshareapi.expenses.recurring.dto.RecurringExpenseRequest
 import com.devspace.fairshareapi.expenses.recurring.dto.toDTO
+import com.devspace.fairshareapi.expenses.recurring.dto.toExpenseRequest
 import com.devspace.fairshareapi.expenses.recurring.repository.RecurringExpenseRepository
 import com.devspace.fairshareapi.expenses.service.ExpenseRequestRules
+import com.devspace.fairshareapi.groups.domain.MemberRole
 import com.devspace.fairshareapi.groups.service.GroupService
 import com.devspace.fairshareapi.shared.PageableSanitizer
 import com.devspace.fairshareapi.shared.exception.BusinessRuleException
+import com.devspace.fairshareapi.shared.exception.InvalidStateTransitionException
 import com.devspace.fairshareapi.shared.exception.RecurringExpenseNotFoundException
 import com.devspace.fairshareapi.shared.exception.UnauthorizedException
 import com.devspace.fairshareapi.shared.idempotency.IdempotencyScope
@@ -58,7 +63,7 @@ class RecurringExpenseService(
     ): IdempotentResult<RecurringExpenseDTO> {
         val callerId = userService.getAuthenticatedUserId()
         requireActiveMember(groupId, callerId)
-        val currency = checkBeforeLock(groupId, request)
+        val currency = checkSchedule(groupId, request, keptStartDate = null)
 
         val result =
             idempotencyService.run(
@@ -71,7 +76,7 @@ class RecurringExpenseService(
                 // Lock before reading the members, so the checks below see any change that finished first
                 groupService.internalLockGroup(groupId).requireNotArchived()
                 requireActiveMember(groupId, callerId)
-                checkPeople(groupId, request)
+                checkPeople(groupId, request.toExpenseRequest(request.startDate))
 
                 val template =
                     recurringExpenseRepository.saveAndFlush(
@@ -98,14 +103,7 @@ class RecurringExpenseService(
                             splits = request.splits.map { RecurringExpensePart(it.userId, it.amount) }.toMutableList(),
                         ),
                     )
-                auditLogService.log(
-                    groupId = groupId,
-                    action = AuditAction.RECURRING_EXPENSE_CREATED,
-                    resourceType = AuditResourceType.RECURRING_EXPENSE,
-                    resourceId = template.id,
-                    beforeState = null,
-                    afterState = template.auditSnapshot(),
-                )
+                audit(template, AuditAction.RECURRING_EXPENSE_CREATED, before = null)
                 template.id
             }
         return IdempotentResult(toDTOs(listOf(load(groupId, result.body))).single(), result.replayed)
@@ -132,10 +130,172 @@ class RecurringExpenseService(
         return PageImpl(toDTOs(templates.content), page, templates.totalElements)
     }
 
-    /** The schedule's rules, and the currency the template is in; none of it needs the group's lock. */
-    private fun checkBeforeLock(
+    /**
+     * Replaces the template; expenses already created keep what they were. An active template's next due
+     * date is worked out again from today, on the new schedule.
+     */
+    @Transactional
+    fun update(
+        groupId: UUID,
+        id: UUID,
+        request: RecurringExpenseRequest,
+    ): RecurringExpenseDTO {
+        val template = lockForChange(groupId, id)
+        val before = template.auditSnapshot()
+        val currency = checkSchedule(groupId, request, keptStartDate = template.startDate)
+        checkPeople(groupId, request.toExpenseRequest(request.startDate))
+
+        template.title = request.title.trim()
+        template.amount = request.amount
+        template.currency = currency
+        template.splitType = request.splitType
+        template.eachPaidOwnShare = request.eachPaidOwnShare
+        template.category = request.category?.trim()?.ifEmpty { null }
+        template.notes = request.notes?.trim()?.ifEmpty { null }
+        template.frequency = request.frequency!!
+        template.dayOfMonth = request.dayOfMonth
+        template.startDate = request.startDate
+        template.endDate = request.endDate
+        if (template.status == RecurringExpenseStatus.ACTIVE) {
+            template.nextDueDate = nextDueFromToday(template)
+                ?: throw BusinessRuleException("This schedule has no due date left. End the recurring expense instead.")
+        }
+        // Emptied and written first, so a person can move to another position without clashing with themselves
+        template.payers.clear()
+        template.splits.clear()
+        recurringExpenseRepository.saveAndFlush(template)
+        template.payers.addAll(request.payers.orEmpty().map { RecurringExpensePart(it.userId, it.amount) })
+        template.splits.addAll(request.splits.map { RecurringExpensePart(it.userId, it.amount) })
+        recurringExpenseRepository.saveAndFlush(template)
+
+        audit(template, AuditAction.RECURRING_EXPENSE_UPDATED, before)
+        return toDTOs(listOf(template)).single()
+    }
+
+    /** Stops an active template creating expenses, until it is resumed. */
+    @Transactional
+    fun pause(
+        groupId: UUID,
+        id: UUID,
+    ): RecurringExpenseDTO {
+        val template = lockForChange(groupId, id)
+        requireStatus(template, RecurringExpenseStatus.ACTIVE, "paused")
+        val before = template.auditSnapshot()
+        template.status = RecurringExpenseStatus.PAUSED
+        template.nextDueDate = null
+        template.pausedReason = null
+        return save(template, AuditAction.RECURRING_EXPENSE_PAUSED, before)
+    }
+
+    /**
+     * Starts a paused template again from its next due date on or after today: the periods it was paused
+     * for are skipped, not created late. Its people are checked again, since someone may have left; a
+     * template whose end date has passed ends instead.
+     */
+    @Transactional
+    fun resume(
+        groupId: UUID,
+        id: UUID,
+    ): RecurringExpenseDTO {
+        val template = lockForChange(groupId, id)
+        requireStatus(template, RecurringExpenseStatus.PAUSED, "resumed")
+        checkPeople(groupId, template.toExpenseRequest(today()))
+        val before = template.auditSnapshot()
+        val next = nextDueFromToday(template)
+        template.status = if (next == null) RecurringExpenseStatus.ENDED else RecurringExpenseStatus.ACTIVE
+        template.nextDueDate = next
+        template.pausedReason = null
+        val action = if (next == null) AuditAction.RECURRING_EXPENSE_ENDED else AuditAction.RECURRING_EXPENSE_RESUMED
+        return save(template, action, before)
+    }
+
+    /** Ends a template for good; it is kept, since its expenses link to it. */
+    @Transactional
+    fun end(
+        groupId: UUID,
+        id: UUID,
+    ): RecurringExpenseDTO {
+        val template = lockForChange(groupId, id)
+        val before = template.auditSnapshot()
+        template.status = RecurringExpenseStatus.ENDED
+        template.nextDueDate = null
+        template.pausedReason = null
+        return save(template, AuditAction.RECURRING_EXPENSE_ENDED, before)
+    }
+
+    /**
+     * Locks the group, then loads the template and checks the caller may change it: its creator or an
+     * admin, both still active. An ended template changes no more.
+     */
+    private fun lockForChange(
+        groupId: UUID,
+        id: UUID,
+    ): RecurringExpense {
+        val callerId = userService.getAuthenticatedUserId()
+        requireActiveMember(groupId, callerId)
+
+        groupService.internalLockGroup(groupId).requireNotArchived()
+        val role = groupService.internalGetActiveRole(groupId, callerId) ?: throw noAccess()
+        val template = load(groupId, id)
+        if (role != MemberRole.ADMIN && template.createdById != callerId) {
+            throw UnauthorizedException("Only the person who set up this recurring expense, or an admin, can change it.")
+        }
+        if (template.status == RecurringExpenseStatus.ENDED) {
+            throw InvalidStateTransitionException("This recurring expense has ended, so it can't be changed.")
+        }
+        return template
+    }
+
+    private fun requireStatus(
+        template: RecurringExpense,
+        status: RecurringExpenseStatus,
+        verb: String,
+    ) {
+        if (template.status != status) {
+            throw InvalidStateTransitionException(
+                "This recurring expense is ${template.status.name.lowercase()}, so it can't be $verb.",
+            )
+        }
+    }
+
+    private fun save(
+        template: RecurringExpense,
+        action: AuditAction,
+        before: Map<String, Any?>,
+    ): RecurringExpenseDTO {
+        recurringExpenseRepository.saveAndFlush(template)
+        audit(template, action, before)
+        return toDTOs(listOf(template)).single()
+    }
+
+    private fun audit(
+        template: RecurringExpense,
+        action: AuditAction,
+        before: Map<String, Any?>?,
+    ) {
+        auditLogService.log(
+            groupId = template.groupId,
+            action = action,
+            resourceType = AuditResourceType.RECURRING_EXPENSE,
+            resourceId = template.id,
+            beforeState = before,
+            afterState = template.auditSnapshot(),
+        )
+    }
+
+    private fun nextDueFromToday(template: RecurringExpense): LocalDate? =
+        Schedule.firstOnOrAfter(template.frequency, template.dayOfMonth, template.startDate, template.endDate, today())
+
+    private fun today(): LocalDate = LocalDate.now(ZoneOffset.UTC)
+
+    /**
+     * The schedule's rules, and the currency the template is in. An edit may keep a start date that has
+     * passed ([keptStartDate]), but not move it into the past.
+     */
+    private fun checkSchedule(
         groupId: UUID,
         request: RecurringExpenseRequest,
+        keptStartDate: LocalDate?,
     ): String {
         when (request.frequency!!) {
             Frequency.MONTHLY -> {
@@ -152,7 +312,7 @@ class RecurringExpenseService(
                 }
             }
         }
-        if (request.startDate.isBefore(LocalDate.now(ZoneOffset.UTC))) {
+        if (request.startDate != keptStartDate && request.startDate.isBefore(today())) {
             throw BusinessRuleException("The start date can't be in the past.")
         }
         if (request.endDate?.isBefore(request.startDate) == true) {
@@ -171,10 +331,9 @@ class RecurringExpenseService(
     /** The payers and shares follow the rules for an expense, and are all active members. */
     private fun checkPeople(
         groupId: UUID,
-        request: RecurringExpenseRequest,
+        expense: ExpenseRequest,
     ) {
         val members = groupService.internalGetActiveGroupMembers(groupId).map { it.user.id }.toSet()
-        val expense = request.toExpenseRequest(request.startDate)
         ExpenseRequestRules.checkPeople(expense, members)
         ExpenseRequestRules.originalPayments(expense, ExpenseRequestRules.originalShares(expense))
     }
@@ -199,8 +358,10 @@ class RecurringExpenseService(
         groupId: UUID,
         userId: UUID,
     ) {
-        if (!groupService.isActiveMember(groupId, userId)) throw UnauthorizedException("You do not have access to this group.")
+        if (!groupService.isActiveMember(groupId, userId)) throw noAccess()
     }
+
+    private fun noAccess() = UnauthorizedException("You do not have access to this group.")
 
     private fun RecurringExpense.auditSnapshot() =
         mapOf(

@@ -16,6 +16,7 @@ import org.springframework.http.ResponseEntity
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.PostMapping
+import org.springframework.web.bind.annotation.PutMapping
 import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RequestHeader
 import org.springframework.web.bind.annotation.RequestMapping
@@ -58,4 +59,32 @@ class RecurringExpenseController(
         @PathVariable groupId: UUID,
         @PathVariable id: UUID,
     ): RecurringExpenseDTO = recurringExpenseService.get(groupId, id)
+
+    /** Replaces the template; only expenses created from now on change. Its creator or an admin. */
+    @PutMapping("/{id}")
+    fun update(
+        @PathVariable groupId: UUID,
+        @PathVariable id: UUID,
+        @Valid @RequestBody request: RecurringExpenseRequest,
+    ): RecurringExpenseDTO = recurringExpenseService.update(groupId, id, request)
+
+    @PostMapping("/{id}/pause")
+    fun pause(
+        @PathVariable groupId: UUID,
+        @PathVariable id: UUID,
+    ): RecurringExpenseDTO = recurringExpenseService.pause(groupId, id)
+
+    /** Starts again from the next due date on or after today; paused periods are skipped. */
+    @PostMapping("/{id}/resume")
+    fun resume(
+        @PathVariable groupId: UUID,
+        @PathVariable id: UUID,
+    ): RecurringExpenseDTO = recurringExpenseService.resume(groupId, id)
+
+    /** Ends the template for good; it is kept, since its expenses link to it. */
+    @PostMapping("/{id}/end")
+    fun end(
+        @PathVariable groupId: UUID,
+        @PathVariable id: UUID,
+    ): RecurringExpenseDTO = recurringExpenseService.end(groupId, id)
 }

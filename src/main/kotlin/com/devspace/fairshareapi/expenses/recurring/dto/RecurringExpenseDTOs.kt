@@ -71,6 +71,21 @@ data class RecurringExpenseRequest(
         )
 }
 
+/** The expense [this] template describes, on [date]. */
+fun RecurringExpense.toExpenseRequest(date: LocalDate) =
+    ExpenseRequest(
+        title = title,
+        amount = amount,
+        currency = currency,
+        payers = if (eachPaidOwnShare) null else payers.map { ExpensePayerRequestDTO(it.userId, it.amount) },
+        eachPaidOwnShare = eachPaidOwnShare,
+        expenseDate = date,
+        splitType = splitType,
+        category = category,
+        notes = notes,
+        splits = splits.map { ExpenseSplitRequestDTO(it.userId, it.amount) },
+    )
+
 data class RecurringExpensePartDTO(
     val user: UserSummaryDTO,
     val amount: Long?,

@@ -58,7 +58,7 @@ private fun pendingSettlementsMessage(
     }
 }
 
-/** A settlement can only move out of PENDING, once. */
+/** A change its current status doesn't allow, such as confirming a settlement that is no longer pending. */
 class InvalidStateTransitionException(
     message: String,
 ) : BadRequestException("INVALID_STATE_TRANSITION", message)
