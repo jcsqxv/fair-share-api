@@ -11,6 +11,7 @@ import jakarta.validation.Valid
 import org.springframework.http.HttpStatus
 import org.springframework.http.MediaType
 import org.springframework.http.ResponseEntity
+import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.RequestBody
@@ -46,6 +47,13 @@ class SettlementController(
         @Valid @RequestPart("settlement") request: SettlementRequest,
         @RequestPart("proof") proof: MultipartFile,
     ): ResponseEntity<SettlementDTO> = created(settlementService.initiateWithPhoto(groupId, request, proof, idempotencyKey))
+
+    /** One settlement, for any active member (FS-037). */
+    @GetMapping("/{settlementId}")
+    fun getSettlement(
+        @PathVariable groupId: UUID,
+        @PathVariable settlementId: UUID,
+    ): SettlementDTO = settlementService.getSettlement(groupId, settlementId)
 
     /** The recipient confirms a pending settlement; from then on it counts in the balances (FS-034). */
     @PostMapping("/{settlementId}/confirm")

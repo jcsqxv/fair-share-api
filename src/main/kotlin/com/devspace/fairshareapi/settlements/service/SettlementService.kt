@@ -184,6 +184,22 @@ class SettlementService(
         return toDTO(settlement.id)
     }
 
+    /** One settlement, for any active member; its photo link is signed afresh (FS-037). */
+    @Transactional(readOnly = true)
+    fun getSettlement(
+        groupId: UUID,
+        settlementId: UUID,
+    ): SettlementDTO {
+        requireActiveMember(groupId)
+        val settlement =
+            settlementRepository.findByIdAndGroupId(settlementId, groupId) ?: throw SettlementNotFoundException(settlementId)
+        return toDTOs(groupId, listOf(settlement)).single()
+    }
+
+    private fun requireActiveMember(groupId: UUID) {
+        if (!groupService.isActiveMember(groupId, userService.getAuthenticatedUserId())) throw noAccess()
+    }
+
     /** Who may move a pending settlement on: the recipient confirms or disputes it, the payer cancels it. */
     private enum class Party { PAYER, RECIPIENT }
 
