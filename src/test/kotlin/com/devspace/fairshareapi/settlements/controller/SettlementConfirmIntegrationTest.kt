@@ -126,7 +126,12 @@ class SettlementConfirmIntegrationTest : ApiSecurityTestBase() {
         }
 
         listOf("DISPUTED", "CANCELLED").forEach { status ->
-            jdbcTemplate.update("UPDATE settlements SET status = ? WHERE id = ?", status, id)
+            jdbcTemplate.update(
+                "UPDATE settlements SET status = ?, dispute_reason = CASE WHEN ? = 'DISPUTED' THEN 'test' END WHERE id = ?",
+                status,
+                status,
+                id,
+            )
             confirm(ama, id).andExpect {
                 status { isBadRequest() }
                 jsonPath("$.error.code") { value("INVALID_STATE_TRANSITION") }

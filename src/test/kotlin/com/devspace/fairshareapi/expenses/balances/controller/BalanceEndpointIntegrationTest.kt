@@ -285,8 +285,8 @@ class BalanceEndpointIntegrationTest : ApiSecurityTestBase() {
     ) {
         jdbcTemplate.update(
             """
-            INSERT INTO settlements (id, group_id, payer_id, recipient_id, amount, status, proof_type, proof_reference)
-            VALUES (?, ?, ?, ?, ?, 'CONFIRMED', 'TRANSACTION_REFERENCE', 'test')
+            INSERT INTO settlements (id, group_id, payer_id, recipient_id, amount, status, proof_type, proof_reference, resolved_at)
+            VALUES (?, ?, ?, ?, ?, 'CONFIRMED', 'TRANSACTION_REFERENCE', 'test', now())
             """.trimIndent(),
             UUID.randomUUID(),
             group.id,

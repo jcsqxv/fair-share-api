@@ -275,14 +275,17 @@ class GroupListIntegrationTest : ApiSecurityTestBase() {
     ) {
         jdbcTemplate.update(
             """
-            INSERT INTO settlements (id, group_id, payer_id, recipient_id, amount, status, proof_type, proof_reference)
-            VALUES (?, ?, ?, ?, ?, ?, 'TRANSACTION_REFERENCE', 'test')
+            INSERT INTO settlements (id, group_id, payer_id, recipient_id, amount, status, proof_type, proof_reference, resolved_at, dispute_reason)
+            VALUES (?, ?, ?, ?, ?, ?::varchar, 'TRANSACTION_REFERENCE', 'test',
+                    CASE WHEN ?::varchar = 'PENDING' THEN NULL ELSE now() END, CASE WHEN ?::varchar = 'DISPUTED' THEN 'test' END)
             """.trimIndent(),
             UUID.randomUUID(),
             group.id,
             from.id,
             to.id,
             amount,
+            status,
+            status,
             status,
         )
     }
