@@ -33,6 +33,11 @@ class InvalidSortException(
     allowed: Collection<String>,
 ) : BadRequestException("INVALID_SORT", "Unsupported sort field. Allowed fields: ${allowed.sorted().joinToString()}")
 
+/** A settlement can only move out of PENDING, once. */
+class InvalidStateTransitionException(
+    message: String,
+) : BadRequestException("INVALID_STATE_TRANSITION", message)
+
 /** The most that can be settled is the smaller of what the payer owes and what the recipient is owed. */
 class SettlementExceedsBalanceException(
     val maximum: Long,

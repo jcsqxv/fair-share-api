@@ -46,6 +46,13 @@ class SettlementController(
         @RequestPart("proof") proof: MultipartFile,
     ): ResponseEntity<SettlementDTO> = created(settlementService.initiateWithPhoto(groupId, request, proof, idempotencyKey))
 
+    /** The recipient confirms a pending settlement; from then on it counts in the balances (FS-034). */
+    @PostMapping("/{settlementId}/confirm")
+    fun confirm(
+        @PathVariable groupId: UUID,
+        @PathVariable settlementId: UUID,
+    ): SettlementDTO = settlementService.confirm(groupId, settlementId)
+
     private fun created(result: IdempotentResult<SettlementDTO>): ResponseEntity<SettlementDTO> {
         val response = ResponseEntity.status(HttpStatus.CREATED)
         if (result.replayed) response.header(IDEMPOTENT_REPLAYED, "true")

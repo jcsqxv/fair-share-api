@@ -17,6 +17,7 @@ import com.devspace.fairshareapi.settlements.dto.toDTO
 import com.devspace.fairshareapi.settlements.repository.SettlementRepository
 import com.devspace.fairshareapi.shared.exception.ArchivedGroupException
 import com.devspace.fairshareapi.shared.exception.BusinessRuleException
+import com.devspace.fairshareapi.shared.exception.InvalidStateTransitionException
 import com.devspace.fairshareapi.shared.exception.MemberNotFoundException
 import com.devspace.fairshareapi.shared.exception.PendingSettlementException
 import com.devspace.fairshareapi.shared.exception.SettlementExceedsBalanceException
@@ -34,15 +35,16 @@ import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import org.springframework.web.multipart.MultipartFile
 import java.security.MessageDigest
+import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneOffset
 import java.util.HexFormat
 import java.util.UUID
 
 /**
- * Starting a settlement: the caller says they paid another member, with mandatory proof (FS-033). It
- * stays PENDING, and out of every balance, until the recipient confirms it. Amounts are in minor units of
- * the group's currency.
+ * Settlements: the caller says they paid another member, with mandatory proof (FS-033). It stays
+ * PENDING, and out of every balance, until the recipient confirms it (FS-034). Amounts are in minor units
+ * of the group's currency.
  */
 @Service
 class SettlementService(
@@ -114,6 +116,55 @@ class SettlementService(
             // replace() deletes the key returned here: the unused upload of a replayed request
             (if (result.replayed) key else null) to IdempotentResult(toDTO(result.body), result.replayed)
         }
+    }
+
+    /**
+     * The recipient says the money arrived, so the settlement counts in every balance from now on. The
+     * limit is not checked again: the payment has happened, and if the balances moved meanwhile the
+     * difference simply becomes a balance the other way.
+     */
+    @Transactional
+    fun confirm(
+        groupId: UUID,
+        settlementId: UUID,
+    ): SettlementDTO {
+        val callerId = userService.getAuthenticatedUserId()
+        groupService.internalGetActiveRole(groupId, callerId) ?: throw noAccess()
+
+        // Lock before reading the settlement, so confirm, dispute and cancel can't race on it
+        val group = groupService.internalLockGroup(groupId)
+        if (!groupService.isActiveMember(groupId, callerId)) throw noAccess()
+        group.requireNotArchived()
+        val settlement =
+            settlementRepository.findByIdAndGroupId(settlementId, groupId) ?: throw SettlementNotFoundException(settlementId)
+        if (settlement.recipientId != callerId) {
+            throw UnauthorizedException("Only the person who received the payment can confirm it.")
+        }
+        if (settlement.status != SettlementStatus.PENDING) {
+            throw InvalidStateTransitionException("This settlement is ${settlement.status.name.lowercase()}, so it can't be confirmed.")
+        }
+
+        settlement.status = SettlementStatus.CONFIRMED
+        settlement.resolvedAt = Instant.now()
+        settlementRepository.saveAndFlush(settlement)
+
+        auditLogService.log(
+            groupId = groupId,
+            action = AuditAction.SETTLEMENT_CONFIRMED,
+            resourceType = AuditResourceType.SETTLEMENT,
+            resourceId = settlement.id,
+            beforeState = mapOf("status" to SettlementStatus.PENDING.name),
+            afterState = mapOf("status" to settlement.status.name, "resolvedAt" to settlement.resolvedAt.toString()),
+        )
+        notificationService.sendNotification(
+            userId = settlement.payerId,
+            type = NotificationType.SETTLEMENT_CONFIRMED,
+            resourceId = settlement.id,
+            resourceType = ResourceType.SETTLEMENT,
+            inApp = true,
+            email = true,
+        )
+        return toDTO(settlement.id)
     }
 
     /** Checks that need no lock, run first so a refused photo is never uploaded; repeated under the lock. */
