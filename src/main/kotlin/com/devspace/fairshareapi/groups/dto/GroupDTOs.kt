@@ -43,6 +43,11 @@ fun Group.toDetailDTO(
     updatedAt = this.updatedAt,
 )
 
+/**
+ * One group in the caller's list. [yourBalance] is the caller's net balance in minor units of [currency]:
+ * positive when they are owed, negative when they owe. [lastActivityAt] is the latest change to the group,
+ * its expenses, its settlements or its members, and the list is ordered by it, most recent first.
+ */
 data class GroupSummaryDTO(
     val id: UUID,
     val name: String,
@@ -50,19 +55,10 @@ data class GroupSummaryDTO(
     val currency: String,
     val status: GroupStatus,
     val activeMembers: Long,
+    val yourBalance: Long,
     val createdAt: Instant,
+    val lastActivityAt: Instant,
 )
-
-fun Group.toSummaryDTO(memberCount: Long) =
-    GroupSummaryDTO(
-        id = this.id,
-        name = this.name,
-        description = this.description,
-        currency = this.currency,
-        status = this.status,
-        activeMembers = memberCount,
-        createdAt = this.createdAt,
-    )
 
 data class GroupMemberDTO(
     val userId: UUID,

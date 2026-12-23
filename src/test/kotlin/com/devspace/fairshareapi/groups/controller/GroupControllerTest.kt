@@ -24,6 +24,7 @@ import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Import
 import org.springframework.core.annotation.Order
+import org.springframework.data.domain.PageImpl
 import org.springframework.http.MediaType
 import org.springframework.security.config.annotation.web.builders.HttpSecurity
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity
@@ -106,31 +107,32 @@ class GroupControllerTest {
 
     @Test
     fun `GET groups returns 200 with list of group summaries`() {
-        whenever(groupService.getGroups()).thenReturn(listOf(buildGroupSummaryDTO()))
+        whenever(groupService.getGroups(any())).thenReturn(PageImpl(listOf(buildGroupSummaryDTO())))
 
         mockMvc
             .get("/api/v1/groups") {
                 accept(MediaType.APPLICATION_JSON)
             }.andExpect {
                 status { isOk() }
-                jsonPath("$") { isArray() }
-                jsonPath("$[0].id") { exists() }
-                jsonPath("$[0].name") { value("Test Group") }
-                jsonPath("$[0].activeMembers") { value(2) }
+                jsonPath("$.content") { isArray() }
+                jsonPath("$.content[0].id") { exists() }
+                jsonPath("$.content[0].name") { value("Test Group") }
+                jsonPath("$.content[0].activeMembers") { value(2) }
+                jsonPath("$.content[0].yourBalance") { value(-250) }
             }
     }
 
     @Test
     fun `GET groups returns 200 with empty list when no groups`() {
-        whenever(groupService.getGroups()).thenReturn(emptyList())
+        whenever(groupService.getGroups(any())).thenReturn(PageImpl(emptyList()))
 
         mockMvc
             .get("/api/v1/groups") {
                 accept(MediaType.APPLICATION_JSON)
             }.andExpect {
                 status { isOk() }
-                jsonPath("$") { isArray() }
-                jsonPath("$.length()") { value(0) }
+                jsonPath("$.content") { isArray() }
+                jsonPath("$.content.length()") { value(0) }
             }
     }
 
@@ -295,7 +297,9 @@ class GroupControllerTest {
             currency = "USD",
             status = GroupStatus.ACTIVE,
             activeMembers = 2,
+            yourBalance = -250,
             createdAt = Instant.now(),
+            lastActivityAt = Instant.now(),
         )
 
     private fun buildGroupDetailDTO(
