@@ -331,6 +331,12 @@ class GroupService(
     internal fun internalIsArchived(groupId: UUID): Boolean =
         (groupRepository.findStatusById(groupId) ?: throw GroupNotFoundException(groupId)) == GroupStatus.ARCHIVED
 
+    /** Active now or in the past (left or removed); invitations that were never accepted don't count. */
+    internal fun internalHasBeenMember(
+        groupId: UUID,
+        userId: UUID,
+    ): Boolean = groupMemberRepository.existsByGroupIdAndUserIdAndStatusIn(groupId, userId, FORMER_OR_ACTIVE)
+
     internal fun isActiveMember(
         groupId: UUID,
         userId: UUID,
@@ -426,3 +432,5 @@ class GroupService(
             "endDate" to this.endDate?.toString(),
         )
 }
+
+private val FORMER_OR_ACTIVE = listOf(MemberStatus.ACTIVE, MemberStatus.LEFT, MemberStatus.REMOVED)
