@@ -4,6 +4,7 @@ import com.devspace.fairshareapi.expenses.domain.Expense
 import com.devspace.fairshareapi.expenses.domain.ExpensePayer
 import com.devspace.fairshareapi.expenses.domain.ExpenseSplit
 import com.devspace.fairshareapi.expenses.domain.SplitType
+import com.devspace.fairshareapi.shared.storage.ImageUrls
 import jakarta.validation.Valid
 import jakarta.validation.constraints.Max
 import jakarta.validation.constraints.Min
@@ -105,20 +106,25 @@ data class ExpenseDetailDTO(
     val splits: List<ExpenseSplitDTO>,
 )
 
-/** What one person paid: [originalAmount] in the expense's original currency, [groupAmount] in the group's. */
+/**
+ * What one person paid: [originalAmount] in the expense's original currency, [groupAmount] in the group's.
+ * [proofUrl]: a presigned link to their optional proof of payment, made for this response.
+ */
 data class ExpensePayerDTO(
     val userId: UUID,
     val displayName: String,
     val originalAmount: Long,
     val groupAmount: Long,
+    val proofUrl: String?,
 )
 
-fun ExpensePayer.toDTO(): ExpensePayerDTO =
+fun ExpensePayer.toDTO(imageUrls: ImageUrls): ExpensePayerDTO =
     ExpensePayerDTO(
         userId = this.user.id,
         displayName = this.user.displayName,
         originalAmount = this.originalAmount,
         groupAmount = this.amount,
+        proofUrl = imageUrls.presigned(this.proofKey),
     )
 
 /**
@@ -137,16 +143,16 @@ data class ExpenseSplitDTO(
     val exchangeRate: BigDecimal,
 )
 
-/** [receiptUrl]: a presigned link to the receipt, made for this response. */
+/** The receipt and proofs of payment are shown as presigned links, made for this response. */
 fun Expense.toDetailDTO(
     payers: List<ExpensePayer>,
     splits: List<ExpenseSplit>,
-    receiptUrl: String?,
+    imageUrls: ImageUrls,
 ): ExpenseDetailDTO =
     ExpenseDetailDTO(
         id = this.id,
         groupId = this.group.id,
-        payers = payers.map { it.toDTO() },
+        payers = payers.map { it.toDTO(imageUrls) },
         title = this.title,
         originalAmount = this.originalAmount,
         originalCurrency = this.originalCurrency,
@@ -158,7 +164,7 @@ fun Expense.toDetailDTO(
         category = this.category,
         expenseDate = this.expenseDate,
         notes = this.notes,
-        receiptUrl = receiptUrl,
+        receiptUrl = imageUrls.presigned(this.receiptKey),
         createdBy = this.createdBy.id,
         createdAt = this.createdAt,
         updatedAt = this.updatedAt,
@@ -206,7 +212,7 @@ data class ExpenseSummaryDTO(
 fun Expense.toSummaryDTO(
     payers: List<ExpensePayer>,
     split: ExpenseSplit?,
-    receiptUrl: String?,
+    imageUrls: ImageUrls,
 ): ExpenseSummaryDTO {
     val shareAmount = split?.targetAmount() ?: 0L
 
@@ -215,7 +221,7 @@ fun Expense.toSummaryDTO(
     return ExpenseSummaryDTO(
         id = this.id,
         groupId = this.group.id,
-        payers = payers.map { it.toDTO() },
+        payers = payers.map { it.toDTO(imageUrls) },
         title = this.title,
         category = this.category,
         expenseDate = this.expenseDate,
@@ -227,7 +233,7 @@ fun Expense.toSummaryDTO(
         notes = this.notes,
         yourShare = shareAmount,
         yourShareCurrency = shareCurrency,
-        receiptUrl = receiptUrl,
+        receiptUrl = imageUrls.presigned(this.receiptKey),
         createdBy = this.createdBy.id,
         createdAt = this.createdAt,
         updatedAt = this.updatedAt,

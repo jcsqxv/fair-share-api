@@ -2,6 +2,8 @@ package com.devspace.fairshareapi.shared.storage
 
 import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Component
+import org.springframework.transaction.support.TransactionSynchronization
+import org.springframework.transaction.support.TransactionSynchronizationManager
 import org.springframework.transaction.support.TransactionTemplate
 import org.springframework.web.multipart.MultipartFile
 import java.util.UUID
@@ -41,6 +43,23 @@ class ImageUploads(
     fun remove(clear: () -> String?) {
         val oldKey = transactionTemplate.execute { clear() }
         oldKey?.let(::deleteQuietly)
+    }
+
+    /**
+     * Deletes [keys] once the current transaction commits, so a rolled-back change keeps its files.
+     * Outside a transaction they are deleted straight away.
+     */
+    fun deleteAfterCommit(keys: Collection<String>) {
+        if (keys.isEmpty()) return
+        if (!TransactionSynchronizationManager.isSynchronizationActive()) {
+            keys.forEach(::deleteQuietly)
+            return
+        }
+        TransactionSynchronizationManager.registerSynchronization(
+            object : TransactionSynchronization {
+                override fun afterCommit() = keys.forEach(::deleteQuietly)
+            },
+        )
     }
 
     /** A leftover file wastes storage but harms no one, so a failed delete never fails the request. */

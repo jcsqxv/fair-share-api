@@ -13,6 +13,10 @@ class InviteNotFoundException(
     id: Any,
 ) : EntityNotFoundException("INVITE_NOT_FOUND", "Invite with ID $id not found")
 
+class PayerNotFoundException(
+    userId: Any,
+) : EntityNotFoundException("PAYER_NOT_FOUND", "User with ID $userId did not pay towards this expense")
+
 class ExpenseNotFoundException(
     id: Any,
 ) : EntityNotFoundException("EXPENSE_NOT_FOUND", "Expense with ID $id not found")

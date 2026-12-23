@@ -5,6 +5,7 @@ import com.devspace.fairshareapi.expenses.dto.ExpenseFilterRequest
 import com.devspace.fairshareapi.expenses.dto.ExpenseRequest
 import com.devspace.fairshareapi.expenses.dto.ExpenseSummaryDTO
 import com.devspace.fairshareapi.expenses.service.ExpenseService
+import com.devspace.fairshareapi.expenses.service.PayerProofService
 import com.devspace.fairshareapi.expenses.service.ReceiptService
 import jakarta.validation.Valid
 import org.springdoc.core.annotations.ParameterObject
@@ -35,6 +36,7 @@ import java.util.UUID
 class ExpenseController(
     private val expenseService: ExpenseService,
     private val receiptService: ReceiptService,
+    private val payerProofService: PayerProofService,
 ) {
     /** An optional `Idempotency-Key` (a UUID) makes a retry return the first result instead of saving again. */
     @PostMapping
@@ -84,6 +86,26 @@ class ExpenseController(
         @PathVariable groupId: UUID,
         @PathVariable expenseId: UUID,
     ) = receiptService.removeReceipt(groupId, expenseId)
+
+    /**
+     * A payer's optional proof of what they paid, a JPEG, PNG or WebP of up to 5 MB sent as the multipart
+     * part `file`; replaces any proof they already attached. Only that payer or an admin.
+     */
+    @PostMapping("/{expenseId}/payers/{userId}/proof", consumes = [MediaType.MULTIPART_FORM_DATA_VALUE])
+    fun attachPayerProof(
+        @PathVariable groupId: UUID,
+        @PathVariable expenseId: UUID,
+        @PathVariable userId: UUID,
+        @RequestPart file: MultipartFile,
+    ): ExpenseDetailDTO = payerProofService.attachProof(groupId, expenseId, userId, file)
+
+    @DeleteMapping("/{expenseId}/payers/{userId}/proof")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    fun removePayerProof(
+        @PathVariable groupId: UUID,
+        @PathVariable expenseId: UUID,
+        @PathVariable userId: UUID,
+    ) = payerProofService.removeProof(groupId, expenseId, userId)
 
     @GetMapping
     fun getExpenses(

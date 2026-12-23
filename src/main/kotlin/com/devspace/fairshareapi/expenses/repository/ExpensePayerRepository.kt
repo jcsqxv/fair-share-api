@@ -31,6 +31,12 @@ interface ExpensePayerRepository : JpaRepository<ExpensePayer, UUID> {
         @Param("expenseIds") expenseIds: Collection<UUID>,
     ): List<ExpensePayer>
 
+    @Query("SELECT p FROM ExpensePayer p WHERE fk(p.expense) = :expenseId AND fk(p.user) = :userId")
+    fun findByExpenseIdAndUserId(
+        @Param("expenseId") expenseId: UUID,
+        @Param("userId") userId: UUID,
+    ): ExpensePayer?
+
     /** A scalar check, safe to run before the group's lock. */
     @Query("SELECT COUNT(p) > 0 FROM ExpensePayer p WHERE fk(p.expense) = :expenseId AND fk(p.user) = :userId")
     fun isPayer(
