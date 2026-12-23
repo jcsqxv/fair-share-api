@@ -211,6 +211,24 @@ class BalanceDerivationIntegrationTest : ApiSecurityTestBase() {
     }
 
     @Test
+    fun `the simplified payments clear a group with shared bills and a settlement`() {
+        addExpense(payer = null, ama to 334, kofi to 333, yaw to 333, payers = listOf(kofi to 700, yaw to 300))
+        addExpense(payer = ama, ama to 600, yaw to 600)
+        addSettlement(from = yaw, to = kofi, amount = 100, status = "CONFIRMED")
+
+        val balances = balanceService.deriveBalances(group.id)
+        val payments = DebtSimplification.simplify(balances)
+
+        val left = balances.toMutableMap()
+        payments.forEach {
+            left.merge(it.payerId, it.amount, Long::plus)
+            left.merge(it.recipientId, -it.amount, Long::plus)
+        }
+        assertThat(left.values).containsOnly(0L)
+        assertThat(payments.size).isLessThanOrEqualTo(balances.values.count { it != 0L } - 1)
+    }
+
+    @Test
     fun `the single-member check agrees with the group balances`() {
         addExpense(payer = ama, ama to 334, kofi to 333, yaw to 333)
         addExpense(payer = kofi, kofi to 1250, yaw to 750)
