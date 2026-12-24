@@ -48,7 +48,8 @@ class SecurityConfig(
                 it.accessDeniedHandler(jwtAccessDeniedHandler)
             }.authorizeHttpRequests {
                 it
-                    .requestMatchers("/actuator/health")
+                    // Health and the host's probes (FS-061); health shows no details
+                    .requestMatchers("/actuator/health", "/actuator/health/liveness", "/actuator/health/readiness")
                     .permitAll()
                     // Unsubscribe links in emails (FS-041): the signed token stands in for a login
                     .requestMatchers(HttpMethod.POST, "/api/v1/email/unsubscribe")
