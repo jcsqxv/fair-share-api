@@ -36,3 +36,7 @@ class MemberNotFoundException(
 class UserNotFoundException(
     id: Any,
 ) : EntityNotFoundException("USER_NOT_FOUND", "User with identifier $id not found")
+
+class NotificationNotFoundException(
+    id: Any,
+) : EntityNotFoundException("NOTIFICATION_NOT_FOUND", "Notification with ID $id not found")

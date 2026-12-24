@@ -4,17 +4,30 @@ import com.devspace.fairshareapi.notifications.domain.EmailOutbox
 import com.devspace.fairshareapi.notifications.domain.Notification
 import com.devspace.fairshareapi.notifications.domain.NotificationType
 import com.devspace.fairshareapi.notifications.domain.ResourceType
+import com.devspace.fairshareapi.notifications.dto.MarkAllReadDTO
+import com.devspace.fairshareapi.notifications.dto.NotificationDTO
+import com.devspace.fairshareapi.notifications.dto.UnreadCountDTO
+import com.devspace.fairshareapi.notifications.dto.toDTO
 import com.devspace.fairshareapi.notifications.repository.EmailOutboxRepository
 import com.devspace.fairshareapi.notifications.repository.NotificationRepository
+import com.devspace.fairshareapi.shared.exception.BadRequestException
+import com.devspace.fairshareapi.shared.exception.NotificationNotFoundException
+import com.devspace.fairshareapi.users.service.UserService
+import org.springframework.data.domain.Page
+import org.springframework.data.domain.PageRequest
+import org.springframework.data.domain.Pageable
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Propagation
 import org.springframework.transaction.annotation.Transactional
+import java.time.Instant
+import java.time.temporal.ChronoUnit
 import java.util.UUID
 
 @Service
 class NotificationService(
     private val notificationRepository: NotificationRepository,
     private val emailOutboxRepository: EmailOutboxRepository,
+    private val userService: UserService,
 ) {
     /**
      * Tells [userIds] about a change, with [message], in the transaction that makes the change: if it
@@ -68,5 +81,47 @@ class NotificationService(
                 },
             )
         }
+    }
+
+    /** A page of the caller's notifications, newest first, optionally only [read] or unread ones and only one group's. */
+    @Transactional(readOnly = true)
+    fun getNotifications(
+        read: Boolean?,
+        groupId: UUID?,
+        pageable: Pageable,
+    ): Page<NotificationDTO> {
+        val userId = userService.getAuthenticatedUserId()
+        if (pageable.sort.isSorted) {
+            throw BadRequestException("INVALID_SORT", "Notifications are always listed newest first, so sort is not supported.")
+        }
+        val page = PageRequest.of(pageable.pageNumber, minOf(pageable.pageSize, MAX_PAGE_SIZE))
+        return notificationRepository.findForUser(userId, read, groupId, page).map { it.toDTO() }
+    }
+
+    @Transactional(readOnly = true)
+    fun getUnreadCount(): UnreadCountDTO =
+        UnreadCountDTO(notificationRepository.countByUserIdAndReadFalse(userService.getAuthenticatedUserId()))
+
+    /** Marks one of the caller's notifications read; marking it again keeps the time it was first read. */
+    @Transactional
+    fun markRead(notificationId: UUID): NotificationDTO {
+        val userId = userService.getAuthenticatedUserId()
+        // Someone else's notification is not found, so its existence is not revealed
+        val notification =
+            notificationRepository.findByIdAndUserId(notificationId, userId) ?: throw NotificationNotFoundException(notificationId)
+        if (!notification.read) {
+            notification.read = true
+            notification.readAt = Instant.now().truncatedTo(ChronoUnit.MICROS)
+        }
+        return notification.toDTO()
+    }
+
+    /** Marks all the caller's unread notifications read, or only one group's, in one update. */
+    @Transactional
+    fun markAllRead(groupId: UUID?): MarkAllReadDTO =
+        MarkAllReadDTO(notificationRepository.markAllRead(userService.getAuthenticatedUserId(), groupId, Instant.now()))
+
+    private companion object {
+        const val MAX_PAGE_SIZE = 50
     }
 }

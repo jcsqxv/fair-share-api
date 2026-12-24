@@ -1,7 +1,58 @@
 package com.devspace.fairshareapi.notifications.repository
 
 import com.devspace.fairshareapi.notifications.domain.Notification
+import org.springframework.data.domain.Page
+import org.springframework.data.domain.Pageable
 import org.springframework.data.jpa.repository.JpaRepository
+import org.springframework.data.jpa.repository.Modifying
+import org.springframework.data.jpa.repository.Query
+import org.springframework.data.repository.query.Param
+import java.time.Instant
 import java.util.UUID
 
-interface NotificationRepository : JpaRepository<Notification, UUID>
+interface NotificationRepository : JpaRepository<Notification, UUID> {
+    /** The person's notifications, newest first; a null [read] or [groupId] does not filter. */
+    @Query(
+        """
+        SELECT n FROM Notification n
+        WHERE n.userId = :userId
+          AND (:read IS NULL OR n.read = :read)
+          AND (:groupId IS NULL OR n.groupId = :groupId)
+        ORDER BY n.createdAt DESC, n.id DESC
+        """,
+        countQuery = """
+        SELECT COUNT(n) FROM Notification n
+        WHERE n.userId = :userId
+          AND (:read IS NULL OR n.read = :read)
+          AND (:groupId IS NULL OR n.groupId = :groupId)
+        """,
+    )
+    fun findForUser(
+        @Param("userId") userId: UUID,
+        @Param("read") read: Boolean?,
+        @Param("groupId") groupId: UUID?,
+        pageable: Pageable,
+    ): Page<Notification>
+
+    fun findByIdAndUserId(
+        id: UUID,
+        userId: UUID,
+    ): Notification?
+
+    fun countByUserIdAndReadFalse(userId: UUID): Long
+
+    /** Marks the person's unread notifications read at [now], in one group when [groupId] is given. */
+    @Modifying
+    @Query(
+        """
+        UPDATE Notification n SET n.read = true, n.readAt = :now
+        WHERE n.userId = :userId AND n.read = false
+          AND (:groupId IS NULL OR n.groupId = :groupId)
+        """,
+    )
+    fun markAllRead(
+        @Param("userId") userId: UUID,
+        @Param("groupId") groupId: UUID?,
+        @Param("now") now: Instant,
+    ): Int
+}
