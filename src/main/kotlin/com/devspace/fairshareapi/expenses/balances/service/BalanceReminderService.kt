@@ -93,7 +93,6 @@ class BalanceReminderService(
             groupId = group.id,
             resourceType = ResourceType.GROUP,
             resourceId = group.id,
-            email = true,
         )
         return true
     }

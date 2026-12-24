@@ -290,7 +290,6 @@ class SettlementService(
             groupId = settlement.groupId,
             resourceType = ResourceType.SETTLEMENT,
             resourceId = settlement.id,
-            email = true,
         )
     }
 
@@ -376,7 +375,6 @@ class SettlementService(
             groupId = groupId,
             resourceType = ResourceType.SETTLEMENT,
             resourceId = settlement.id,
-            email = true,
         )
         return settlement.id
     }

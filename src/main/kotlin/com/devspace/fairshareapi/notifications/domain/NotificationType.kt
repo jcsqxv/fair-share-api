@@ -1,9 +1,19 @@
 package com.devspace.fairshareapi.notifications.domain
 
-enum class NotificationType {
-    MEMBER_JOINED,
+/**
+ * The kinds of notification, each with its channels (FS-048): [inApp] saves a notification to read in
+ * the app, [email] queues an email. Callers can't choose, so a kind is always sent the same way.
+ */
+enum class NotificationType(
+    val inApp: Boolean = true,
+    val email: Boolean = true,
+) {
+    // Too common to email about
+    MEMBER_JOINED(email = false),
     MEMBER_LEFT,
-    MEMBER_REMOVED,
+
+    // The person can no longer open the group
+    MEMBER_REMOVED(inApp = false),
     EXPENSE_ADDED,
     EXPENSE_EDITED,
     EXPENSE_DELETED,

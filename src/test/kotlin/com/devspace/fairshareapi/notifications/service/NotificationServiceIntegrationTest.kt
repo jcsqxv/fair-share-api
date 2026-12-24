@@ -140,7 +140,6 @@ class NotificationServiceIntegrationTest : ApiSecurityTestBase() {
             groupId = group.id,
             resourceType = ResourceType.EXPENSE,
             resourceId = resourceId,
-            email = true,
         )
     }
 

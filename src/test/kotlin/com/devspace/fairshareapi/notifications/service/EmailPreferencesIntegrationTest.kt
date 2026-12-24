@@ -154,7 +154,6 @@ class EmailPreferencesIntegrationTest : ApiSecurityTestBase() {
             groupId = group.id,
             resourceType = ResourceType.GROUP,
             resourceId = resourceId,
-            email = true,
         )
     }
 

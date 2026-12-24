@@ -163,8 +163,6 @@ class ExpenseServiceTest {
             eq(group.id),
             eq(ResourceType.EXPENSE),
             any(),
-            eq(true),
-            eq(true),
         )
     }
 
@@ -371,7 +369,7 @@ class ExpenseServiceTest {
         assertThat(expense.deletedAt).isNull()
         verify(expenseRepository, never()).save(any())
         verify(auditLogService, never()).log(any(), any(), any(), any(), anyOrNull(), anyOrNull())
-        verify(notificationService, never()).notify(any(), any(), any(), anyOrNull(), any(), any(), any(), any())
+        verify(notificationService, never()).notify(any(), any(), any(), anyOrNull(), any(), any())
     }
 
     @Test
