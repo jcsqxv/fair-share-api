@@ -1,5 +1,6 @@
 package com.devspace.fairshareapi.notifications.service
 
+import com.devspace.fairshareapi.groups.repository.GroupRepository
 import com.devspace.fairshareapi.notifications.domain.EmailCategory
 import com.devspace.fairshareapi.notifications.domain.EmailStatus
 import com.devspace.fairshareapi.notifications.repository.EmailOutboxRepository
@@ -17,13 +18,16 @@ import java.util.UUID
 class EmailOutboxService(
     private val emailOutboxRepository: EmailOutboxRepository,
     private val userRepository: UserRepository,
+    private val groupRepository: GroupRepository,
     private val emailSender: EmailSender,
+    private val emailRenderer: EmailRenderer,
 ) {
     private val logger = LoggerFactory.getLogger(this::class.java)
 
     /**
      * Sends the email if it is still pending and due at [now], to the person's current address. A failed
-     * send is tried again after 1, 2, 4, 8 and 16 minutes, then given up.
+     * send is tried again after 1, 2, 4, 8 and 16 minutes, then given up; a [PermanentEmailFailure] is
+     * given up at once.
      */
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     fun send(
@@ -43,14 +47,18 @@ class EmailOutboxService(
 
         email.attempts += 1
         try {
-            val address = checkNotNull(user) { "User ${email.userId} not found" }.email
-            emailSender.send(EmailMessage(to = address, subject = email.subject, body = email.body))
+            val recipient = checkNotNull(user) { "User ${email.userId} not found" }
+            val groupName = email.groupId?.let(groupRepository::findNameById)
+            emailSender.send(emailRenderer.render(email, recipient, groupName))
             email.status = EmailStatus.SENT
             email.sentAt = now
             email.lastError = null
         } catch (ex: Exception) {
             email.lastError = (ex.message ?: ex.javaClass.simpleName).take(MAX_ERROR_LENGTH)
-            if (email.attempts >= MAX_ATTEMPTS) {
+            if (ex is PermanentEmailFailure) {
+                email.status = EmailStatus.FAILED
+                logger.error("Email {} refused, not trying again: {}", id, email.lastError)
+            } else if (email.attempts >= MAX_ATTEMPTS) {
                 email.status = EmailStatus.FAILED
                 logger.error("Email {} given up after {} attempts: {}", id, email.attempts, email.lastError)
             } else {

@@ -54,6 +54,7 @@ dependencies {
     // --- AWS ---
     implementation(platform("software.amazon.awssdk:bom:$awsSdkVersion"))
     implementation("software.amazon.awssdk:s3")
+    implementation("software.amazon.awssdk:sesv2")
 
     // --- Caffeine ---
     implementation("com.github.ben-manes.caffeine:caffeine")
@@ -73,6 +74,7 @@ dependencies {
     testImplementation("org.testcontainers:testcontainers-localstack")
     testImplementation("org.testcontainers:testcontainers-junit-jupiter")
     testImplementation("net.javacrumbs.shedlock:shedlock-test-support:$shedLockVersion")
+    testImplementation("com.icegreen:greenmail-junit5:2.1.18")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
 }
 

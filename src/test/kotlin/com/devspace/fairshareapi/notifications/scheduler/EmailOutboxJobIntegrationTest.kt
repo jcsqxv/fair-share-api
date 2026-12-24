@@ -1,7 +1,7 @@
 package com.devspace.fairshareapi.notifications.scheduler
 
-import com.devspace.fairshareapi.notifications.service.EmailMessage
 import com.devspace.fairshareapi.notifications.service.EmailSender
+import com.devspace.fairshareapi.notifications.service.PermanentEmailFailure
 import com.devspace.fairshareapi.shared.security.ApiSecurityTestBase
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.BeforeEach
@@ -49,12 +49,14 @@ class EmailOutboxJobIntegrationTest : ApiSecurityTestBase() {
 
         job.run(now)
 
+        // Wrapped in the email layout (FS-041), which EmailRendererTest covers
         verify(emailSender).send(
-            EmailMessage(
-                to = "ama-new-${ama.id}@example.com",
-                subject = "Kofi paid you USD 30.00",
-                body = "Confirm it once you've received it, or dispute it.",
-            ),
+            argThat {
+                to == "ama-new-${ama.id}@example.com" &&
+                    subject == "Kofi paid you USD 30.00" &&
+                    text.contains("Confirm it once you've received it, or dispute it.") &&
+                    html.contains("Confirm it once you&#39;ve received it, or dispute it.")
+            },
         )
         val row = row(id)
         assertThat(row["status"]).isEqualTo("SENT")
@@ -102,6 +104,19 @@ class EmailOutboxJobIntegrationTest : ApiSecurityTestBase() {
         assertThat(row["status"]).isEqualTo("FAILED")
         assertThat(row["attempts"]).isEqualTo(6)
         assertThat(row["sent_at"]).isNull()
+    }
+
+    @Test
+    fun `a permanent failure, such as a refused address, is given up at once`() {
+        val id = email(ama)
+        doThrow(PermanentEmailFailure("Address rejected")).whenever(emailSender).send(any())
+
+        job.run(Instant.now())
+
+        val row = row(id)
+        assertThat(row["status"]).isEqualTo("FAILED")
+        assertThat(row["attempts"]).isEqualTo(1)
+        assertThat(row["last_error"]).isEqualTo("Address rejected")
     }
 
     @Test
