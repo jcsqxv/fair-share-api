@@ -372,7 +372,7 @@ class SettlementService(
         notificationService.notify(
             userIds = listOf(recipientId),
             type = NotificationType.SETTLEMENT_INITIATED,
-            message = NotificationTexts.settlementInitiated(displayName(callerId), settlement.amount, group.currency),
+            message = NotificationTexts.settlementInitiated(displayName(callerId), settlement.amount, group.currency, reference),
             groupId = groupId,
             resourceType = ResourceType.SETTLEMENT,
             resourceId = settlement.id,

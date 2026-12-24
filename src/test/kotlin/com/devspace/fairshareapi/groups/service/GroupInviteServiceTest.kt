@@ -78,6 +78,7 @@ class GroupInviteServiceTest {
                 auditLogService,
                 userService,
                 ImageUrls(mock()),
+                mock(),
                 frontendUrl,
             )
 

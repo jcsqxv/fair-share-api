@@ -26,8 +26,17 @@ class NotificationTextsTest {
 
     @Test
     fun `settlement messages say who paid or answered, and a dispute gives its reason`() {
-        assertThat(NotificationTexts.settlementInitiated("Kofi", 3000, "USD"))
-            .isEqualTo(NotificationMessage("Kofi paid you USD 30.00", "Confirm it once you've received it, or dispute it."))
+        assertThat(NotificationTexts.settlementInitiated("Kofi", 3000, "USD", reference = "MOMO-123"))
+            .isEqualTo(
+                NotificationMessage("Kofi paid you USD 30.00", "Reference: MOMO-123. Confirm it once you've received it, or dispute it."),
+            )
+        assertThat(NotificationTexts.settlementInitiated("Kofi", 3000, "USD", reference = null))
+            .isEqualTo(
+                NotificationMessage(
+                    "Kofi paid you USD 30.00",
+                    "They added a photo of the payment. Confirm it once you've received it, or dispute it.",
+                ),
+            )
         assertThat(NotificationTexts.settlementConfirmed("Ama", 3000, "USD"))
             .isEqualTo(NotificationMessage("Ama confirmed your payment of USD 30.00"))
         assertThat(NotificationTexts.settlementDisputed("Ama", 3000, "USD", "Wrong amount"))
@@ -40,6 +49,12 @@ class NotificationTextsTest {
     fun `member and recurring expense messages`() {
         assertThat(NotificationTexts.memberLeft("Yaw", "Flat 4"))
             .isEqualTo(NotificationMessage("Yaw left Flat 4"))
+        assertThat(NotificationTexts.memberJoined("Yaw", "Flat 4"))
+            .isEqualTo(NotificationMessage("Yaw joined Flat 4"))
+        assertThat(NotificationTexts.groupArchived("Ama", "Flat 4"))
+            .isEqualTo(NotificationMessage("Ama archived Flat 4", "Nothing can be added or changed until an admin reactivates it."))
+        assertThat(NotificationTexts.groupReactivated("Ama", "Flat 4"))
+            .isEqualTo(NotificationMessage("Ama reactivated Flat 4", "Expenses and payments can be added again."))
         assertThat(NotificationTexts.memberRemoved("Flat 4"))
             .isEqualTo(NotificationMessage("You were removed from Flat 4"))
         assertThat(NotificationTexts.recurringExpensePaused("Rent", "Yaw is not an active member of the group."))
