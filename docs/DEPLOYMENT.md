@@ -18,11 +18,17 @@ machine:
 
 ```bash
 docker compose up -d
-SPRING_PROFILES_ACTIVE=dev S3_ENDPOINT=http://localhost:4566 ./gradlew bootRun
+SPRING_PROFILES_ACTIVE=dev S3_ENDPOINT=http://127.0.0.1:4566 EMAIL_PROVIDER=smtp \
+  API_URL=http://localhost:8086 ./gradlew bootRun
 ```
 
-The realm has the public client `fairshare-api` and a verified user `dev`
-with the password `dev-password`, for this stack only. To get a token:
+Use `127.0.0.1` for `S3_ENDPOINT`: with `localhost`, uploads fail. Without
+`EMAIL_PROVIDER=smtp` the API only logs its emails instead of sending them to
+Mailpit.
+
+The realm has the public client `fairshare-api` and three verified users,
+`dev`, `alex` and `sam`, all with the password `dev-password`, for this stack
+only. To get a token:
 
 ```bash
 curl -s http://localhost:8080/realms/fairshare-dev/protocol/openid-connect/token \
@@ -30,7 +36,8 @@ curl -s http://localhost:8080/realms/fairshare-dev/protocol/openid-connect/token
   -d username=dev -d password=dev-password | jq -r .access_token
 ```
 
-Signing up in the realm sends the verification email to Mailpit. The realm
+[Testing by hand](MANUAL_TESTING.md) walks through the API as these three
+people. Signing up in the realm sends the verification email to Mailpit. The realm
 has no Google login; add an identity provider in the admin console if needed.
 
 To run the image itself against the stack, in the `prod` profile on port 8186:

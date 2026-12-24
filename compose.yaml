@@ -3,7 +3,7 @@
 #   Keycloak  localhost:8080   realm fairshare-dev imported from docker/keycloak; admin console admin/admin
 #   S3        localhost:4566   LocalStack, bucket fair-share-dev
 #   Mail      localhost:1025   Mailpit SMTP; read the mail at http://localhost:8025
-# Then run the API with `SPRING_PROFILES_ACTIVE=dev S3_ENDPOINT=http://localhost:4566 ./gradlew bootRun`.
+# Then run the API as docs/MANUAL_TESTING.md shows (S3_ENDPOINT must use 127.0.0.1, not localhost).
 # `docker compose --profile app up -d --build` also runs the API image itself, in the prod profile, on 8186.
 # Every port is bound to 127.0.0.1, so only this machine can reach the stack, and every password here
 # is a throwaway for it.
