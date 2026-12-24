@@ -23,6 +23,7 @@ data class IdempotentResult<T>(
 enum class IdempotencyScope {
     EXPENSE_CREATE,
     SETTLEMENT_CREATE,
+    RECURRING_EXPENSE_CREATE,
 }
 
 /**
