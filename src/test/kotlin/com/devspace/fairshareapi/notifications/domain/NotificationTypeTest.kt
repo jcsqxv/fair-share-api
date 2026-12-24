@@ -18,8 +18,23 @@ class NotificationTypeTest {
     }
 
     @Test
+    fun `the answer to a join request is emailed only, as the person may not be a member`() {
+        listOf(NotificationType.JOIN_APPROVED, NotificationType.JOIN_REJECTED).forEach {
+            assertThat(it.inApp).describedAs(it.name).isFalse()
+            assertThat(it.email).describedAs(it.name).isTrue()
+        }
+    }
+
+    @Test
     fun `everything else goes both ways`() {
-        val both = NotificationType.entries - setOf(NotificationType.MEMBER_REMOVED, NotificationType.MEMBER_JOINED)
+        val both =
+            NotificationType.entries -
+                setOf(
+                    NotificationType.MEMBER_REMOVED,
+                    NotificationType.MEMBER_JOINED,
+                    NotificationType.JOIN_APPROVED,
+                    NotificationType.JOIN_REJECTED,
+                )
 
         both.forEach {
             assertThat(it.inApp).describedAs(it.name).isTrue()

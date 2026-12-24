@@ -3,16 +3,22 @@ package com.devspace.fairshareapi.groups.service
 import com.devspace.fairshareapi.audit.domain.AuditAction
 import com.devspace.fairshareapi.audit.domain.AuditResourceType
 import com.devspace.fairshareapi.audit.service.AuditLogService
+import com.devspace.fairshareapi.groups.domain.Group
 import com.devspace.fairshareapi.groups.domain.GroupInvite
+import com.devspace.fairshareapi.groups.domain.GroupJoinRequest
 import com.devspace.fairshareapi.groups.domain.GroupMember
 import com.devspace.fairshareapi.groups.domain.InviteCodeDuration
+import com.devspace.fairshareapi.groups.domain.JoinRequestStatus
 import com.devspace.fairshareapi.groups.domain.MemberRole
 import com.devspace.fairshareapi.groups.domain.MemberStatus
 import com.devspace.fairshareapi.groups.dto.GroupDetailDTO
 import com.devspace.fairshareapi.groups.dto.GroupInviteDTO
 import com.devspace.fairshareapi.groups.dto.GroupInviteEntryDTO
+import com.devspace.fairshareapi.groups.dto.JoinRequestDTO
+import com.devspace.fairshareapi.groups.dto.JoinResult
 import com.devspace.fairshareapi.groups.dto.toDetailDTO
 import com.devspace.fairshareapi.groups.repository.GroupInviteRepository
+import com.devspace.fairshareapi.groups.repository.GroupJoinRequestRepository
 import com.devspace.fairshareapi.groups.repository.GroupMemberRepository
 import com.devspace.fairshareapi.groups.repository.GroupRepository
 import com.devspace.fairshareapi.notifications.domain.NotificationType
@@ -25,6 +31,7 @@ import com.devspace.fairshareapi.shared.exception.InviteNotFoundException
 import com.devspace.fairshareapi.shared.exception.MemberAlreadyExistsException
 import com.devspace.fairshareapi.shared.exception.UnauthorizedException
 import com.devspace.fairshareapi.shared.storage.ImageUrls
+import com.devspace.fairshareapi.users.domain.User
 import com.devspace.fairshareapi.users.dto.UserSummaryDTO
 import com.devspace.fairshareapi.users.service.UserService
 import org.springframework.beans.factory.annotation.Value
@@ -45,6 +52,7 @@ class GroupInviteService(
     private val userService: UserService,
     private val imageUrls: ImageUrls,
     private val notificationService: NotificationService,
+    private val joinRequestRepository: GroupJoinRequestRepository,
     @Value($$"${app.frontend.url:http://localhost:3000}") private val frontendUrl: String,
 ) {
     private val secureRandom = SecureRandom()
@@ -121,8 +129,12 @@ class GroupInviteService(
         return updatedInvite.toEntryDTO()
     }
 
+    /**
+     * Uses an invite link: joins at once, or, where an admin must approve (FS-053), asks the group's
+     * admins. Someone who was removed always needs approval; anyone else only if the group asks for it.
+     */
     @Transactional
-    fun join(code: String): GroupDetailDTO {
+    fun join(code: String): JoinResult {
         val user = userService.getAuthenticatedUser()
         val now = Instant.now()
 
@@ -147,42 +159,106 @@ class GroupInviteService(
         }
 
         val formerMember = groupMemberRepository.findByGroupIdAndUserId(invite.group.id, user.id)
-        if (formerMember?.status == MemberStatus.REMOVED) {
-            throw UnauthorizedException("You were removed from this group and cannot rejoin it.")
+        if (invite.group.joinApprovalRequired || formerMember?.status == MemberStatus.REMOVED) {
+            return JoinResult.Requested(requestToJoin(invite, user, existingActiveMembers))
         }
 
-        // Someone who left keeps their row, and (group_id, user_id) is unique, so reuse it
+        val member = internalAdmit(invite.group, user, formerMember, existingActiveMembers)
+        invite.useCount++
+        groupInviteRepository.save(invite)
+
+        return JoinResult.Joined(invite.group.toDetailDTO(existingActiveMembers + member, imageUrls))
+    }
+
+    /**
+     * Makes [user] an active member, as an ordinary member, telling the members already there in the
+     * app. Someone who left or was removed keeps their row, and (group_id, user_id) is unique, so it is
+     * reused. Also used when an admin approves a join request: [approvedBy] isn't told of what they did.
+     */
+    internal fun internalAdmit(
+        group: Group,
+        user: User,
+        formerMember: GroupMember?,
+        existingActiveMembers: List<GroupMember>,
+        approvedBy: UUID? = null,
+    ): GroupMember {
         val member =
             formerMember?.apply { rejoin() }
                 ?: GroupMember(
-                    group = invite.group,
+                    group = group,
                     user = user,
                     role = MemberRole.MEMBER,
                     status = MemberStatus.ACTIVE,
                 )
         groupMemberRepository.save(member)
 
-        invite.useCount++
-        groupInviteRepository.save(invite)
-
         auditLog(
-            invite.group.id,
+            group.id,
             AuditAction.MEMBER_JOINED,
             member.id,
             null,
             mapOf("userId" to user.id, "role" to member.role.name),
         )
-        // In the app only: joining is too common to email about
         notificationService.notify(
-            userIds = existingActiveMembers.map { it.user.id },
+            userIds = existingActiveMembers.map { it.user.id } - setOfNotNull(approvedBy),
             type = NotificationType.MEMBER_JOINED,
-            message = NotificationTexts.memberJoined(user.displayName, invite.group.name),
-            groupId = invite.group.id,
+            message = NotificationTexts.memberJoined(user.displayName, group.name),
+            groupId = group.id,
             resourceType = ResourceType.MEMBER,
             resourceId = member.id,
         )
+        return member
+    }
 
-        return invite.group.toDetailDTO(existingActiveMembers + member, imageUrls)
+    internal fun internalToRequestDTO(
+        request: GroupJoinRequest,
+        groupName: String,
+        user: User,
+    ) = JoinRequestDTO(
+        id = request.id,
+        groupId = request.groupId,
+        groupName = groupName,
+        user = UserSummaryDTO(user, imageUrls.avatar(user)),
+        status = request.status,
+        createdAt = request.createdAt,
+        decidedAt = request.decidedAt,
+    )
+
+    /**
+     * Asks the group's admins to let [user] in. Using the link again while a request is pending returns
+     * that request and tells nobody again; the group's lock keeps two at once from both being made.
+     */
+    private fun requestToJoin(
+        invite: GroupInvite,
+        user: User,
+        existingActiveMembers: List<GroupMember>,
+    ): JoinRequestDTO {
+        val group = groupRepository.findByIdForUpdate(invite.group.id) ?: throw GroupNotFoundException(invite.group.id)
+        joinRequestRepository.findByGroupIdAndUserIdAndStatus(group.id, user.id, JoinRequestStatus.PENDING)?.let {
+            return internalToRequestDTO(it, group.name, user)
+        }
+
+        val request = joinRequestRepository.save(GroupJoinRequest(groupId = group.id, userId = user.id, inviteId = invite.id))
+        invite.useCount++
+        groupInviteRepository.save(invite)
+
+        auditLog(
+            group.id,
+            AuditAction.JOIN_REQUESTED,
+            request.id,
+            null,
+            mapOf("userId" to user.id, "inviteId" to invite.id),
+            AuditResourceType.JOIN_REQUEST,
+        )
+        notificationService.notify(
+            userIds = existingActiveMembers.filter { it.role == MemberRole.ADMIN }.map { it.user.id },
+            type = NotificationType.JOIN_REQUESTED,
+            message = NotificationTexts.joinRequested(user.displayName, group.name),
+            groupId = group.id,
+            resourceType = ResourceType.JOIN_REQUEST,
+            resourceId = request.id,
+        )
+        return internalToRequestDTO(request, group.name, user)
     }
 
     // ─── Private Helpers ─────────────────────────────────────────────────────
@@ -230,11 +306,12 @@ class GroupInviteService(
         resourceId: UUID,
         before: Map<String, Any?>?,
         after: Map<String, Any?>?,
+        resourceType: AuditResourceType = AuditResourceType.INVITE,
     ) {
         auditLogService.log(
             groupId = groupId,
             action = action,
-            resourceType = AuditResourceType.INVITE,
+            resourceType = resourceType,
             resourceId = resourceId,
             beforeState = before,
             afterState = after,

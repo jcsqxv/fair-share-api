@@ -1,12 +1,13 @@
 package com.devspace.fairshareapi.groups.controller
 
-import com.devspace.fairshareapi.groups.dto.GroupDetailDTO
 import com.devspace.fairshareapi.groups.dto.GroupInviteDTO
 import com.devspace.fairshareapi.groups.dto.GroupInviteEntryDTO
 import com.devspace.fairshareapi.groups.dto.InviteDurationRequest
 import com.devspace.fairshareapi.groups.dto.JoinGroupRequest
+import com.devspace.fairshareapi.groups.dto.JoinResult
 import com.devspace.fairshareapi.groups.service.GroupInviteService
 import jakarta.validation.Valid
+import org.springframework.http.ResponseEntity
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.PostMapping
@@ -37,8 +38,13 @@ class GroupInviteController(
         @Valid @RequestBody request: InviteDurationRequest,
     ): GroupInviteEntryDTO = groupInviteService.deactivate(groupId, request.duration!!)
 
+    /** 200 with the group when joined at once; 202 with the request when an admin must approve (FS-053). */
     @PostMapping("/join")
     fun joinGroup(
         @Valid @RequestBody request: JoinGroupRequest,
-    ): GroupDetailDTO = groupInviteService.join(request.code)
+    ): ResponseEntity<Any> =
+        when (val result = groupInviteService.join(request.code)) {
+            is JoinResult.Joined -> ResponseEntity.ok(result.group)
+            is JoinResult.Requested -> ResponseEntity.accepted().body(result.request)
+        }
 }

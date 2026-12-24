@@ -40,3 +40,7 @@ class UserNotFoundException(
 class NotificationNotFoundException(
     id: Any,
 ) : EntityNotFoundException("NOTIFICATION_NOT_FOUND", "Notification with ID $id not found")
+
+class JoinRequestNotFoundException(
+    id: Any,
+) : EntityNotFoundException("JOIN_REQUEST_NOT_FOUND", "Join request with ID $id not found")

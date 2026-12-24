@@ -113,6 +113,15 @@ object NotificationTexts {
         group: String,
     ) = NotificationMessage("$admin reactivated $group", "Expenses and payments can be added again.")
 
+    fun joinRequested(
+        person: String,
+        group: String,
+    ) = NotificationMessage("$person asked to join $group", "Approve or reject the request.")
+
+    fun joinApproved(group: String) = NotificationMessage("Your request to join $group was approved", "You're now a member.")
+
+    fun joinRejected(group: String) = NotificationMessage("Your request to join $group was declined")
+
     fun memberRemoved(group: String) = NotificationMessage("You were removed from $group")
 
     fun recurringExpensePaused(

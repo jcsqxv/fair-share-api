@@ -90,6 +90,7 @@ class EmailRenderer(
                 ResourceType.EXPENSE -> group?.let { "$it/expenses/${email.resourceId}" }
                 ResourceType.SETTLEMENT -> group?.let { "$it/settlements/${email.resourceId}" }
                 ResourceType.RECURRING_EXPENSE -> group?.let { "$it/recurring-expenses/${email.resourceId}" }
+                ResourceType.JOIN_REQUEST -> group?.let { "$it/join-requests" }
                 ResourceType.GROUP, ResourceType.MEMBER, null -> group
             } ?: group
         val openGroup = Action("Open the group", group ?: frontendUrl)
@@ -117,8 +118,12 @@ class EmailRenderer(
             NotificationType.GROUP_REACTIVATED,
             -> openGroup
 
-            // They can no longer open the group
-            NotificationType.MEMBER_REMOVED -> Action("Open FairShare", frontendUrl)
+            NotificationType.JOIN_REQUESTED -> Action("Review the request", resource ?: frontendUrl)
+
+            NotificationType.JOIN_APPROVED -> openGroup
+
+            // They can't open the group
+            NotificationType.MEMBER_REMOVED, NotificationType.JOIN_REJECTED -> Action("Open FairShare", frontendUrl)
         }
     }
 

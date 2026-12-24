@@ -6,4 +6,5 @@ enum class ResourceType {
     GROUP,
     MEMBER,
     RECURRING_EXPENSE,
+    JOIN_REQUEST,
 }
