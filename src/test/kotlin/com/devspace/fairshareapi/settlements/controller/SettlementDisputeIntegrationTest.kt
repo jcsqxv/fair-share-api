@@ -181,8 +181,18 @@ class SettlementDisputeIntegrationTest : ApiSecurityTestBase() {
         dispute(ama, id, "Wrong amount").andExpect { status { isOk() } }
 
         assertThat(
-            jdbcTemplate.queryForList("SELECT user_id FROM notifications WHERE resource_id = ? AND type = 'SETTLEMENT_DISPUTED'", id),
-        ).singleElement().satisfies({ assertThat(it["user_id"]).isEqualTo(kofi.id) })
+            jdbcTemplate.queryForList(
+                "SELECT user_id, group_id, title, body FROM notifications WHERE resource_id = ? AND type = 'SETTLEMENT_DISPUTED'",
+                id,
+            ),
+        ).containsExactly(
+            mapOf(
+                "user_id" to kofi.id,
+                "group_id" to group.id,
+                "title" to "Ama disputed your payment of USD 3.00",
+                "body" to "Wrong amount",
+            ),
+        )
         val audit =
             jdbcTemplate.queryForMap(
                 """

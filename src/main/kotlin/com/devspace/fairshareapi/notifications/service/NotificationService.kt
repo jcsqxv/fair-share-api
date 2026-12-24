@@ -6,6 +6,7 @@ import com.devspace.fairshareapi.notifications.domain.ResourceType
 import com.devspace.fairshareapi.notifications.repository.NotificationRepository
 import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Service
+import org.springframework.transaction.annotation.Propagation
 import org.springframework.transaction.annotation.Transactional
 import java.util.UUID
 
@@ -15,65 +16,46 @@ class NotificationService(
 ) {
     private val logger = LoggerFactory.getLogger(this::class.java)
 
-    @Transactional
-    fun sendNotification(
-        userId: UUID,
+    /**
+     * Tells [userIds] about a change, with [message], in the transaction that makes the change: if it
+     * rolls back, nothing is sent. [inApp] saves one unread notification per person; [email] also emails
+     * them.
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    fun notify(
+        userIds: Collection<UUID>,
         type: NotificationType,
-        resourceId: UUID,
+        message: NotificationMessage,
+        groupId: UUID?,
         resourceType: ResourceType,
+        resourceId: UUID,
         inApp: Boolean = true,
         email: Boolean = false,
     ) {
-        if (inApp) {
-            val notification =
-                Notification(
-                    userId = userId,
-                    type = type,
-                    title = "New Notification",
-                    resourceId = resourceId,
-                    resourceType = resourceType,
-                    read = false,
-                )
-            notificationRepository.save(notification)
-            logger.info("Saved in-app notification of type $type for user $userId")
-        }
+        val recipients = userIds.distinct()
+        if (recipients.isEmpty()) return
+        val text = message.fitted()
 
-        if (email) {
-            // Stub for email sending logic
-            logger.info("Sending email notification of type $type to user $userId for resource $resourceId")
-        }
-    }
-
-    @Transactional
-    fun sendBulkNotifications(
-        userIds: List<UUID>,
-        type: NotificationType,
-        resourceId: UUID,
-        resourceType: ResourceType,
-        inApp: Boolean = true,
-        email: Boolean = false,
-    ) {
         if (inApp) {
-            val notifications =
-                userIds.map { userId ->
+            notificationRepository.saveAll(
+                recipients.map { userId ->
                     Notification(
                         userId = userId,
+                        groupId = groupId,
                         type = type,
-                        title = "New Notification",
+                        title = text.title,
+                        body = text.body,
                         resourceId = resourceId,
                         resourceType = resourceType,
                         read = false,
                     )
-                }
-            notificationRepository.saveAll(notifications)
-            logger.info("Saved ${notifications.size} in-app notifications of type $type for users $userIds")
+                },
+            )
         }
 
         if (email) {
-            userIds.forEach { userId ->
-                // Stub for email sending logic
-                logger.info("Sending email notification of type $type to user $userId for resource $resourceId")
-            }
+            // Stub until the email outbox exists
+            logger.info("Would email {} notification to {} people for resource {}", type, recipients.size, resourceId)
         }
     }
 }

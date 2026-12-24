@@ -23,6 +23,7 @@ import com.devspace.fairshareapi.groups.service.GroupService
 import com.devspace.fairshareapi.notifications.domain.NotificationType
 import com.devspace.fairshareapi.notifications.domain.ResourceType
 import com.devspace.fairshareapi.notifications.service.NotificationService
+import com.devspace.fairshareapi.notifications.service.NotificationTexts
 import com.devspace.fairshareapi.shared.PageableSanitizer
 import com.devspace.fairshareapi.shared.exception.BusinessRuleException
 import com.devspace.fairshareapi.shared.exception.ExpenseNotFoundException
@@ -124,7 +125,7 @@ class ExpenseService(
         val splits = saveSplits(expense, participants, originalShares, converted.shares)
 
         dispatchAuditLog(expense, savedPayers, user.id)
-        dispatchNotifications(expense, (payers + participants).map { it.id }, user.id)
+        dispatchNotifications(expense, (payers + participants).map { it.id }, user)
 
         return expense.toDetailDTO(savedPayers, splits, imageUrls)
     }
@@ -255,12 +256,13 @@ class ExpenseService(
 
         val recipients = (before.keys + after.keys).filter { it in activeUserIds && it != userId }
         if (recipients.isNotEmpty()) {
-            notificationService.sendBulkNotifications(
+            notificationService.notify(
                 userIds = recipients,
                 type = NotificationType.EXPENSE_EDITED,
-                resourceId = expense.id,
+                message = NotificationTexts.expenseEdited(caller.user.displayName, expense.title, expense.amount, group.currency),
+                groupId = groupId,
                 resourceType = ResourceType.EXPENSE,
-                inApp = true,
+                resourceId = expense.id,
                 email = true,
             )
         }
@@ -460,16 +462,22 @@ class ExpenseService(
     private fun dispatchNotifications(
         expense: Expense,
         involved: List<UUID>,
-        creatorId: UUID,
+        creator: User,
     ) {
-        val recipients = involved.toSet() - creatorId
-        if (recipients.isEmpty()) return
-        notificationService.sendBulkNotifications(
-            userIds = recipients.toList(),
+        notificationService.notify(
+            userIds = involved.toSet() - creator.id,
             type = NotificationType.EXPENSE_ADDED,
-            resourceId = expense.id,
+            message =
+                NotificationTexts.expenseAdded(
+                    creator.displayName,
+                    expense.title,
+                    expense.amount,
+                    expense.group.currency,
+                    recurring = expense.recurringExpenseId != null,
+                ),
+            groupId = expense.group.id,
             resourceType = ResourceType.EXPENSE,
-            inApp = true,
+            resourceId = expense.id,
             email = true,
         )
     }
@@ -546,12 +554,13 @@ class ExpenseService(
 
         val recipients = before.keys.filter { it in activeUserIds && it != userId }
         if (recipients.isNotEmpty()) {
-            notificationService.sendBulkNotifications(
+            notificationService.notify(
                 userIds = recipients,
                 type = NotificationType.EXPENSE_DELETED,
-                resourceId = expense.id,
+                message = NotificationTexts.expenseDeleted(caller.user.displayName, expense.title, expense.amount, group.currency),
+                groupId = groupId,
                 resourceType = ResourceType.EXPENSE,
-                inApp = true,
+                resourceId = expense.id,
                 email = true,
             )
         }

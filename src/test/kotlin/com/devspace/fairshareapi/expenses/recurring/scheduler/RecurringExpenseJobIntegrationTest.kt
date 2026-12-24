@@ -107,6 +107,17 @@ class RecurringExpenseJobIntegrationTest : ApiSecurityTestBase() {
             ),
         ).isEqualTo(kofi.id)
         assertThat(nextDue(id)).isEqualTo(due.plusMonths(1))
+
+        // Everyone else on it is told, as for any expense
+        assertThat(
+            jdbcTemplate.queryForList(
+                "SELECT user_id, title, body FROM notifications WHERE resource_id = ? AND type = 'EXPENSE_ADDED'",
+                expense["id"],
+            ),
+        ).containsExactlyInAnyOrder(
+            mapOf("user_id" to ama.id, "title" to "Rent was added", "body" to "USD 1,200.00, from a recurring expense set up by Kofi"),
+            mapOf("user_id" to yaw.id, "title" to "Rent was added", "body" to "USD 1,200.00, from a recurring expense set up by Kofi"),
+        )
         assertThat(status(id)).isEqualTo("ACTIVE")
     }
 
@@ -192,6 +203,14 @@ class RecurringExpenseJobIntegrationTest : ApiSecurityTestBase() {
         assertThat(nextDue(id)).isNull()
         assertThat(reason(id)).contains("not an active member")
         assertThat(pausedNotices(id)).containsExactly(kofi.id)
+        assertThat(
+            jdbcTemplate.queryForMap(
+                "SELECT title, body, group_id FROM notifications WHERE resource_id = ? AND type = 'RECURRING_EXPENSE_PAUSED'",
+                id,
+            ),
+        ).isEqualTo(
+            mapOf("title" to "Rent stopped repeating", "body" to "Yaw is not an active member of the group.", "group_id" to group.id),
+        )
         assertThat(
             jdbcTemplate.queryForObject(
                 "SELECT actor_id FROM audit_logs WHERE resource_id = ? AND action = 'RECURRING_EXPENSE_PAUSED'",

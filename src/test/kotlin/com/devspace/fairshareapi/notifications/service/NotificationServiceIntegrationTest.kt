@@ -1,0 +1,108 @@
+package com.devspace.fairshareapi.notifications.service
+
+import com.devspace.fairshareapi.groups.domain.Group
+import com.devspace.fairshareapi.notifications.domain.NotificationType
+import com.devspace.fairshareapi.notifications.domain.ResourceType
+import com.devspace.fairshareapi.shared.security.ApiSecurityTestBase
+import org.assertj.core.api.Assertions.assertThat
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertThrows
+import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.jdbc.core.JdbcTemplate
+import org.springframework.test.web.servlet.post
+import org.springframework.transaction.IllegalTransactionStateException
+import org.springframework.transaction.support.TransactionTemplate
+import java.util.UUID
+
+/** Notifications are saved with their text and group, in the transaction of the change they report (FS-039). */
+class NotificationServiceIntegrationTest : ApiSecurityTestBase() {
+    @Autowired
+    private lateinit var notificationService: NotificationService
+
+    @Autowired
+    private lateinit var jdbcTemplate: JdbcTemplate
+
+    @Autowired
+    private lateinit var transactionTemplate: TransactionTemplate
+
+    private lateinit var ama: TestUser
+    private lateinit var kofi: TestUser
+    private lateinit var group: Group
+    private val resourceId = UUID.randomUUID()
+
+    @BeforeEach
+    fun setUp() {
+        ama = createUser("Ama")
+        kofi = createUser("Kofi")
+        group = createGroup(ama, kofi)
+    }
+
+    @Test
+    fun `one unread notification is saved per recipient, with its text and group`() {
+        transactionTemplate.executeWithoutResult { notifyBoth() }
+
+        val rows =
+            jdbcTemplate.queryForList(
+                "SELECT user_id, group_id, title, body, read, resource_type FROM notifications WHERE resource_id = ? ORDER BY user_id",
+                resourceId,
+            )
+        assertThat(rows.map { it["user_id"] }).containsExactlyInAnyOrder(ama.id, kofi.id)
+        rows.forEach {
+            assertThat(it["group_id"]).isEqualTo(group.id)
+            assertThat(it["title"]).isEqualTo("Ama added Rent")
+            assertThat(it["body"]).isEqualTo("USD 1,200.00")
+            assertThat(it["read"]).isEqualTo(false)
+            assertThat(it["resource_type"]).isEqualTo("EXPENSE")
+        }
+    }
+
+    @Test
+    fun `a change that is rolled back leaves no notification`() {
+        transactionTemplate.executeWithoutResult { status ->
+            notifyBoth()
+            status.setRollbackOnly()
+        }
+
+        assertThat(count()).isZero()
+    }
+
+    @Test
+    fun `notifications are only sent inside the change's transaction`() {
+        assertThrows<IllegalTransactionStateException> { notifyBoth() }
+        assertThat(count()).isZero()
+    }
+
+    @Test
+    fun `the others are told when a member leaves`() {
+        val yaw = createUser("Yaw")
+        val flat = createGroup(ama, kofi, yaw)
+
+        mockMvc.post("/api/v1/groups/${flat.id}/leave") { header("Authorization", yaw.bearer) }.andExpect { status { isNoContent() } }
+
+        assertThat(
+            jdbcTemplate.queryForList(
+                "SELECT user_id, title, group_id FROM notifications WHERE type = 'MEMBER_LEFT' AND group_id = ?",
+                flat.id,
+            ),
+        ).containsExactlyInAnyOrder(
+            mapOf("user_id" to ama.id, "title" to "Yaw left ${flat.name}", "group_id" to flat.id),
+            mapOf("user_id" to kofi.id, "title" to "Yaw left ${flat.name}", "group_id" to flat.id),
+        )
+    }
+
+    private fun notifyBoth() {
+        notificationService.notify(
+            userIds = listOf(ama.id, kofi.id),
+            type = NotificationType.EXPENSE_ADDED,
+            message = NotificationTexts.expenseAdded("Ama", "Rent", 120000, "USD", recurring = false),
+            groupId = group.id,
+            resourceType = ResourceType.EXPENSE,
+            resourceId = resourceId,
+            email = true,
+        )
+    }
+
+    private fun count(): Long =
+        jdbcTemplate.queryForObject("SELECT COUNT(*) FROM notifications WHERE resource_id = ?", Long::class.java, resourceId)!!
+}

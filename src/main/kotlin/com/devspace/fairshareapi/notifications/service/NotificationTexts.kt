@@ -1,0 +1,98 @@
+package com.devspace.fairshareapi.notifications.service
+
+import java.math.BigDecimal
+import java.util.Currency
+import java.util.Locale
+
+/** What a notification says: a short [title], and a [body] with the detail, if any. */
+data class NotificationMessage(
+    val title: String,
+    val body: String? = null,
+) {
+    /** Shortened, if need be, to the notification's columns. */
+    fun fitted(): NotificationMessage = NotificationMessage(title.fit(MAX_TITLE_LENGTH), body?.fit(MAX_BODY_LENGTH))
+
+    private fun String.fit(max: Int): String = if (length <= max) this else take(max - 1) + "…"
+
+    private companion object {
+        const val MAX_TITLE_LENGTH = 255
+        const val MAX_BODY_LENGTH = 500
+    }
+}
+
+/** The text of each notification (FS-039). Amounts are in minor units of [currency]. */
+object NotificationTexts {
+    fun expenseAdded(
+        actor: String,
+        title: String,
+        amount: Long,
+        currency: String,
+        recurring: Boolean,
+    ): NotificationMessage =
+        if (recurring) {
+            NotificationMessage("$title was added", "${money(amount, currency)}, from a recurring expense set up by $actor")
+        } else {
+            NotificationMessage("$actor added $title", money(amount, currency))
+        }
+
+    fun expenseEdited(
+        actor: String,
+        title: String,
+        amount: Long,
+        currency: String,
+    ) = NotificationMessage("$actor edited $title", "Now ${money(amount, currency)}")
+
+    fun expenseDeleted(
+        actor: String,
+        title: String,
+        amount: Long,
+        currency: String,
+    ) = NotificationMessage("$actor deleted $title", "It was ${money(amount, currency)}")
+
+    fun settlementInitiated(
+        payer: String,
+        amount: Long,
+        currency: String,
+    ) = NotificationMessage("$payer paid you ${money(amount, currency)}", "Confirm it once you've received it, or dispute it.")
+
+    fun settlementConfirmed(
+        recipient: String,
+        amount: Long,
+        currency: String,
+    ) = NotificationMessage("$recipient confirmed your payment of ${money(amount, currency)}")
+
+    fun settlementDisputed(
+        recipient: String,
+        amount: Long,
+        currency: String,
+        reason: String,
+    ) = NotificationMessage("$recipient disputed your payment of ${money(amount, currency)}", reason)
+
+    fun settlementCancelled(
+        payer: String,
+        amount: Long,
+        currency: String,
+    ) = NotificationMessage("$payer cancelled their payment of ${money(amount, currency)}")
+
+    fun memberLeft(
+        member: String,
+        group: String,
+    ) = NotificationMessage("$member left $group")
+
+    fun memberRemoved(group: String) = NotificationMessage("You were removed from $group")
+
+    fun recurringExpensePaused(
+        title: String,
+        reason: String,
+    ) = NotificationMessage("$title stopped repeating", reason)
+
+    /** [amount] minor units shown in major units, such as "USD 1,200.00", with the currency's own decimals. */
+    fun money(
+        amount: Long,
+        currency: String,
+    ): String {
+        val code = currency.uppercase(Locale.ROOT)
+        val digits = runCatching { Currency.getInstance(code).defaultFractionDigits }.getOrNull()?.takeIf { it >= 0 } ?: 2
+        return "%s %,.${digits}f".format(Locale.ROOT, code, BigDecimal.valueOf(amount, digits))
+    }
+}

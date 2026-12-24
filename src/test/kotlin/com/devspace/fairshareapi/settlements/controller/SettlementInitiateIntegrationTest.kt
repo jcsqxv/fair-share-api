@@ -288,8 +288,10 @@ class SettlementInitiateIntegrationTest : S3ApiTestBase() {
         val id = idOf(withReference(kofi, body(ama, 300)))
 
         assertThat(
-            jdbcTemplate.queryForList("SELECT user_id, type FROM notifications WHERE resource_id = ?", id),
-        ).containsExactly(mapOf("user_id" to ama.id, "type" to "SETTLEMENT_INITIATED"))
+            jdbcTemplate.queryForList("SELECT user_id, type, group_id, title FROM notifications WHERE resource_id = ?", id),
+        ).containsExactly(
+            mapOf("user_id" to ama.id, "type" to "SETTLEMENT_INITIATED", "group_id" to group.id, "title" to "Kofi paid you USD 3.00"),
+        )
         val audit =
             jdbcTemplate.queryForMap(
                 """SELECT actor_id, resource_type, "after"::text AS after FROM audit_logs WHERE action = 'SETTLEMENT_INITIATED' AND resource_id = ?""",

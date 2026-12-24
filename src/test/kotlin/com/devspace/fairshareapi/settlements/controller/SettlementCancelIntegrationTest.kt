@@ -165,8 +165,18 @@ class SettlementCancelIntegrationTest : ApiSecurityTestBase() {
         cancel(kofi, id).andExpect { status { isOk() } }
 
         assertThat(
-            jdbcTemplate.queryForList("SELECT user_id FROM notifications WHERE resource_id = ? AND type = 'SETTLEMENT_CANCELLED'", id),
-        ).singleElement().satisfies({ assertThat(it["user_id"]).isEqualTo(ama.id) })
+            jdbcTemplate.queryForList(
+                "SELECT user_id, group_id, title, body FROM notifications WHERE resource_id = ? AND type = 'SETTLEMENT_CANCELLED'",
+                id,
+            ),
+        ).containsExactly(
+            mapOf(
+                "user_id" to ama.id,
+                "group_id" to group.id,
+                "title" to "Kofi cancelled their payment of USD 3.00",
+                "body" to null,
+            ),
+        )
         val audit =
             jdbcTemplate.queryForMap(
                 """

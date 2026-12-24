@@ -16,6 +16,7 @@ import com.devspace.fairshareapi.groups.service.GroupService
 import com.devspace.fairshareapi.notifications.domain.NotificationType
 import com.devspace.fairshareapi.notifications.domain.ResourceType
 import com.devspace.fairshareapi.notifications.service.NotificationService
+import com.devspace.fairshareapi.notifications.service.NotificationTexts
 import com.devspace.fairshareapi.users.domain.User
 import com.devspace.fairshareapi.users.repository.UserRepository
 import org.springframework.stereotype.Service
@@ -95,13 +96,13 @@ class RecurringOccurrenceService(
         val recipients =
             members.firstOrNull { it.user.id == template.createdById }?.let { listOf(it.user.id) }
                 ?: members.filter { it.role == MemberRole.ADMIN }.map { it.user.id }
-        if (recipients.isEmpty()) return
-        notificationService.sendBulkNotifications(
+        notificationService.notify(
             userIds = recipients,
             type = NotificationType.RECURRING_EXPENSE_PAUSED,
-            resourceId = template.id,
+            message = NotificationTexts.recurringExpensePaused(template.title, template.pausedReason!!),
+            groupId = template.groupId,
             resourceType = ResourceType.RECURRING_EXPENSE,
-            inApp = true,
+            resourceId = template.id,
             email = true,
         )
     }
