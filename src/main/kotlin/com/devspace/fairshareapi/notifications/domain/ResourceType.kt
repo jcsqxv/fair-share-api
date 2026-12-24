@@ -5,4 +5,5 @@ enum class ResourceType {
     SETTLEMENT,
     GROUP,
     MEMBER,
+    RECURRING_EXPENSE,
 }

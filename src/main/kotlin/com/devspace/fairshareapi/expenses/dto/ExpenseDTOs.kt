@@ -104,6 +104,8 @@ data class ExpenseDetailDTO(
     val updatedAt: Instant,
     val deleted: Boolean,
     val splits: List<ExpenseSplitDTO>,
+    /** The recurring expense that created this expense (FS-067); null for one added by hand. */
+    val recurringExpenseId: UUID? = null,
 )
 
 /**
@@ -170,6 +172,7 @@ fun Expense.toDetailDTO(
         updatedAt = this.updatedAt,
         deleted = this.deletedAt != null,
         splits = splits.map { it.toDTO() },
+        recurringExpenseId = this.recurringExpenseId,
     )
 
 fun ExpenseSplit.toDTO(): ExpenseSplitDTO =

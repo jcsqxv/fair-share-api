@@ -19,6 +19,7 @@ import org.springframework.data.jpa.domain.support.AuditingEntityListener
 import java.math.BigDecimal
 import java.time.Instant
 import java.time.LocalDate
+import java.util.UUID
 
 @Entity
 @Table(name = "expenses")
@@ -63,4 +64,9 @@ class Expense(
     var exchangeRate: BigDecimal = BigDecimal.ONE,
     @Column(nullable = false)
     var rateDate: LocalDate = expenseDate,
+    // The recurring expense that created this one and the day it fell due (FS-067); null for one added by hand
+    @Column(updatable = false)
+    val recurringExpenseId: UUID? = null,
+    @Column(updatable = false)
+    val occurrenceDate: LocalDate? = null,
 ) : BaseEntity()

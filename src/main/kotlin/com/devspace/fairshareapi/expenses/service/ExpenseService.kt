@@ -81,9 +81,19 @@ class ExpenseService(
     fun createExpense(
         groupId: UUID,
         request: ExpenseRequest,
-    ): ExpenseDetailDTO {
-        val user = userService.getAuthenticatedUser()
+    ): ExpenseDetailDTO = createExpenseAs(userService.getAuthenticatedUser(), groupId, request, occurrence = null)
 
+    /**
+     * Adds an expense as [user], who must be an active member. The daily job adds a recurring expense's
+     * expenses as the person who set it up, with the [occurrence] each one is (FS-067).
+     */
+    @Transactional
+    fun createExpenseAs(
+        user: User,
+        groupId: UUID,
+        request: ExpenseRequest,
+        occurrence: Occurrence?,
+    ): ExpenseDetailDTO {
         if (!groupService.isActiveMember(groupId, user.id)) {
             throw UnauthorizedException("You do not have access to this group.")
         }
@@ -109,11 +119,11 @@ class ExpenseService(
         val payers = originalPaid.map { usersById.getValue(it.first) }
         val converted = convert(request, originalPaid.map { it.second }, originalShares, conversion, groupCurrency)
 
-        val expense = saveExpense(group, user, request, conversion, converted.total)
+        val expense = saveExpense(group, user, request, conversion, converted.total, occurrence)
         val savedPayers = savePayers(expense, payers, originalPaid.map { it.second }, converted.paid)
         val splits = saveSplits(expense, participants, originalShares, converted.shares)
 
-        dispatchAuditLog(expense, savedPayers)
+        dispatchAuditLog(expense, savedPayers, user.id)
         dispatchNotifications(expense, (payers + participants).map { it.id }, user.id)
 
         return expense.toDetailDTO(savedPayers, splits, imageUrls)
@@ -351,6 +361,7 @@ class ExpenseService(
         request: ExpenseRequest,
         conversion: Conversion,
         groupAmount: Long,
+        occurrence: Occurrence?,
     ): Expense {
         val expense =
             Expense(
@@ -367,6 +378,8 @@ class ExpenseService(
                 originalAmount = request.amount,
                 exchangeRate = conversion.rate,
                 rateDate = conversion.rateDate,
+                recurringExpenseId = occurrence?.recurringExpenseId,
+                occurrenceDate = occurrence?.date,
             )
         return expenseRepository.save(expense)
     }
@@ -424,6 +437,7 @@ class ExpenseService(
     private fun dispatchAuditLog(
         expense: Expense,
         payers: List<ExpensePayer>,
+        actorId: UUID,
     ) {
         auditLogService.log(
             groupId = expense.group.id,
@@ -431,7 +445,14 @@ class ExpenseService(
             resourceType = AuditResourceType.EXPENSE,
             resourceId = expense.id,
             beforeState = null,
-            afterState = mapOf("amount" to expense.amount, "title" to expense.title, "payers" to payers.auditSnapshot()),
+            afterState =
+                listOfNotNull(
+                    "amount" to expense.amount,
+                    "title" to expense.title,
+                    "payers" to payers.auditSnapshot(),
+                    expense.recurringExpenseId?.let { "recurringExpenseId" to it },
+                ).toMap(),
+            actorId = actorId,
         )
     }
 
@@ -640,3 +661,9 @@ class ExpenseService(
         const val MAX_EXPENSE_AGE_YEARS = 5L
     }
 }
+
+/** One due date of a recurring expense, which an expense it creates records (FS-067). */
+data class Occurrence(
+    val recurringExpenseId: UUID,
+    val date: LocalDate,
+)

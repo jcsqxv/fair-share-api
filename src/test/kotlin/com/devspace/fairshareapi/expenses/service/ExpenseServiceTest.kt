@@ -152,6 +152,7 @@ class ExpenseServiceTest {
             anyOrNull(),
             anyOrNull(),
             anyOrNull(),
+            eq(owner.id),
         )
 
         verify(notificationService).sendBulkNotifications(

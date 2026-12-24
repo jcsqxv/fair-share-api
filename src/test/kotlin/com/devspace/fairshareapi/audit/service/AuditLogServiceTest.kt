@@ -11,8 +11,10 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.mockito.kotlin.argumentCaptor
 import org.mockito.kotlin.mock
+import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
+import org.springframework.beans.factory.support.ScopeNotActiveException
 import tools.jackson.databind.ObjectMapper
 import java.util.UUID
 
@@ -165,6 +167,48 @@ class AuditLogServiceTest {
         val captor = argumentCaptor<AuditLog>()
         verify(auditLogRepository).save(captor.capture())
 
+        assertThat(captor.firstValue.ipAddress).isNull()
+    }
+
+    @Test
+    fun `an explicit actor is recorded when no one is logged in, as for the daily job`() {
+        val actorId = UUID.randomUUID()
+        whenever(currentUserProvider.getAuthenticatedUserId()).thenReturn(null)
+
+        service.log(
+            groupId = UUID.randomUUID(),
+            action = AuditAction.EXPENSE_CREATED,
+            resourceType = AuditResourceType.EXPENSE,
+            resourceId = UUID.randomUUID(),
+            beforeState = null,
+            afterState = null,
+            actorId = actorId,
+        )
+
+        val captor = argumentCaptor<AuditLog>()
+        verify(auditLogRepository).save(captor.capture())
+        assertThat(captor.firstValue.actorId).isEqualTo(actorId)
+        verify(currentUserProvider, never()).getAuthenticatedUserId()
+    }
+
+    @Test
+    fun `outside a request the ip address is left empty`() {
+        val outsideRequest: RequestContext = mock()
+        whenever(outsideRequest.ipAddress).thenThrow(ScopeNotActiveException("requestContext", "request", IllegalStateException()))
+        val jobService = AuditLogService(auditLogRepository, objectMapper, outsideRequest, currentUserProvider)
+
+        jobService.log(
+            groupId = UUID.randomUUID(),
+            action = AuditAction.EXPENSE_CREATED,
+            resourceType = AuditResourceType.EXPENSE,
+            resourceId = UUID.randomUUID(),
+            beforeState = null,
+            afterState = null,
+            actorId = UUID.randomUUID(),
+        )
+
+        val captor = argumentCaptor<AuditLog>()
+        verify(auditLogRepository).save(captor.capture())
         assertThat(captor.firstValue.ipAddress).isNull()
     }
 }
