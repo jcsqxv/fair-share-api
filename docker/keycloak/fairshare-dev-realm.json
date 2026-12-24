@@ -31,6 +31,24 @@
       "firstName": "Dev",
       "lastName": "User",
       "credentials": [{ "type": "password", "value": "dev-password", "temporary": false }]
+    },
+    {
+      "username": "alex",
+      "email": "alex@fairshare.local",
+      "emailVerified": true,
+      "enabled": true,
+      "firstName": "Alex",
+      "lastName": "User",
+      "credentials": [{ "type": "password", "value": "dev-password", "temporary": false }]
+    },
+    {
+      "username": "sam",
+      "email": "sam@fairshare.local",
+      "emailVerified": true,
+      "enabled": true,
+      "firstName": "Sam",
+      "lastName": "User",
+      "credentials": [{ "type": "password", "value": "dev-password", "temporary": false }]
     }
   ]
 }
