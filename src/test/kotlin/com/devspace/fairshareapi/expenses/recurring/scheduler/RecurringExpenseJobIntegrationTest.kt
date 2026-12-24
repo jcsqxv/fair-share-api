@@ -1,0 +1,341 @@
+package com.devspace.fairshareapi.expenses.recurring.scheduler
+
+import com.devspace.fairshareapi.currencies.service.ExchangeRateService
+import com.devspace.fairshareapi.groups.domain.Group
+import com.devspace.fairshareapi.shared.exception.ServiceUnavailableException
+import com.devspace.fairshareapi.shared.security.ApiSecurityTestBase
+import org.assertj.core.api.Assertions.assertThat
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.mockito.kotlin.any
+import org.mockito.kotlin.eq
+import org.mockito.kotlin.whenever
+import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.jdbc.core.JdbcTemplate
+import org.springframework.test.context.bean.override.mockito.MockitoBean
+import org.springframework.test.web.servlet.get
+import org.springframework.transaction.support.TransactionTemplate
+import java.time.LocalDate
+import java.time.ZoneOffset
+import java.util.UUID
+
+/** The daily job that creates the expenses recurring expenses fall due for (FS-067). */
+class RecurringExpenseJobIntegrationTest : ApiSecurityTestBase() {
+    @Autowired
+    private lateinit var job: RecurringExpenseJob
+
+    @Autowired
+    private lateinit var jdbcTemplate: JdbcTemplate
+
+    @Autowired
+    private lateinit var transactionTemplate: TransactionTemplate
+
+    @MockitoBean
+    private lateinit var exchangeRateService: ExchangeRateService
+
+    // A USD group: Ama is the admin; Kofi and Yaw are members. Kofi sets up the rent.
+    private lateinit var ama: TestUser
+    private lateinit var kofi: TestUser
+    private lateinit var yaw: TestUser
+    private lateinit var group: Group
+    private val groups = mutableListOf<UUID>()
+
+    private val today = LocalDate.now(ZoneOffset.UTC)
+
+    @BeforeEach
+    fun setUp() {
+        ama = createUser("Ama")
+        kofi = createUser("Kofi")
+        yaw = createUser("Yaw")
+        group = createGroup(ama, kofi, yaw)
+        groups += group.id
+    }
+
+    /** Other suites know nothing of these rows, so this test removes its own, children first. */
+    @AfterEach
+    fun tearDown() {
+        transactionTemplate.executeWithoutResult {
+            groups.forEach { id ->
+                jdbcTemplate.update("DELETE FROM expense_splits WHERE expense_id IN (SELECT id FROM expenses WHERE group_id = ?)", id)
+                jdbcTemplate.update("DELETE FROM expense_payers WHERE expense_id IN (SELECT id FROM expenses WHERE group_id = ?)", id)
+                jdbcTemplate.update("DELETE FROM expenses WHERE group_id = ?", id)
+                jdbcTemplate.update("DELETE FROM recurring_expenses WHERE group_id = ?", id)
+            }
+        }
+    }
+
+    @Test
+    fun `a due template creates its expense as the person who set it up`() {
+        // Monthly on today's day, or the 28th late in a month
+        val due = today.withDayOfMonth(today.dayOfMonth.coerceAtMost(28))
+        val id = template(nextDue = due, startDate = due, dayOfMonth = due.dayOfMonth)
+
+        job.run(today)
+
+        val expense = expenses(id).single()
+        assertThat(expense["title"]).isEqualTo("Rent")
+        assertThat(expense["amount"]).isEqualTo(120000L)
+        assertThat(expense["created_by"]).isEqualTo(kofi.id)
+        assertThat(expense["expense_date"].toString()).isEqualTo(due.toString())
+        assertThat(expense["occurrence_date"].toString()).isEqualTo(due.toString())
+        assertThat(
+            jdbcTemplate.queryForList(
+                "SELECT user_id FROM expense_payers WHERE expense_id = ?",
+                UUID::class.java,
+                expense["id"],
+            ),
+        ).containsExactly(ama.id)
+        assertThat(
+            jdbcTemplate.queryForList(
+                "SELECT amount FROM expense_splits WHERE expense_id = ? ORDER BY amount",
+                Long::class.java,
+                expense["id"],
+            ),
+        ).containsExactly(40000L, 40000L, 40000L)
+
+        // The response links the expense to its template, and the creation is audited as Kofi's
+        mockMvc.get("/api/v1/groups/${group.id}/expenses/${expense["id"]}") { header("Authorization", ama.bearer) }.andExpect {
+            status { isOk() }
+            jsonPath("$.recurringExpenseId") { value(id.toString()) }
+        }
+        assertThat(
+            jdbcTemplate.queryForObject(
+                "SELECT actor_id FROM audit_logs WHERE resource_id = ? AND action = 'EXPENSE_CREATED'",
+                UUID::class.java,
+                expense["id"],
+            ),
+        ).isEqualTo(kofi.id)
+        assertThat(nextDue(id)).isEqualTo(due.plusMonths(1))
+        assertThat(status(id)).isEqualTo("ACTIVE")
+    }
+
+    @Test
+    fun `running again creates nothing more, even if the due date had not moved on`() {
+        val id = weekly(startDate = today)
+
+        job.run(today)
+        job.run(today)
+        assertThat(expenses(id)).hasSize(1)
+
+        // Had the due date stayed behind, the period is still created only once, deleted or not
+        jdbcTemplate.update("UPDATE expenses SET deleted_at = now() WHERE recurring_expense_id = ?", id)
+        jdbcTemplate.update("UPDATE recurring_expenses SET next_due_date = ? WHERE id = ?", today, id)
+        job.run(today)
+
+        assertThat(
+            jdbcTemplate.queryForObject("SELECT COUNT(*) FROM expenses WHERE recurring_expense_id = ?", Long::class.java, id),
+        ).isEqualTo(1)
+        assertThat(nextDue(id)).isEqualTo(today.plusDays(7))
+    }
+
+    @Test
+    fun `a template the job missed catches up on every period it missed`() {
+        val start = today.minusDays(21)
+        val id = weekly(startDate = start)
+
+        job.run(today)
+
+        val periods = listOf(start, start.plusDays(7), start.plusDays(14), today).map { it.toString() }
+        assertThat(expenses(id).map { it["occurrence_date"].toString() }).containsExactlyElementsOf(periods)
+        assertThat(expenses(id).map { it["expense_date"].toString() }).containsExactlyElementsOf(periods)
+        assertThat(nextDue(id)).isEqualTo(today.plusDays(7))
+    }
+
+    @Test
+    fun `a template ends after its last period`() {
+        val id = weekly(startDate = today.minusDays(7), endDate = today.plusDays(3))
+
+        job.run(today)
+
+        assertThat(expenses(id)).hasSize(2)
+        assertThat(status(id)).isEqualTo("ENDED")
+        assertThat(nextDue(id)).isNull()
+        assertThat(
+            jdbcTemplate.queryForObject(
+                "SELECT actor_id FROM audit_logs WHERE resource_id = ? AND action = 'RECURRING_EXPENSE_ENDED'",
+                UUID::class.java,
+                id,
+            ),
+        ).isEqualTo(kofi.id)
+    }
+
+    @Test
+    fun `paused, ended and not yet due templates create nothing`() {
+        val later = weekly(startDate = today.plusDays(1))
+        val paused = weekly(startDate = today)
+        val ended = weekly(startDate = today)
+        jdbcTemplate.update("UPDATE recurring_expenses SET status = 'PAUSED', next_due_date = NULL WHERE id = ?", paused)
+        jdbcTemplate.update("UPDATE recurring_expenses SET status = 'ENDED', next_due_date = NULL WHERE id = ?", ended)
+
+        job.run(today)
+
+        listOf(later, paused, ended).forEach { assertThat(expenses(it)).isEmpty() }
+        assertThat(nextDue(later)).isEqualTo(today.plusDays(1))
+    }
+
+    @Test
+    fun `a template whose participant has left is paused, its creator told, and other groups go on`() {
+        val id = weekly(startDate = today)
+        leave(group.id, yaw)
+
+        // Another group's rent is due the same day
+        val esi = createUser("Esi")
+        val other = createGroup(esi, kofi)
+        groups += other.id
+        val otherId = weekly(startDate = today, groupId = other.id, payer = esi, splits = listOf(esi, kofi))
+
+        job.run(today)
+
+        assertThat(expenses(id)).isEmpty()
+        assertThat(status(id)).isEqualTo("PAUSED")
+        assertThat(nextDue(id)).isNull()
+        assertThat(reason(id)).contains("not an active member")
+        assertThat(pausedNotices(id)).containsExactly(kofi.id)
+        assertThat(
+            jdbcTemplate.queryForObject(
+                "SELECT actor_id FROM audit_logs WHERE resource_id = ? AND action = 'RECURRING_EXPENSE_PAUSED'",
+                UUID::class.java,
+                id,
+            ),
+        ).isEqualTo(kofi.id)
+
+        assertThat(expenses(otherId)).hasSize(1)
+        assertThat(status(otherId)).isEqualTo("ACTIVE")
+    }
+
+    @Test
+    fun `a template whose creator has left is paused and the admins are told`() {
+        val id = weekly(startDate = today, splits = listOf(ama, yaw))
+        leave(group.id, kofi)
+
+        job.run(today)
+
+        assertThat(expenses(id)).isEmpty()
+        assertThat(status(id)).isEqualTo("PAUSED")
+        assertThat(reason(id)).contains("set up this recurring expense has left")
+        assertThat(pausedNotices(id)).containsExactly(ama.id)
+    }
+
+    @Test
+    fun `a template in an archived group is paused`() {
+        val id = weekly(startDate = today)
+        jdbcTemplate.update("UPDATE groups SET status = 'ARCHIVED' WHERE id = ?", group.id)
+
+        job.run(today)
+
+        assertThat(expenses(id)).isEmpty()
+        assertThat(status(id)).isEqualTo("PAUSED")
+        assertThat(reason(id)).contains("archived")
+    }
+
+    @Test
+    fun `when exchange rates are unavailable the template stays due and is tried again next run`() {
+        val id = weekly(startDate = today, currency = "EUR")
+        whenever(exchangeRateService.getRateOn(eq("EUR"), eq("USD"), any()))
+            .thenThrow(ServiceUnavailableException(message = "Provider service not available"))
+
+        job.run(today)
+
+        assertThat(expenses(id)).isEmpty()
+        assertThat(status(id)).isEqualTo("ACTIVE")
+        assertThat(nextDue(id)).isEqualTo(today)
+        assertThat(pausedNotices(id)).isEmpty()
+    }
+
+    private fun weekly(
+        startDate: LocalDate,
+        endDate: LocalDate? = null,
+        groupId: UUID = group.id,
+        payer: TestUser = ama,
+        splits: List<TestUser> = listOf(ama, kofi, yaw),
+        currency: String = "USD",
+    ): UUID =
+        template(
+            nextDue = startDate,
+            startDate = startDate,
+            dayOfMonth = null,
+            endDate = endDate,
+            groupId = groupId,
+            payer = payer,
+            splits = splits,
+            currency = currency,
+        )
+
+    private fun template(
+        nextDue: LocalDate,
+        startDate: LocalDate,
+        dayOfMonth: Int?,
+        endDate: LocalDate? = null,
+        groupId: UUID = group.id,
+        payer: TestUser = ama,
+        splits: List<TestUser> = listOf(ama, kofi, yaw),
+        currency: String = "USD",
+    ): UUID {
+        val id = UUID.randomUUID()
+        jdbcTemplate.update(
+            """
+            INSERT INTO recurring_expenses
+                (id, group_id, created_by, title, amount, currency, split_type, each_paid_own_share,
+                 frequency, day_of_month, start_date, end_date, next_due_date)
+            VALUES (?, ?, ?, 'Rent', 120000, ?, 'EQUAL', false, ?, ?, ?, ?, ?)
+            """.trimIndent(),
+            id,
+            groupId,
+            kofi.id,
+            currency,
+            if (dayOfMonth == null) "WEEKLY" else "MONTHLY",
+            dayOfMonth,
+            startDate,
+            endDate,
+            nextDue,
+        )
+        jdbcTemplate.update(
+            "INSERT INTO recurring_expense_payers (recurring_expense_id, position, user_id) VALUES (?, 0, ?)",
+            id,
+            payer.id,
+        )
+        splits.forEachIndexed { position, user ->
+            jdbcTemplate.update(
+                "INSERT INTO recurring_expense_splits (recurring_expense_id, position, user_id) VALUES (?, ?, ?)",
+                id,
+                position,
+                user.id,
+            )
+        }
+        return id
+    }
+
+    private fun leave(
+        groupId: UUID,
+        user: TestUser,
+    ) {
+        jdbcTemplate.update(
+            "UPDATE group_members SET status = 'LEFT', left_at = joined_at WHERE group_id = ? AND user_id = ?",
+            groupId,
+            user.id,
+        )
+    }
+
+    private fun expenses(template: UUID): List<Map<String, Any?>> =
+        jdbcTemplate.queryForList(
+            "SELECT * FROM expenses WHERE recurring_expense_id = ? AND deleted_at IS NULL ORDER BY occurrence_date",
+            template,
+        )
+
+    private fun status(id: UUID): String =
+        jdbcTemplate.queryForObject("SELECT status FROM recurring_expenses WHERE id = ?", String::class.java, id)!!
+
+    private fun nextDue(id: UUID): LocalDate? =
+        jdbcTemplate.queryForObject("SELECT next_due_date FROM recurring_expenses WHERE id = ?", LocalDate::class.java, id)
+
+    private fun reason(id: UUID): String =
+        jdbcTemplate.queryForObject("SELECT paused_reason FROM recurring_expenses WHERE id = ?", String::class.java, id)!!
+
+    private fun pausedNotices(id: UUID): List<UUID?> =
+        jdbcTemplate.queryForList(
+            "SELECT user_id FROM notifications WHERE resource_id = ? AND type = 'RECURRING_EXPENSE_PAUSED'",
+            UUID::class.java,
+            id,
+        )
+}

@@ -21,6 +21,16 @@ data class ExpenseRateKey(
 }
 
 interface ExpenseRepository : JpaRepository<Expense, UUID> {
+    /** Whether a recurring expense has created its expense for [date], deleted or not (FS-067). */
+    @Query(
+        value = "SELECT EXISTS (SELECT 1 FROM expenses WHERE recurring_expense_id = :id AND occurrence_date = :date)",
+        nativeQuery = true,
+    )
+    fun existsOccurrence(
+        @Param("id") recurringExpenseId: UUID,
+        @Param("date") date: LocalDate,
+    ): Boolean
+
     /** Who added an expense, read before the group lock to check who may change its receipt. */
     @Query("SELECT e.createdBy.id FROM Expense e WHERE e.id = :id AND e.group.id = :groupId")
     fun findCreatedById(

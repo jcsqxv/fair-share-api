@@ -14,4 +14,5 @@ enum class NotificationType {
     BALANCE_REMINDER,
     GROUP_ARCHIVED,
     GROUP_REACTIVATED,
+    RECURRING_EXPENSE_PAUSED,
 }
