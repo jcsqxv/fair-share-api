@@ -1,0 +1,107 @@
+# Running FairShare with Docker
+
+The API ships as one image that runs on any host with environment variables
+(FS-061). It is built from source, runs on a Java 25 JRE as a non-root user
+(uid 10001), and uses the `prod` profile.
+
+## Local stack
+
+`compose.yaml` starts what the `dev` profile expects, reachable only from this
+machine:
+
+| Service  | Address                 | Notes                                                                   |
+|----------|-------------------------|-------------------------------------------------------------------------|
+| Postgres | `localhost:5432`        | database `fair_share_db`, user `postgres`, any password                 |
+| Keycloak | `http://localhost:8080` | realm `fairshare-dev` from `docker/keycloak`; admin console `admin`/`admin` |
+| S3       | `http://localhost:4566` | LocalStack 3, bucket `fair-share-dev`                                   |
+| Mail     | `localhost:1025`        | Mailpit; read the mail at `http://localhost:8025`                       |
+
+```bash
+docker compose up -d
+SPRING_PROFILES_ACTIVE=dev S3_ENDPOINT=http://localhost:4566 ./gradlew bootRun
+```
+
+The realm has the public client `fairshare-api` and a verified user `dev`
+with the password `dev-password`, for this stack only. To get a token:
+
+```bash
+curl -s http://localhost:8080/realms/fairshare-dev/protocol/openid-connect/token \
+  -d grant_type=password -d client_id=fairshare-api \
+  -d username=dev -d password=dev-password | jq -r .access_token
+```
+
+Signing up in the realm sends the verification email to Mailpit. The realm
+has no Google login; add an identity provider in the admin console if needed.
+
+To run the image itself against the stack, in the `prod` profile on port 8186:
+
+```bash
+docker compose --profile app up -d --build
+```
+
+Image links in responses then point at `localstack:4566`, which only the
+containers can reach. `docker compose down -v` removes the stack and its data.
+
+## Production
+
+Build the image with `docker build -t fair-share-api .`. It reads everything
+from the environment. If a required variable is missing, it stops at once
+with `Could not resolve placeholder '<NAME>'`.
+
+### Required
+
+| Variable                   | What it is                                                                 |
+|----------------------------|----------------------------------------------------------------------------|
+| `DB_URL`                   | JDBC URL, e.g. `jdbc:postgresql://db:5432/fair_share_db`                   |
+| `DB_USERNAME`              | Database user                                                              |
+| `DB_PASSWORD`              | Database password                                                          |
+| `KEYCLOAK_ISSUER_URI`      | The realm's issuer, as tokens name it                                      |
+| `S3_BUCKET`                | Bucket for avatars, receipts and payment proofs                            |
+| `S3_REGION`                | The bucket's region                                                        |
+| `SES_REGION`               | Region for sending email through SES                                       |
+| `EMAIL_FROM`               | Sender, e.g. `FairShare <no-reply@example.com>`; verified in SES           |
+| `EMAIL_UNSUBSCRIBE_SECRET` | 32+ random characters; signs the unsubscribe links in emails               |
+| `FRONTEND_URL`             | The app's URL, used in email and invite links                              |
+| `API_URL`                  | This API's public URL, used for one-click unsubscribe                      |
+
+### Optional
+
+| Variable                                          | Default            | What it is                                                                                                  |
+|---------------------------------------------------|--------------------|-------------------------------------------------------------------------------------------------------------|
+| `PORT`                                            | `8186`             | HTTP port                                                                                                   |
+| `S3_ACCESS_KEY`, `S3_SECRET_KEY`                  | empty              | Static keys. Leave both empty to use AWS's own credential chain: `AWS_*` env keys, or the host's role       |
+| `EMAIL_PROVIDER`                                  | `ses`              | `ses`, `smtp` or `log`                                                                                      |
+| `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD` | —          | SMTP server, only for `EMAIL_PROVIDER=smtp`                                                                 |
+| `CORS_ALLOWED_ORIGINS`                            | `FRONTEND_URL`     | Comma-separated origins a browser app may call the API from                                                 |
+| `TRUSTED_PROXIES`                                 | private addresses  | Regular expression of the proxies whose `X-Forwarded-*` headers are believed; see below                     |
+| `RATE_LIMIT_ENABLED`, `RATE_LIMIT_IP_PER_MINUTE`, `RATE_LIMIT_USER_PER_MINUTE`, `RATE_LIMIT_JOIN_PER_HOUR` | `true`, 300, 120, 10 | Request limits; each instance keeps its own counts |
+| `EXCHANGE_RATE_API_URL`                           | Frankfurter        | Exchange-rate source                                                                                        |
+| `BALANCE_REMINDER_CRON`, `RECURRING_EXPENSES_CRON`, `EMAIL_OUTBOX_CRON`, `IDEMPOTENCY_CLEANUP_CRON` | see `application.properties` | Job schedules |
+
+### Behind a proxy
+
+The client's address, used for the per-address rate limit and the audit log,
+comes from `X-Forwarded-For` only when the request arrives from a trusted
+proxy. By default that is any private, loopback or carrier-grade NAT address
+(10/8, 172.16/12, 192.168/16, 127/8, 169.254/16, 100.64/10), which covers most
+load balancers in a private network. If your proxy has a public address, set
+`TRUSTED_PROXIES` to a regular expression matching it. An empty value trusts
+every client, so don't use one.
+
+### Health and shutdown
+
+- `/actuator/health/liveness` and `/actuator/health/readiness` are public
+  probes. `/actuator/health` shows only the status. No other Actuator
+  endpoint is exposed.
+- On `SIGTERM` the API stops taking requests and waits up to 30 seconds for
+  those in flight. Give the host's stop timeout a little more than that.
+- Logs are JSON lines on stdout, in Elastic Common Schema.
+- Memory is sized from the container's limit (75% for the heap).
+
+### Not covered yet
+
+- **More than one instance:** the rate limits need a shared store (FS-059).
+  The scheduled jobs already take a ShedLock lock.
+- **Publishing the image** waits until a host is chosen.
+- **Keycloak accounts** of deleted users stay in Keycloak. An operator
+  removes them if wanted (FS-055).
