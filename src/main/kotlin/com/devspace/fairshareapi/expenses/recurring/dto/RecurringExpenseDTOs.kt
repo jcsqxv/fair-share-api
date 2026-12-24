@@ -7,7 +7,9 @@ import com.devspace.fairshareapi.expenses.dto.ExpenseSplitRequestDTO
 import com.devspace.fairshareapi.expenses.recurring.domain.Frequency
 import com.devspace.fairshareapi.expenses.recurring.domain.RecurringExpense
 import com.devspace.fairshareapi.expenses.recurring.domain.RecurringExpenseStatus
+import com.devspace.fairshareapi.shared.openapi.MINOR_UNITS
 import com.devspace.fairshareapi.users.dto.UserSummaryDTO
+import io.swagger.v3.oas.annotations.media.Schema
 import jakarta.validation.Valid
 import jakarta.validation.constraints.Max
 import jakarta.validation.constraints.Min
@@ -31,6 +33,7 @@ data class RecurringExpenseRequest(
     val title: String,
     @field:Min(value = 1, message = "Amount must be greater than 0.")
     @field:Max(value = ExpenseRequest.MAX_AMOUNT, message = "Amount cannot exceed 1,000,000,000,000 minor units.")
+    @field:Schema(description = MINOR_UNITS)
     val amount: Long,
     @field:Pattern(regexp = "^[A-Za-z]{3}$", message = "Currency must be a 3-letter code.")
     val currency: String? = null,
@@ -88,6 +91,7 @@ fun RecurringExpense.toExpenseRequest(date: LocalDate) =
 
 data class RecurringExpensePartDTO(
     val user: UserSummaryDTO,
+    @field:Schema(description = MINOR_UNITS)
     val amount: Long?,
 )
 
@@ -97,6 +101,7 @@ data class RecurringExpenseDTO(
     val createdBy: UserSummaryDTO,
     val title: String,
     /** In minor units of [currency]; converted into the group's currency when each expense is created. */
+    @field:Schema(description = MINOR_UNITS)
     val amount: Long,
     val currency: String,
     val splitType: SplitType,

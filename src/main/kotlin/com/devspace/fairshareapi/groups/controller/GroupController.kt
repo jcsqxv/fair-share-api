@@ -8,6 +8,7 @@ import com.devspace.fairshareapi.groups.dto.UpdateGroupRequest
 import com.devspace.fairshareapi.groups.dto.UpdateMemberRoleRequest
 import com.devspace.fairshareapi.groups.service.GroupService
 import jakarta.validation.Valid
+import org.springdoc.core.annotations.ParameterObject
 import org.springframework.data.domain.Page
 import org.springframework.data.domain.Pageable
 import org.springframework.data.web.PageableDefault
@@ -37,7 +38,7 @@ class GroupController(
     /** Paged with `page` and `size` (default 20, at most 100); always ordered by most recent activity, so `sort` is refused. */
     @GetMapping
     fun getGroups(
-        @PageableDefault(size = 20) pageable: Pageable,
+        @ParameterObject @PageableDefault(size = 20) pageable: Pageable,
     ): Page<GroupSummaryDTO> = groupService.getGroups(pageable)
 
     @GetMapping("/{groupId}")

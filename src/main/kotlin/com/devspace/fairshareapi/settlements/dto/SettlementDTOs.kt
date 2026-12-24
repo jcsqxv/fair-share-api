@@ -4,9 +4,11 @@ import com.devspace.fairshareapi.expenses.dto.ExpenseRequest
 import com.devspace.fairshareapi.settlements.domain.ProofType
 import com.devspace.fairshareapi.settlements.domain.Settlement
 import com.devspace.fairshareapi.settlements.domain.SettlementStatus
+import com.devspace.fairshareapi.shared.openapi.MINOR_UNITS
 import com.devspace.fairshareapi.shared.storage.ImageUrls
 import com.devspace.fairshareapi.users.domain.User
 import com.devspace.fairshareapi.users.dto.UserSummaryDTO
+import io.swagger.v3.oas.annotations.media.Schema
 import jakarta.validation.constraints.Max
 import jakarta.validation.constraints.Min
 import jakarta.validation.constraints.NotBlank
@@ -39,6 +41,7 @@ data class SettlementRequest(
     val recipientId: UUID,
     @field:Min(value = 1, message = "Amount must be greater than 0.")
     @field:Max(value = ExpenseRequest.MAX_AMOUNT, message = "Amount cannot exceed 1,000,000,000,000 minor units.")
+    @field:Schema(description = MINOR_UNITS)
     val amount: Long,
     @field:Size(max = 200, message = "Payment reference cannot exceed 200 characters.")
     val proofReference: String? = null,
@@ -54,6 +57,7 @@ data class SettlementDTO(
     val groupId: UUID,
     val payer: UserSummaryDTO,
     val recipient: UserSummaryDTO,
+    @field:Schema(description = MINOR_UNITS)
     val amount: Long,
     val currency: String,
     val status: SettlementStatus,

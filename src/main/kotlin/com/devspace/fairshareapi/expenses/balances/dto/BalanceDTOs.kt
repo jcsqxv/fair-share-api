@@ -1,5 +1,7 @@
 package com.devspace.fairshareapi.expenses.balances.dto
 
+import com.devspace.fairshareapi.shared.openapi.MINOR_UNITS
+import io.swagger.v3.oas.annotations.media.Schema
 import java.util.UUID
 
 /**
@@ -9,7 +11,9 @@ import java.util.UUID
 data class BalanceSummaryDTO(
     val groupId: UUID,
     val currency: String,
+    @field:Schema(description = MINOR_UNITS)
     val totalOwed: Long,
+    @field:Schema(description = MINOR_UNITS)
     val totalOwing: Long,
     val raw: List<RawBalanceDTO> = emptyList(),
     val simplified: List<SimplifiedPaymentDTO> = emptyList(),
@@ -21,6 +25,7 @@ data class RawBalanceDTO(
     val fromDisplayName: String,
     val toUserId: UUID,
     val toDisplayName: String,
+    @field:Schema(description = MINOR_UNITS)
     val amount: Long,
 )
 
@@ -33,6 +38,7 @@ data class SimplifiedPaymentDTO(
     val payerDisplayName: String,
     val recipientUserId: UUID,
     val recipientDisplayName: String,
+    @field:Schema(description = MINOR_UNITS)
     val amount: Long,
 )
 
@@ -43,6 +49,7 @@ data class SimplifiedPaymentDTO(
 data class BilateralBalanceDTO(
     val fromUserId: UUID,
     val toUserId: UUID,
+    @field:Schema(description = MINOR_UNITS)
     val amount: Long,
     val currency: String,
 )

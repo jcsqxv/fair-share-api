@@ -34,8 +34,8 @@ dependencies {
     implementation("org.springframework.boot:spring-boot-starter-mail")
     implementation("org.springframework.boot:spring-boot-starter-websocket")
 
-    // --- API description (served only when springdoc.api-docs.enabled=true, i.e. the dev profile) ---
-    implementation("org.springdoc:springdoc-openapi-starter-webmvc-api:3.3.0")
+    // --- API description and Swagger UI (served only in the dev profile) ---
+    implementation("org.springdoc:springdoc-openapi-starter-webmvc-ui:3.3.0")
     implementation("org.springframework.boot:spring-boot-starter-data-jpa")
     implementation("org.springframework.boot:spring-boot-starter-actuator")
     implementation("org.springframework.boot:spring-boot-starter-cache")
@@ -102,6 +102,8 @@ tasks.withType<Test> {
     // contexts, which costs more than it saves. Within one JVM, Spring reuses
     // cached contexts across test classes.
     maxParallelForks = 1
+    // ApiDocsIntegrationTest compares the API with this file, so a change to it must rerun the tests
+    inputs.file("docs/api/openapi.json").withPathSensitivity(PathSensitivity.RELATIVE)
     finalizedBy(tasks.jacocoTestReport)
 }
 

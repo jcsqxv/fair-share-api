@@ -1,0 +1,91 @@
+package com.devspace.fairshareapi.shared.openapi
+
+import com.devspace.fairshareapi.shared.security.ApiSecurityTestBase
+import org.assertj.core.api.Assertions.assertThat
+import org.junit.jupiter.api.Test
+import org.springframework.test.context.TestPropertySource
+import org.springframework.test.web.servlet.get
+import tools.jackson.databind.JsonNode
+import tools.jackson.databind.SerializationFeature
+import tools.jackson.databind.json.JsonMapper
+import java.nio.file.Files
+import java.nio.file.Path
+
+/**
+ * The API description, as the dev profile serves it (FS-060), and the committed contract in
+ * docs/api/openapi.json, which must match the real endpoints. After changing the API, update it with
+ * `UPDATE_OPENAPI=true ./gradlew test --tests '*ApiDocsIntegrationTest'` and commit the file.
+ */
+@TestPropertySource(properties = ["springdoc.api-docs.enabled=true", "springdoc.swagger-ui.enabled=true"])
+class ApiDocsIntegrationTest : ApiSecurityTestBase() {
+    private val mapper = JsonMapper.builder().enable(SerializationFeature.INDENT_OUTPUT).build()
+
+    @Test
+    fun `the description and Swagger UI are served without a login`() {
+        mockMvc.get("/swagger-ui/index.html").andExpect { status { isOk() } }
+
+        val doc = apiDocs()
+        assertThat(doc.at("/components/securitySchemes/bearerAuth/scheme").asString()).isEqualTo("bearer")
+        assertThat(doc.at("/components/securitySchemes/bearerAuth/bearerFormat").asString()).isEqualTo("JWT")
+        assertThat(doc.at("/security/0").has("bearerAuth")).isTrue()
+    }
+
+    @Test
+    fun `public endpoints need no token`() {
+        assertThat(apiDocs().at("/paths/~1api~1v1~1email~1unsubscribe/post/security").isEmpty).isTrue()
+    }
+
+    @Test
+    fun `errors share one body, and the common statuses are described`() {
+        val doc = apiDocs()
+        assertThat(doc.at("/components/schemas/ErrorResponse/properties/error/\$ref").asString())
+            .isEqualTo("#/components/schemas/ErrorBody")
+        val responses = doc.at("/paths/~1api~1v1~1groups/get/responses")
+        listOf("400", "401", "429").forEach {
+            assertThat(responses.at("/$it/content/application~1json/schema/\$ref").asString())
+                .`as`(it)
+                .isEqualTo("#/components/schemas/ErrorResponse")
+        }
+        assertThat(responses.at("/429/description").asString()).contains("RATE_LIMITED", "Retry-After")
+    }
+
+    @Test
+    fun `paging is shown as page, size and sort parameters`() {
+        val node = apiDocs().at("/paths/~1api~1v1~1groups/get/parameters")
+        val params = (0 until node.size()).map { node.get(it).get("name").asString() }
+
+        assertThat(params).contains("page", "size", "sort").doesNotContain("pageable")
+    }
+
+    @Test
+    fun `money fields say they are in minor units`() {
+        val amount = apiDocs().at("/components/schemas/ExpenseRequest/properties/amount")
+
+        assertThat(amount.get("description").asString()).contains("minor units")
+        assertThat(amount.get("format").asString()).isEqualTo("int64")
+    }
+
+    @Test
+    fun `the committed contract matches the endpoints`() {
+        val actual = apiDocs()
+        val file = Path.of("docs/api/openapi.json")
+        if (System.getenv("UPDATE_OPENAPI") == "true") {
+            Files.createDirectories(file.parent)
+            Files.writeString(file, mapper.writeValueAsString(actual) + "\n")
+        }
+        assertThat(Files.exists(file)).`as`("docs/api/openapi.json is missing; see this class's KDoc").isTrue()
+        assertThat(mapper.readTree(Files.readString(file)))
+            .`as`(
+                "docs/api/openapi.json is out of date: run UPDATE_OPENAPI=true ./gradlew test --tests '*ApiDocsIntegrationTest' and commit it",
+            ).isEqualTo(actual)
+    }
+
+    private fun apiDocs(): JsonNode =
+        mapper.readTree(
+            mockMvc
+                .get("/v3/api-docs")
+                .andExpect { status { isOk() } }
+                .andReturn()
+                .response.contentAsString,
+        )
+}

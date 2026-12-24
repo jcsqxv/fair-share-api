@@ -12,7 +12,7 @@ import org.springframework.test.web.servlet.get
 import java.io.File
 import java.util.Properties
 
-/** The OpenAPI description is off unless the dev profile enables it, and never public. */
+/** The OpenAPI description and Swagger UI are off unless the dev profile enables them; there they need no token (FS-060). */
 class ApiDocsExposureTest {
     private fun mainProperties(name: String) = Properties().apply { File("src/main/resources/$name").reader().use { load(it) } }
 
@@ -23,6 +23,9 @@ class ApiDocsExposureTest {
         assertEquals("false", mainProperties("application.properties").getProperty("springdoc.api-docs.enabled"))
         assertNull(mainProperties("application-prod.properties").getProperty("springdoc.api-docs.enabled"))
         assertEquals("true", mainProperties("application-dev.properties").getProperty("springdoc.api-docs.enabled"))
+        assertEquals("false", mainProperties("application.properties").getProperty("springdoc.swagger-ui.enabled"))
+        assertNull(mainProperties("application-prod.properties").getProperty("springdoc.swagger-ui.enabled"))
+        assertEquals("true", mainProperties("application-dev.properties").getProperty("springdoc.swagger-ui.enabled"))
     }
 
     @Nested
@@ -42,11 +45,12 @@ class ApiDocsExposureTest {
     }
 
     @Nested
-    @TestPropertySource(properties = ["springdoc.api-docs.enabled=true"])
+    // The same settings as ApiDocsIntegrationTest, so both share one context
+    @TestPropertySource(properties = ["springdoc.api-docs.enabled=true", "springdoc.swagger-ui.enabled=true"])
     inner class WhenEnabled : ApiSecurityTestBase() {
         @Test
-        fun `api docs require a token`() {
-            mockMvc.get("/v3/api-docs").andExpect { status { isUnauthorized() } }
+        fun `api docs need no token where they are on`() {
+            mockMvc.get("/v3/api-docs").andExpect { status { isOk() } }
         }
 
         @Test

@@ -3,6 +3,7 @@ package com.devspace.fairshareapi.audit.controller
 import com.devspace.fairshareapi.audit.domain.AuditResourceType
 import com.devspace.fairshareapi.audit.dto.AuditLogDTO
 import com.devspace.fairshareapi.audit.service.GroupAuditLogService
+import org.springdoc.core.annotations.ParameterObject
 import org.springframework.data.domain.Page
 import org.springframework.data.domain.Pageable
 import org.springframework.data.domain.Sort
@@ -23,6 +24,6 @@ class AuditLogController(
     fun getAuditLogs(
         @PathVariable groupId: UUID,
         @RequestParam(required = false) resourceType: AuditResourceType?,
-        @PageableDefault(size = 20, sort = ["timestamp"], direction = Sort.Direction.DESC) pageable: Pageable,
+        @ParameterObject @PageableDefault(size = 20, sort = ["timestamp"], direction = Sort.Direction.DESC) pageable: Pageable,
     ): Page<AuditLogDTO> = groupAuditLogService.getAuditLogs(groupId, resourceType, pageable)
 }
