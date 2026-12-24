@@ -123,7 +123,7 @@ class BalanceReminderJobIntegrationTest : ApiSecurityTestBase() {
         transactionTemplate.executeWithoutResult {
             doThrow(IllegalStateException("Boom"))
                 .whenever(notificationService)
-                .notify(argThat { contains(kofi.id) }, any(), any(), any(), any(), any(), any(), any())
+                .notify(argThat { contains(kofi.id) }, any(), any(), any(), any(), any())
         }
 
         job.run(now)

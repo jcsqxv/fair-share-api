@@ -103,7 +103,6 @@ class RecurringOccurrenceService(
             groupId = template.groupId,
             resourceType = ResourceType.RECURRING_EXPENSE,
             resourceId = template.id,
-            email = true,
         )
     }
 

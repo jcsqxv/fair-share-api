@@ -253,8 +253,6 @@ class GroupService(
             groupId = groupId,
             resourceType = ResourceType.GROUP,
             resourceId = groupId,
-            inApp = false,
-            email = true,
         )
     }
 
@@ -304,7 +302,6 @@ class GroupService(
             groupId = groupId,
             resourceType = ResourceType.GROUP,
             resourceId = groupId,
-            email = true,
         )
     }
 
@@ -340,7 +337,6 @@ class GroupService(
             groupId = groupId,
             resourceType = ResourceType.GROUP,
             resourceId = groupId,
-            email = true,
         )
     }
 

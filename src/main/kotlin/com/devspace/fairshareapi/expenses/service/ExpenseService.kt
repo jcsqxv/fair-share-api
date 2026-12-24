@@ -263,7 +263,6 @@ class ExpenseService(
                 groupId = groupId,
                 resourceType = ResourceType.EXPENSE,
                 resourceId = expense.id,
-                email = true,
             )
         }
 
@@ -478,7 +477,6 @@ class ExpenseService(
             groupId = expense.group.id,
             resourceType = ResourceType.EXPENSE,
             resourceId = expense.id,
-            email = true,
         )
     }
 
@@ -561,7 +559,6 @@ class ExpenseService(
                 groupId = groupId,
                 resourceType = ResourceType.EXPENSE,
                 resourceId = expense.id,
-                email = true,
             )
         }
     }

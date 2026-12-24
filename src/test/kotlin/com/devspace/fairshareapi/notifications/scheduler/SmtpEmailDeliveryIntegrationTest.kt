@@ -97,8 +97,6 @@ class SmtpEmailDeliveryIntegrationTest : ApiSecurityTestBase() {
                         group.id,
                         resourceType,
                         resourceId,
-                        inApp = false,
-                        email = true,
                     )
                 }
                 message

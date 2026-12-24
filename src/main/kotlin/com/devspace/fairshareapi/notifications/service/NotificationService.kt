@@ -34,9 +34,9 @@ class NotificationService(
 ) {
     /**
      * Tells [userIds] about a change, with [message], in the transaction that makes the change: if it
-     * rolls back, nothing is sent. [inApp] saves one unread notification per person; [email] puts an
-     * email to each in the outbox, which a job sends once this commits, except to people who turned that
-     * kind of email off.
+     * rolls back, nothing is sent. The [type] decides the channels (FS-048): in the app, one unread
+     * notification per person; by email, one email each in the outbox, which a job sends once this
+     * commits, except to people who turned that kind of email off.
      */
     @Transactional(propagation = Propagation.MANDATORY)
     fun notify(
@@ -46,14 +46,12 @@ class NotificationService(
         groupId: UUID?,
         resourceType: ResourceType,
         resourceId: UUID,
-        inApp: Boolean = true,
-        email: Boolean = false,
     ) {
         val recipients = userIds.distinct()
         if (recipients.isEmpty()) return
         val text = message.fitted()
 
-        if (inApp) {
+        if (type.inApp) {
             notificationRepository.saveAll(
                 recipients.map { userId ->
                     Notification(
@@ -70,7 +68,7 @@ class NotificationService(
             )
         }
 
-        if (email) {
+        if (type.email) {
             val category = EmailCategory.of(type)
             val wanted = userRepository.findAllById(recipients).filter(category::isWantedBy).map { it.id }
             emailOutboxRepository.saveAll(
