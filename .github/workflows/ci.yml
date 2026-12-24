@@ -67,3 +67,42 @@ jobs:
         with:
           name: coverage-report
           path: "**/build/reports/jacoco/test/html/"
+
+  # Builds the image (FS-061) and checks it refuses to start without its settings. Publishing it waits
+  # until a host is chosen.
+  image:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v4
+
+      - name: Build image
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          load: true
+          push: false
+          tags: fair-share-api:ci
+          cache-from: type=gha
+          cache-to: ${{ github.event_name != 'pull_request' && 'type=gha,mode=max' || '' }}
+
+      - name: Fails fast without its settings
+        run: |
+          set +e
+          timeout 120 docker run --rm fair-share-api:ci > run.log 2>&1
+          status=$?
+          set -e
+          tail -n 20 run.log
+          if [ "$status" -eq 0 ] || [ "$status" -eq 124 ]; then
+            echo "::error::The image started, or hung, without its required settings (exit $status)"
+            exit 1
+          fi
+          grep -q "Could not resolve placeholder" run.log
+
+      - name: Runs as a non-root user
+        run: test "$(docker run --rm --entrypoint id fair-share-api:ci -u)" = "10001"

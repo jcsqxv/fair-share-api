@@ -1,0 +1,101 @@
+# Local development stack (FS-061). `docker compose up -d` starts what the dev profile expects:
+#   Postgres  localhost:5432   database fair_share_db, user postgres, any password
+#   Keycloak  localhost:8080   realm fairshare-dev imported from docker/keycloak; admin console admin/admin
+#   S3        localhost:4566   LocalStack, bucket fair-share-dev
+#   Mail      localhost:1025   Mailpit SMTP; read the mail at http://localhost:8025
+# Then run the API with `SPRING_PROFILES_ACTIVE=dev S3_ENDPOINT=http://localhost:4566 ./gradlew bootRun`.
+# `docker compose --profile app up -d --build` also runs the API image itself, in the prod profile, on 8186.
+# Every port is bound to 127.0.0.1, so only this machine can reach the stack, and every password here
+# is a throwaway for it.
+
+name: fairshare
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: fair_share_db
+      POSTGRES_USER: postgres
+      # No password for this local, loopback-only database: the dev profile's default one is accepted too
+      POSTGRES_HOST_AUTH_METHOD: trust
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d fair_share_db"]
+      interval: 5s
+      retries: 10
+
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.8.4
+    command: ["start-dev", "--import-realm"]
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: admin
+      # Tokens name this issuer whether they are fetched from the host or from another container
+      KC_HOSTNAME: http://localhost:8080
+      KC_HEALTH_ENABLED: "true"
+    ports:
+      - "127.0.0.1:8080:8080"
+    volumes:
+      - ./docker/keycloak:/opt/keycloak/data/import:ro
+
+  localstack:
+    # The version the tests use
+    image: localstack/localstack:3
+    environment:
+      SERVICES: s3
+    ports:
+      - "127.0.0.1:4566:4566"
+    volumes:
+      - ./docker/localstack/create-bucket.sh:/etc/localstack/init/ready.d/create-bucket.sh:ro
+
+  mailpit:
+    image: axllent/mailpit:v1.35.1
+    environment:
+      # Accept the prod profile's SMTP login from the app service
+      MP_SMTP_AUTH_ACCEPT_ANY: "1"
+      MP_SMTP_AUTH_ALLOW_INSECURE: "1"
+    ports:
+      - "127.0.0.1:1025:1025"
+      - "127.0.0.1:8025:8025"
+
+  # The API image in the prod profile, against this stack; only with --profile app
+  app:
+    profiles: ["app"]
+    build: .
+    depends_on:
+      postgres:
+        condition: service_healthy
+      keycloak:
+        condition: service_started
+      localstack:
+        condition: service_started
+    environment:
+      DB_URL: jdbc:postgresql://postgres:5432/fair_share_db
+      DB_USERNAME: postgres
+      DB_PASSWORD: ""
+      KEYCLOAK_ISSUER_URI: http://localhost:8080/realms/fairshare-dev
+      # The issuer above is checked in tokens; keys are fetched inside the network
+      SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_JWKSETURI: http://keycloak:8080/realms/fairshare-dev/protocol/openid-connect/certs
+      S3_BUCKET: fair-share-dev
+      S3_REGION: us-east-1
+      S3_ACCESS_KEY: test
+      S3_SECRET_KEY: test
+      AWS_S3_ENDPOINT: http://localstack:4566
+      SES_REGION: us-east-1
+      EMAIL_PROVIDER: smtp
+      EMAIL_FROM: FairShare <no-reply@fairshare.local>
+      MAIL_HOST: mailpit
+      MAIL_PORT: "1025"
+      MAIL_USERNAME: fairshare
+      MAIL_PASSWORD: fairshare
+      EMAIL_UNSUBSCRIBE_SECRET: compose-only-unsubscribe-secret-not-for-production
+      FRONTEND_URL: http://localhost:3000
+      API_URL: http://localhost:8186
+    ports:
+      - "127.0.0.1:8186:8186"
+
+volumes:
+  postgres-data:

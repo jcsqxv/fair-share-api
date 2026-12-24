@@ -4,6 +4,8 @@ import org.springframework.beans.factory.annotation.Value
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
 import software.amazon.awssdk.auth.credentials.AwsBasicCredentials
+import software.amazon.awssdk.auth.credentials.AwsCredentialsProvider
+import software.amazon.awssdk.auth.credentials.DefaultCredentialsProvider
 import software.amazon.awssdk.auth.credentials.StaticCredentialsProvider
 import software.amazon.awssdk.regions.Region
 import software.amazon.awssdk.services.s3.S3Client
@@ -26,9 +28,8 @@ class StorageConfig(
         S3Client
             .builder()
             .region(Region.of(s3Region))
-            .credentialsProvider(
-                StaticCredentialsProvider.create(createCredentials()),
-            ).apply { if (s3Endpoint != null) endpointOverride(URI.create(s3Endpoint)) }
+            .credentialsProvider(credentialsProvider())
+            .apply { if (s3Endpoint != null) endpointOverride(URI.create(s3Endpoint)) }
             .build()
 
     @Bean
@@ -36,14 +37,15 @@ class StorageConfig(
         S3Presigner
             .builder()
             .region(Region.of(s3Region))
-            .credentialsProvider(
-                StaticCredentialsProvider.create(createCredentials()),
-            ).apply { if (s3Endpoint != null) endpointOverride(URI.create(s3Endpoint)) }
+            .credentialsProvider(credentialsProvider())
+            .apply { if (s3Endpoint != null) endpointOverride(URI.create(s3Endpoint)) }
             .build()
 
-    private fun createCredentials(): AwsBasicCredentials =
-        AwsBasicCredentials.create(
-            s3AccessKey,
-            s3SecretKey,
-        )
+    /** Static keys when both are set (LocalStack, or a host without roles); otherwise AWS's own chain (FS-061). */
+    internal fun credentialsProvider(): AwsCredentialsProvider =
+        if (s3AccessKey.isNotBlank() && s3SecretKey.isNotBlank()) {
+            StaticCredentialsProvider.create(AwsBasicCredentials.create(s3AccessKey, s3SecretKey))
+        } else {
+            DefaultCredentialsProvider.builder().build()
+        }
 }
