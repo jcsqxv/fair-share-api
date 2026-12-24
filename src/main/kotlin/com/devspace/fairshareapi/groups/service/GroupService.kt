@@ -370,13 +370,20 @@ class GroupService(
     private fun validateAdminAccess(
         groupId: UUID,
         userId: UUID,
+    ) = internalRequireAdmin(groupId, userId, "Admin access required to modify group details.")
+
+    /** Refuses anyone who is not an active admin of the group, with [deniedMessage] for active members. */
+    internal fun internalRequireAdmin(
+        groupId: UUID,
+        userId: UUID,
+        deniedMessage: String,
     ) {
         val role =
             groupMemberRepository.findRoleByGroupIdAndUserIdAndStatus(groupId, userId, MemberStatus.ACTIVE)
                 ?: throw UnauthorizedException("You are not an active member of this group.")
 
         if (role != MemberRole.ADMIN) {
-            throw UnauthorizedException("Admin access required to modify group details.")
+            throw UnauthorizedException(deniedMessage)
         }
     }
 
