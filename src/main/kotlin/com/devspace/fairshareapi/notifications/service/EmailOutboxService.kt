@@ -1,5 +1,6 @@
 package com.devspace.fairshareapi.notifications.service
 
+import com.devspace.fairshareapi.notifications.domain.EmailCategory
 import com.devspace.fairshareapi.notifications.domain.EmailStatus
 import com.devspace.fairshareapi.notifications.repository.EmailOutboxRepository
 import com.devspace.fairshareapi.users.repository.UserRepository
@@ -32,9 +33,17 @@ class EmailOutboxService(
         val email = emailOutboxRepository.findById(id).orElse(null) ?: return
         if (email.status != EmailStatus.PENDING || email.nextAttemptAt.isAfter(now)) return
 
+        val user = userRepository.findById(email.userId).orElse(null)
+        // Turned off since it was queued
+        if (user != null && !EmailCategory.of(email.notificationType).isWantedBy(user)) {
+            email.status = EmailStatus.SKIPPED
+            emailOutboxRepository.save(email)
+            return
+        }
+
         email.attempts += 1
         try {
-            val address = userRepository.findById(email.userId).orElseThrow().email
+            val address = checkNotNull(user) { "User ${email.userId} not found" }.email
             emailSender.send(EmailMessage(to = address, subject = email.subject, body = email.body))
             email.status = EmailStatus.SENT
             email.sentAt = now

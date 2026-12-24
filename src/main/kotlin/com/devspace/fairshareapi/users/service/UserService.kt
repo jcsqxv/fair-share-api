@@ -49,7 +49,11 @@ class UserService(
     fun updateAccount(request: UpdateAccountRequest): UserDetailDTO {
         val user = getAuthenticatedUserWithIdentities()
 
-        val hasUpdates = listOf(request.displayName, request.defaultCurrency).any { it != null }
+        val hasUpdates =
+            listOf(request.displayName, request.defaultCurrency, request.activityEmails, request.reminderEmails).any {
+                it !=
+                    null
+            }
         if (!hasUpdates) {
             val providers = user.externalIdentities.map { it.providerName }.toSet()
             return UserDetailDTO(user, providers, imageUrls.avatar(user))
@@ -66,6 +70,8 @@ class UserService(
                 exchangeRateService.validateCurrencyCode(normalizedCurrencyCode)
                 defaultCurrency = normalizedCurrencyCode
             }
+            request.activityEmails?.let { activityEmails = it }
+            request.reminderEmails?.let { reminderEmails = it }
         }
 
         if (profileUpdated) {

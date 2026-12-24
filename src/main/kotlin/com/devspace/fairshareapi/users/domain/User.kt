@@ -29,6 +29,11 @@ class User(
     var defaultCurrency: String = "USD",
     @Column(length = 50)
     var profileLastUpdatedBy: String? = null,
+    // Which emails the person gets (FS-041); in-app notifications are unaffected
+    @Column(nullable = false)
+    var activityEmails: Boolean = true,
+    @Column(nullable = false)
+    var reminderEmails: Boolean = true,
     @OneToMany(mappedBy = "user", cascade = [CascadeType.ALL], orphanRemoval = true)
     val externalIdentities: MutableSet<ExternalIdentity> = mutableSetOf(),
     @CreatedDate

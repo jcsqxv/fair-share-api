@@ -1,5 +1,6 @@
 package com.devspace.fairshareapi.notifications.service
 
+import com.devspace.fairshareapi.notifications.domain.EmailCategory
 import com.devspace.fairshareapi.notifications.domain.EmailOutbox
 import com.devspace.fairshareapi.notifications.domain.Notification
 import com.devspace.fairshareapi.notifications.domain.NotificationType
@@ -12,6 +13,7 @@ import com.devspace.fairshareapi.notifications.repository.EmailOutboxRepository
 import com.devspace.fairshareapi.notifications.repository.NotificationRepository
 import com.devspace.fairshareapi.shared.exception.BadRequestException
 import com.devspace.fairshareapi.shared.exception.NotificationNotFoundException
+import com.devspace.fairshareapi.users.repository.UserRepository
 import com.devspace.fairshareapi.users.service.UserService
 import org.springframework.data.domain.Page
 import org.springframework.data.domain.PageRequest
@@ -28,11 +30,13 @@ class NotificationService(
     private val notificationRepository: NotificationRepository,
     private val emailOutboxRepository: EmailOutboxRepository,
     private val userService: UserService,
+    private val userRepository: UserRepository,
 ) {
     /**
      * Tells [userIds] about a change, with [message], in the transaction that makes the change: if it
      * rolls back, nothing is sent. [inApp] saves one unread notification per person; [email] puts an
-     * email to each in the outbox, which a job sends once this commits.
+     * email to each in the outbox, which a job sends once this commits, except to people who turned that
+     * kind of email off.
      */
     @Transactional(propagation = Propagation.MANDATORY)
     fun notify(
@@ -67,8 +71,10 @@ class NotificationService(
         }
 
         if (email) {
+            val category = EmailCategory.of(type)
+            val wanted = userRepository.findAllById(recipients).filter(category::isWantedBy).map { it.id }
             emailOutboxRepository.saveAll(
-                recipients.map { userId ->
+                wanted.map { userId ->
                     EmailOutbox(
                         userId = userId,
                         notificationType = type,
