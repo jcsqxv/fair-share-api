@@ -31,6 +31,7 @@ class IdentitySyncServiceTest {
                 userRepository = userRepository,
                 defaultProviderName = defaultProviderName,
                 externalIdentityRepository = externalIdentityRepository,
+                deletedIdentities = mock(),
             )
     }
 

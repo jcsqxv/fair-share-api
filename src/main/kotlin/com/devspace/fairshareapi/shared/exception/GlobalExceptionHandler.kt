@@ -189,6 +189,18 @@ class GlobalExceptionHandler : ResponseEntityExceptionHandler() {
             ),
         )
 
+    @ExceptionHandler(AccountDeletionBlockedException::class)
+    fun handleAccountDeletionBlocked(ex: AccountDeletionBlockedException): ResponseEntity<ErrorResponse> =
+        ResponseEntity.badRequest().body(
+            ErrorResponse(
+                ErrorBody(
+                    code = ex.code,
+                    message = ex.message ?: "Account deletion blocked",
+                    details = ex.blockers.map { ErrorDetail(field = it.groupId.toString(), message = it.reason) },
+                ),
+            ),
+        )
+
     @ExceptionHandler(SettlementExceedsBalanceException::class)
     fun handleSettlementExceedsBalance(ex: SettlementExceedsBalanceException): ResponseEntity<ErrorResponse> =
         ResponseEntity.badRequest().body(

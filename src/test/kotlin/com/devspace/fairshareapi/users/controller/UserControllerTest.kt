@@ -3,6 +3,7 @@ package com.devspace.fairshareapi.users.controller
 import com.devspace.fairshareapi.shared.exception.BusinessRuleException
 import com.devspace.fairshareapi.shared.exception.GlobalExceptionHandler
 import com.devspace.fairshareapi.users.dto.UserDetailDTO
+import com.devspace.fairshareapi.users.service.AccountDeletionService
 import com.devspace.fairshareapi.users.service.IdentitySyncService
 import com.devspace.fairshareapi.users.service.UserService
 import org.junit.jupiter.api.Test
@@ -37,6 +38,9 @@ class UserControllerTest {
 
     @MockitoBean
     lateinit var identitySyncService: IdentitySyncService
+
+    @MockitoBean
+    lateinit var accountDeletionService: AccountDeletionService
 
     @EnableWebSecurity
     class TestSecurityConfig {

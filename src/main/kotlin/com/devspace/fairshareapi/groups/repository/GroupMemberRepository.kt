@@ -57,4 +57,11 @@ interface GroupMemberRepository : JpaRepository<GroupMember, UUID> {
         userId: UUID,
         statuses: Collection<MemberStatus>,
     ): Boolean
+
+    /** The groups the person is an active member of, in id order, so their locks are always taken in the same order. */
+    @Query("SELECT m.group.id FROM GroupMember m WHERE m.user.id = :userId AND m.status = :status ORDER BY m.group.id")
+    fun findGroupIdsByUserIdAndStatus(
+        @Param("userId") userId: UUID,
+        @Param("status") status: MemberStatus,
+    ): List<UUID>
 }
