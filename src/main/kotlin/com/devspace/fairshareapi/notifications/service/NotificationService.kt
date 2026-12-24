@@ -1,10 +1,11 @@
 package com.devspace.fairshareapi.notifications.service
 
+import com.devspace.fairshareapi.notifications.domain.EmailOutbox
 import com.devspace.fairshareapi.notifications.domain.Notification
 import com.devspace.fairshareapi.notifications.domain.NotificationType
 import com.devspace.fairshareapi.notifications.domain.ResourceType
+import com.devspace.fairshareapi.notifications.repository.EmailOutboxRepository
 import com.devspace.fairshareapi.notifications.repository.NotificationRepository
-import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Propagation
 import org.springframework.transaction.annotation.Transactional
@@ -13,13 +14,12 @@ import java.util.UUID
 @Service
 class NotificationService(
     private val notificationRepository: NotificationRepository,
+    private val emailOutboxRepository: EmailOutboxRepository,
 ) {
-    private val logger = LoggerFactory.getLogger(this::class.java)
-
     /**
      * Tells [userIds] about a change, with [message], in the transaction that makes the change: if it
-     * rolls back, nothing is sent. [inApp] saves one unread notification per person; [email] also emails
-     * them.
+     * rolls back, nothing is sent. [inApp] saves one unread notification per person; [email] puts an
+     * email to each in the outbox, which a job sends once this commits.
      */
     @Transactional(propagation = Propagation.MANDATORY)
     fun notify(
@@ -54,8 +54,19 @@ class NotificationService(
         }
 
         if (email) {
-            // Stub until the email outbox exists
-            logger.info("Would email {} notification to {} people for resource {}", type, recipients.size, resourceId)
+            emailOutboxRepository.saveAll(
+                recipients.map { userId ->
+                    EmailOutbox(
+                        userId = userId,
+                        notificationType = type,
+                        subject = text.title,
+                        body = text.body ?: text.title,
+                        groupId = groupId,
+                        resourceType = resourceType,
+                        resourceId = resourceId,
+                    )
+                },
+            )
         }
     }
 }

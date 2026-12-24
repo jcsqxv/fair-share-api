@@ -10,6 +10,7 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.jdbc.core.JdbcTemplate
+import org.springframework.test.web.servlet.delete
 import org.springframework.test.web.servlet.post
 import org.springframework.transaction.IllegalTransactionStateException
 import org.springframework.transaction.support.TransactionTemplate
@@ -58,6 +59,46 @@ class NotificationServiceIntegrationTest : ApiSecurityTestBase() {
     }
 
     @Test
+    fun `an email to each recipient waits in the outbox, written with the notification`() {
+        transactionTemplate.executeWithoutResult { notifyBoth() }
+
+        val emails =
+            jdbcTemplate.queryForList(
+                "SELECT user_id, notification_type, subject, body, group_id, resource_id, status FROM email_outbox WHERE resource_id = ?",
+                resourceId,
+            )
+        assertThat(emails.map { it["user_id"] }).containsExactlyInAnyOrder(ama.id, kofi.id)
+        emails.forEach {
+            assertThat(it["notification_type"]).isEqualTo("EXPENSE_ADDED")
+            assertThat(it["subject"]).isEqualTo("Ama added Rent")
+            assertThat(it["body"]).isEqualTo("USD 1,200.00")
+            assertThat(it["group_id"]).isEqualTo(group.id)
+            assertThat(it["status"]).isEqualTo("PENDING")
+        }
+    }
+
+    @Test
+    fun `an email-only notice, such as a removal, saves no in-app notification`() {
+        mockMvc
+            .delete("/api/v1/groups/${group.id}/members/${kofi.id}") { header("Authorization", ama.bearer) }
+            .andExpect { status { isNoContent() } }
+
+        assertThat(
+            jdbcTemplate.queryForList(
+                "SELECT subject, body FROM email_outbox WHERE user_id = ? AND notification_type = 'MEMBER_REMOVED'",
+                kofi.id,
+            ),
+        ).containsExactly(mapOf("subject" to "You were removed from ${group.name}", "body" to "You were removed from ${group.name}"))
+        assertThat(
+            jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM notifications WHERE user_id = ? AND type = 'MEMBER_REMOVED'",
+                Long::class.java,
+                kofi.id,
+            ),
+        ).isZero()
+    }
+
+    @Test
     fun `a change that is rolled back leaves no notification`() {
         transactionTemplate.executeWithoutResult { status ->
             notifyBoth()
@@ -103,6 +144,12 @@ class NotificationServiceIntegrationTest : ApiSecurityTestBase() {
         )
     }
 
+    // Notifications and emails both
     private fun count(): Long =
-        jdbcTemplate.queryForObject("SELECT COUNT(*) FROM notifications WHERE resource_id = ?", Long::class.java, resourceId)!!
+        jdbcTemplate.queryForObject(
+            "SELECT (SELECT COUNT(*) FROM notifications WHERE resource_id = ?) + (SELECT COUNT(*) FROM email_outbox WHERE resource_id = ?)",
+            Long::class.java,
+            resourceId,
+            resourceId,
+        )!!
 }
