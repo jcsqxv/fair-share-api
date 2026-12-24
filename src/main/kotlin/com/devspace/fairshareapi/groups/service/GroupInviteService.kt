@@ -15,6 +15,10 @@ import com.devspace.fairshareapi.groups.dto.toDetailDTO
 import com.devspace.fairshareapi.groups.repository.GroupInviteRepository
 import com.devspace.fairshareapi.groups.repository.GroupMemberRepository
 import com.devspace.fairshareapi.groups.repository.GroupRepository
+import com.devspace.fairshareapi.notifications.domain.NotificationType
+import com.devspace.fairshareapi.notifications.domain.ResourceType
+import com.devspace.fairshareapi.notifications.service.NotificationService
+import com.devspace.fairshareapi.notifications.service.NotificationTexts
 import com.devspace.fairshareapi.shared.exception.GroupNotFoundException
 import com.devspace.fairshareapi.shared.exception.InvalidInviteException
 import com.devspace.fairshareapi.shared.exception.InviteNotFoundException
@@ -40,6 +44,7 @@ class GroupInviteService(
     private val auditLogService: AuditLogService,
     private val userService: UserService,
     private val imageUrls: ImageUrls,
+    private val notificationService: NotificationService,
     @Value($$"${app.frontend.url:http://localhost:3000}") private val frontendUrl: String,
 ) {
     private val secureRandom = SecureRandom()
@@ -166,6 +171,15 @@ class GroupInviteService(
             member.id,
             null,
             mapOf("userId" to user.id, "role" to member.role.name),
+        )
+        // In the app only: joining is too common to email about
+        notificationService.notify(
+            userIds = existingActiveMembers.map { it.user.id },
+            type = NotificationType.MEMBER_JOINED,
+            message = NotificationTexts.memberJoined(user.displayName, invite.group.name),
+            groupId = invite.group.id,
+            resourceType = ResourceType.MEMBER,
+            resourceId = member.id,
         )
 
         return invite.group.toDetailDTO(existingActiveMembers + member, imageUrls)

@@ -74,7 +74,7 @@ class SmtpEmailDeliveryIntegrationTest : ApiSecurityTestBase() {
                 Triple(
                     NotificationType.SETTLEMENT_INITIATED,
                     ResourceType.SETTLEMENT,
-                    NotificationTexts.settlementInitiated("Kofi", 3000, "USD"),
+                    NotificationTexts.settlementInitiated("Kofi", 3000, "USD", "MOMO-123"),
                 ),
                 Triple(
                     NotificationType.SETTLEMENT_DISPUTED,

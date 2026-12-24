@@ -49,11 +49,19 @@ object NotificationTexts {
         currency: String,
     ) = NotificationMessage("$actor deleted $title", "It was ${money(amount, currency)}")
 
+    /** With the proof: the transaction [reference], or a photo when there is none. */
     fun settlementInitiated(
         payer: String,
         amount: Long,
         currency: String,
-    ) = NotificationMessage("$payer paid you ${money(amount, currency)}", "Confirm it once you've received it, or dispute it.")
+        reference: String?,
+    ): NotificationMessage {
+        val proof = reference?.let { "Reference: $it." } ?: "They added a photo of the payment."
+        return NotificationMessage(
+            "$payer paid you ${money(amount, currency)}",
+            "$proof Confirm it once you've received it, or dispute it.",
+        )
+    }
 
     fun settlementConfirmed(
         recipient: String,
@@ -78,6 +86,21 @@ object NotificationTexts {
         member: String,
         group: String,
     ) = NotificationMessage("$member left $group")
+
+    fun memberJoined(
+        member: String,
+        group: String,
+    ) = NotificationMessage("$member joined $group")
+
+    fun groupArchived(
+        admin: String,
+        group: String,
+    ) = NotificationMessage("$admin archived $group", "Nothing can be added or changed until an admin reactivates it.")
+
+    fun groupReactivated(
+        admin: String,
+        group: String,
+    ) = NotificationMessage("$admin reactivated $group", "Expenses and payments can be added again.")
 
     fun memberRemoved(group: String) = NotificationMessage("You were removed from $group")
 

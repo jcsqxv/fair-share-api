@@ -324,6 +324,24 @@ class GroupService(
         val updatedGroup = groupRepository.save(group)
 
         auditLog(group, auditAction, beforeSnapshot, updatedGroup.toSnapshot())
+
+        val members = internalGetActiveGroupMembers(groupId)
+        val admin = members.firstOrNull { it.user.id == userId }?.user?.displayName ?: "An admin"
+        val (type, message) =
+            if (newStatus == GroupStatus.ARCHIVED) {
+                NotificationType.GROUP_ARCHIVED to NotificationTexts.groupArchived(admin, group.name)
+            } else {
+                NotificationType.GROUP_REACTIVATED to NotificationTexts.groupReactivated(admin, group.name)
+            }
+        notificationService.notify(
+            userIds = members.map { it.user.id } - userId,
+            type = type,
+            message = message,
+            groupId = groupId,
+            resourceType = ResourceType.GROUP,
+            resourceId = groupId,
+            email = true,
+        )
     }
 
     internal fun internalGetActiveGroupMembers(groupId: UUID): List<GroupMember> =
