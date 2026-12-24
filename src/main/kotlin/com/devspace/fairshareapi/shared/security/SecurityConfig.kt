@@ -3,6 +3,7 @@ package com.devspace.fairshareapi.shared.security
 import com.devspace.fairshareapi.users.security.InternalJwtAuthenticationConverter
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
+import org.springframework.http.HttpMethod
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity
 import org.springframework.security.config.annotation.web.builders.HttpSecurity
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity
@@ -33,6 +34,9 @@ class SecurityConfig(
             }.authorizeHttpRequests {
                 it
                     .requestMatchers("/actuator/health")
+                    .permitAll()
+                    // Unsubscribe links in emails (FS-041): the signed token stands in for a login
+                    .requestMatchers(HttpMethod.POST, "/api/v1/email/unsubscribe")
                     .permitAll()
                     .anyRequest()
                     .authenticated()
