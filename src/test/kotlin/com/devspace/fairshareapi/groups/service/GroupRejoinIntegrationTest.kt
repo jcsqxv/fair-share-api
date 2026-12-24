@@ -70,16 +70,17 @@ class GroupRejoinIntegrationTest : ApiSecurityTestBase() {
     }
 
     @Test
-    fun `a removed member cannot rejoin with a live invite`() {
+    fun `a removed member's live invite only asks an admin to let them back`() {
         mockMvc
             .delete("/api/v1/groups/${group.id}/members/${member.id}") {
                 header("Authorization", admin.bearer)
             }.andExpect { status { isNoContent() } }
 
-        assertEquals(403, join(member))
+        // A join request (FS-053), not a membership
+        assertEquals(202, join(member))
 
         assertEquals(MemberStatus.REMOVED, membershipOf(member).status)
-        assertEquals(0, groupInviteRepository.findById(invite.id).orElseThrow().useCount)
+        assertEquals(1, groupInviteRepository.findById(invite.id).orElseThrow().useCount)
         assertEquals(0, joinedAuditCount())
     }
 

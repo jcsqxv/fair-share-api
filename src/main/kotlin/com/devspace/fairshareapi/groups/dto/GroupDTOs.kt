@@ -25,6 +25,7 @@ data class GroupDetailDTO(
     val createdBy: UserSummaryDTO,
     val createdAt: Instant,
     val updatedAt: Instant,
+    val joinApprovalRequired: Boolean = false,
 )
 
 fun Group.toDetailDTO(
@@ -41,6 +42,7 @@ fun Group.toDetailDTO(
     createdBy = UserSummaryDTO(this.createdBy, imageUrls.avatar(this.createdBy)),
     createdAt = this.createdAt,
     updatedAt = this.updatedAt,
+    joinApprovalRequired = this.joinApprovalRequired,
 )
 
 /**
@@ -99,6 +101,8 @@ data class UpdateGroupRequest(
     val description: String?,
     @field:Future(message = "End date must be in the future.")
     val endDate: LocalDate?,
+    // Whether an admin must approve each newcomer (FS-053)
+    val joinApprovalRequired: Boolean? = null,
 )
 
 data class UpdateMemberRoleRequest(

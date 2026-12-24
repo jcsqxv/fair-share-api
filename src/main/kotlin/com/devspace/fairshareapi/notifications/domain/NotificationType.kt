@@ -25,4 +25,9 @@ enum class NotificationType(
     GROUP_ARCHIVED,
     GROUP_REACTIVATED,
     RECURRING_EXPENSE_PAUSED,
+
+    // FS-053: admins hear of each request; the requester, not yet a member, by email only
+    JOIN_REQUESTED,
+    JOIN_APPROVED(inApp = false),
+    JOIN_REJECTED(inApp = false),
 }

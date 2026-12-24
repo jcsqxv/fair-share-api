@@ -7,4 +7,5 @@ enum class AuditResourceType {
     GROUP,
     MEMBER,
     INVITE,
+    JOIN_REQUEST,
 }

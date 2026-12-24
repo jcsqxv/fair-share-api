@@ -5,6 +5,7 @@ import com.devspace.fairshareapi.groups.domain.InviteCodeDuration
 import com.devspace.fairshareapi.groups.dto.GroupDetailDTO
 import com.devspace.fairshareapi.groups.dto.GroupInviteDTO
 import com.devspace.fairshareapi.groups.dto.GroupInviteEntryDTO
+import com.devspace.fairshareapi.groups.dto.JoinResult
 import com.devspace.fairshareapi.groups.service.GroupInviteService
 import com.devspace.fairshareapi.shared.exception.GlobalExceptionHandler
 import com.devspace.fairshareapi.shared.exception.InviteNotFoundException
@@ -142,7 +143,7 @@ class GroupInviteControllerTest {
     @Test
     fun `POST join returns 200 with group detail on successful join`() {
         val groupId = UUID.randomUUID()
-        whenever(groupInviteService.join("test-code")).thenReturn(buildGroupDetailDTO(groupId))
+        whenever(groupInviteService.join("test-code")).thenReturn(JoinResult.Joined(buildGroupDetailDTO(groupId)))
 
         mockMvc
             .post("/api/v1/groups/join") {

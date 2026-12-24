@@ -8,6 +8,7 @@ import com.devspace.fairshareapi.groups.domain.GroupStatus
 import com.devspace.fairshareapi.groups.domain.InviteCodeDuration
 import com.devspace.fairshareapi.groups.domain.MemberRole
 import com.devspace.fairshareapi.groups.domain.MemberStatus
+import com.devspace.fairshareapi.groups.dto.JoinResult
 import com.devspace.fairshareapi.groups.repository.GroupInviteRepository
 import com.devspace.fairshareapi.groups.repository.GroupMemberRepository
 import com.devspace.fairshareapi.groups.repository.GroupRepository
@@ -78,6 +79,7 @@ class GroupInviteServiceTest {
                 auditLogService,
                 userService,
                 ImageUrls(mock()),
+                mock(),
                 mock(),
                 frontendUrl,
             )
@@ -325,7 +327,7 @@ class GroupInviteServiceTest {
         whenever(groupInviteRepository.save(any<GroupInvite>())).thenAnswer { it.arguments[0] as GroupInvite }
 
         val initialUseCount = activeInvite.useCount
-        val result = service.join("test-code")
+        val result = (service.join("test-code") as JoinResult.Joined).group
 
         assertNotNull(result)
         assertEquals(group.id, result.id)

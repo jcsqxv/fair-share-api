@@ -123,7 +123,7 @@ class GroupService(
     ): GroupDetailDTO {
         val userId = userService.getAuthenticatedUserId()
 
-        if (request.name == null && request.description == null && request.endDate == null) {
+        if (request.name == null && request.description == null && request.endDate == null && request.joinApprovalRequired == null) {
             return getGroup(groupId)
         }
 
@@ -137,6 +137,7 @@ class GroupService(
         request.name?.let { group.name = it.trim() }
         request.description?.let { group.description = it.trim() }
         request.endDate?.let { group.endDate = it }
+        request.joinApprovalRequired?.let { group.joinApprovalRequired = it }
 
         val updatedGroup = groupRepository.save(group)
         auditLog(group, AuditAction.GROUP_UPDATED, beforeSnapshot, updatedGroup.toSnapshot())
@@ -485,6 +486,7 @@ class GroupService(
             "currency" to this.currency,
             "status" to this.status.name,
             "endDate" to this.endDate?.toString(),
+            "joinApprovalRequired" to this.joinApprovalRequired,
         )
 }
 
