@@ -58,6 +58,7 @@ dependencies {
 
     // --- Caffeine ---
     implementation("com.github.ben-manes.caffeine:caffeine")
+    implementation("com.bucket4j:bucket4j_jdk17-core:8.23.0")
 
     // --- ShedLock ---
     implementation("net.javacrumbs.shedlock:shedlock-spring:$shedLockVersion")

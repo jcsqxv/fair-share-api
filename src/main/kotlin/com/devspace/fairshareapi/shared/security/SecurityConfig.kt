@@ -1,5 +1,8 @@
 package com.devspace.fairshareapi.shared.security
 
+import com.devspace.fairshareapi.shared.ratelimit.IpRateLimitFilter
+import com.devspace.fairshareapi.shared.ratelimit.RateLimiter
+import com.devspace.fairshareapi.shared.ratelimit.UserRateLimitFilter
 import com.devspace.fairshareapi.users.security.InternalJwtAuthenticationConverter
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
@@ -8,6 +11,7 @@ import org.springframework.security.config.annotation.method.configuration.Enabl
 import org.springframework.security.config.annotation.web.builders.HttpSecurity
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity
 import org.springframework.security.config.http.SessionCreationPolicy
+import org.springframework.security.oauth2.server.resource.web.authentication.BearerTokenAuthenticationFilter
 import org.springframework.security.web.SecurityFilterChain
 
 @Configuration
@@ -17,6 +21,8 @@ class SecurityConfig(
     private val internalJwtAuthenticationConverter: InternalJwtAuthenticationConverter,
     private val jwtAuthenticationEntryPoint: JwtAuthenticationEntryPoint,
     private val jwtAccessDeniedHandler: JwtAccessDeniedHandler,
+    private val rateLimiter: RateLimiter,
+    private val currentUserProvider: CurrentUserProvider,
 ) {
     @Bean
     fun securityFilterChain(http: HttpSecurity): SecurityFilterChain {
@@ -45,6 +51,9 @@ class SecurityConfig(
                     jwt.jwtAuthenticationConverter(internalJwtAuthenticationConverter)
                 }
             }
+            // Rate limits (FS-059): by address before the token is read, then by person once it is
+            .addFilterBefore(IpRateLimitFilter(rateLimiter), BearerTokenAuthenticationFilter::class.java)
+            .addFilterAfter(UserRateLimitFilter(rateLimiter, currentUserProvider), BearerTokenAuthenticationFilter::class.java)
         return http.build()
     }
 }
