@@ -1,0 +1,281 @@
+package com.devspace.fairshareapi.users.controller
+
+import com.devspace.fairshareapi.groups.domain.Group
+import com.devspace.fairshareapi.shared.storage.S3ApiTestBase
+import org.assertj.core.api.Assertions.assertThat
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.mockito.kotlin.whenever
+import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.http.MediaType
+import org.springframework.jdbc.core.JdbcTemplate
+import org.springframework.mock.web.MockMultipartFile
+import org.springframework.security.oauth2.jwt.Jwt
+import org.springframework.test.web.servlet.ResultActionsDsl
+import org.springframework.test.web.servlet.delete
+import org.springframework.test.web.servlet.get
+import org.springframework.test.web.servlet.multipart
+import org.springframework.test.web.servlet.post
+import org.springframework.transaction.support.TransactionTemplate
+import java.security.MessageDigest
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneOffset
+import java.util.HexFormat
+import java.util.UUID
+
+/** Deleting an account anonymises the person and keeps the group's money history (FS-055). */
+class AccountDeletionIntegrationTest : S3ApiTestBase() {
+    @Autowired
+    private lateinit var jdbcTemplate: JdbcTemplate
+
+    @Autowired
+    private lateinit var transactionTemplate: TransactionTemplate
+
+    // In a USD group, Ama is the admin and Kofi and Yaw are members
+    private lateinit var ama: TestUser
+    private lateinit var kofi: TestUser
+    private lateinit var yaw: TestUser
+    private lateinit var group: Group
+
+    private val today = LocalDate.now(ZoneOffset.UTC)
+
+    @BeforeEach
+    fun setUp() {
+        ama = createUser("Ama")
+        kofi = createUser("Kofi")
+        yaw = createUser("Yaw")
+        group = createGroup(ama, kofi, yaw)
+    }
+
+    @Test
+    fun `a settled member's account is anonymised, and the group keeps its history`() {
+        // Kofi paid for dinner shared with Yaw, and Yaw paid him back: both are square
+        val expense = expense(paidBy = kofi, 600, kofi, yaw)
+        settlement(from = yaw, to = kofi, 300, "CONFIRMED")
+        val subject = subjectOf(kofi)
+        jdbcTemplate.update(
+            """INSERT INTO audit_logs (id, "timestamp", actor_id, group_id, action, resource_type, resource_id, ip_address)
+               VALUES (?, now(), ?, ?, 'GROUP_UPDATED', 'GROUP', ?, '203.0.113.9')""",
+            UUID.randomUUID(),
+            kofi.id,
+            group.id,
+            group.id,
+        )
+
+        deleteAccount(kofi).andExpect { status { isNoContent() } }
+
+        val row = jdbcTemplate.queryForMap("SELECT * FROM users WHERE id = ?", kofi.id)
+        assertThat(row["display_name"]).isEqualTo("Deleted user")
+        assertThat(row["email"]).isEqualTo("deleted-${kofi.id}@deleted.invalid")
+        assertThat(row["avatar_key"]).isNull()
+        assertThat(row["provider_avatar_url"]).isNull()
+        assertThat(row["deleted_at"]).isNotNull()
+        assertThat(count("SELECT count(*) FROM external_identities WHERE user_id = ?", kofi.id)).isZero()
+        assertThat(count("SELECT count(*) FROM notifications WHERE user_id = ?", kofi.id)).isZero()
+        assertThat(count("SELECT count(*) FROM email_outbox WHERE user_id = ?", kofi.id)).isZero()
+        assertThat(count("SELECT count(*) FROM audit_logs WHERE actor_id = ? AND ip_address IS NOT NULL", kofi.id)).isZero()
+        assertThat(memberStatus(kofi)).isEqualTo("LEFT")
+        // Only a hash of the login is kept, to refuse old tokens
+        assertThat(count("SELECT count(*) FROM deleted_identities WHERE subject_hash = ?", sha256("keycloak:$subject"))).isEqualTo(1)
+        assertThat(count("SELECT count(*) FROM deleted_identities WHERE subject_hash = ?", subject)).isZero()
+        // Audited without personal details
+        val audit =
+            jdbcTemplate.queryForMap(
+                """SELECT resource_type, "after"::text AS after FROM audit_logs WHERE action = 'ACCOUNT_DELETED' AND actor_id = ?""",
+                kofi.id,
+            )
+        assertThat(audit["resource_type"]).isEqualTo("USER")
+        assertThat(audit["after"] as String).doesNotContain("Kofi", kofi.user.email)
+
+        // The money records stay, under the placeholder
+        mockMvc.get("/api/v1/groups/${group.id}/expenses/$expense") { header("Authorization", ama.bearer) }.andExpect {
+            status { isOk() }
+            jsonPath("$.payers[0].displayName") { value("Deleted user") }
+        }
+        assertThat(count("SELECT count(*) FROM expense_splits WHERE user_id = ?", kofi.id)).isEqualTo(1)
+        assertThat(count("SELECT count(*) FROM settlements WHERE recipient_id = ?", kofi.id)).isEqualTo(1)
+        mockMvc.get("/api/v1/groups/${group.id}/balances") { header("Authorization", ama.bearer) }.andExpect { status { isOk() } }
+    }
+
+    @Test
+    fun `the others are told in the app, without the person's name`() {
+        deleteAccount(kofi).andExpect { status { isNoContent() } }
+
+        assertThat(
+            jdbcTemplate.queryForList(
+                "SELECT title FROM notifications WHERE group_id = ? AND type = 'MEMBER_LEFT'",
+                String::class.java,
+                group.id,
+            ),
+        ).containsExactly("Deleted user left ${group.name}", "Deleted user left ${group.name}")
+    }
+
+    @Test
+    fun `the deleted person's token stops working, and signing in again starts afresh`() {
+        val subject = subjectOf(kofi)
+        deleteAccount(kofi).andExpect { status { isNoContent() } }
+
+        mockMvc.get("/api/v1/account") { header("Authorization", kofi.bearer) }.andExpect { status { isUnauthorized() } }
+
+        // A token from a later sign-in with the same login makes a new, empty account
+        val fresh = "fresh-${UUID.randomUUID()}"
+        whenever(jwtDecoder.decode(fresh)).thenReturn(jwt(fresh, subject, kofi.user.email, issuedAt = Instant.now().plusSeconds(2)))
+        mockMvc.get("/api/v1/account") { header("Authorization", "Bearer $fresh") }.andExpect {
+            status { isOk() }
+            jsonPath("$.email") { value(kofi.user.email.lowercase()) }
+            jsonPath("$.id") { value(org.hamcrest.Matchers.not(kofi.id.toString())) }
+        }
+        mockMvc.get("/api/v1/groups") { header("Authorization", "Bearer $fresh") }.andExpect {
+            jsonPath("$.content.length()") { value(0) }
+        }
+    }
+
+    @Test
+    fun `deletion is refused while money is owed, a payment is pending or the person is the last admin`() {
+        expense(paidBy = ama, 600, ama, kofi)
+        val other = createGroup(yaw, kofi)
+        settlement(from = kofi, to = yaw, 100, "PENDING", inGroup = other)
+
+        deleteAccount(kofi).andExpect {
+            status { isBadRequest() }
+            jsonPath("$.error.code") { value("ACCOUNT_DELETION_BLOCKED") }
+            jsonPath("$.error.details.length()") { value(2) }
+            jsonPath("$.error.details[?(@.field == '${group.id}')].message") { exists() }
+            jsonPath("$.error.details[?(@.field == '${other.id}')].message") { exists() }
+        }
+        // Ama owns the only admin seat in a group with other members
+        deleteAccount(ama).andExpect {
+            status { isBadRequest() }
+            jsonPath("$.error.code") { value("ACCOUNT_DELETION_BLOCKED") }
+        }
+
+        // Nothing changed
+        assertThat(memberStatus(kofi)).isEqualTo("ACTIVE")
+        assertThat(
+            jdbcTemplate.queryForObject("SELECT display_name FROM users WHERE id = ?", String::class.java, kofi.id),
+        ).isEqualTo("Kofi")
+        assertThat(count("SELECT count(*) FROM external_identities WHERE user_id = ?", kofi.id)).isEqualTo(1)
+    }
+
+    @Test
+    fun `a group whose only active member is deleting is archived`() {
+        val solo = createGroup(yaw)
+
+        deleteAccount(yaw).andExpect { status { isNoContent() } }
+
+        assertThat(jdbcTemplate.queryForObject("SELECT status FROM groups WHERE id = ?", String::class.java, solo.id)).isEqualTo("ARCHIVED")
+    }
+
+    @Test
+    fun `the uploaded avatar is removed from storage`() {
+        mockMvc
+            .multipart("/api/v1/account/avatar") {
+                file(MockMultipartFile("file", "me.png", MediaType.IMAGE_PNG_VALUE, PNG))
+                header("Authorization", kofi.bearer)
+            }.andExpect { status { isOk() } }
+        assertThat(objectKeys()).hasSize(1)
+
+        deleteAccount(kofi).andExpect { status { isNoContent() } }
+
+        assertThat(objectKeys()).isEmpty()
+    }
+
+    @Test
+    fun `a pending join request is withdrawn`() {
+        val other = createGroup(ama)
+        jdbcTemplate.update(
+            "INSERT INTO group_join_requests (id, group_id, user_id) VALUES (?, ?, ?)",
+            UUID.randomUUID(),
+            other.id,
+            kofi.id,
+        )
+
+        deleteAccount(kofi).andExpect { status { isNoContent() } }
+
+        assertThat(count("SELECT count(*) FROM group_join_requests WHERE user_id = ? AND status = 'PENDING'", kofi.id)).isZero()
+    }
+
+    private fun deleteAccount(user: TestUser): ResultActionsDsl = mockMvc.delete("/api/v1/account") { header("Authorization", user.bearer) }
+
+    private fun expense(
+        paidBy: TestUser,
+        amount: Long,
+        vararg among: TestUser,
+    ): String {
+        val share = amount / among.size
+        val splits = among.joinToString(",") { """{"userId":"${it.id}","amount":$share}""" }
+        val json =
+            mockMvc
+                .post("/api/v1/groups/${group.id}/expenses") {
+                    header("Authorization", paidBy.bearer)
+                    contentType = MediaType.APPLICATION_JSON
+                    content =
+                        """
+                        {"title": "Dinner", "amount": $amount, "expenseDate": "$today",
+                         "payers": [{"userId":"${paidBy.id}"}], "splitType": "EXACT", "splits": [$splits]}
+                        """.trimIndent()
+                }.andExpect { status { isCreated() } }
+                .andReturn()
+                .response.contentAsString
+        return com.jayway.jsonpath.JsonPath
+            .read(json, "$.id")
+    }
+
+    private fun settlement(
+        from: TestUser,
+        to: TestUser,
+        amount: Long,
+        status: String,
+        inGroup: Group = group,
+    ) = transactionTemplate.executeWithoutResult {
+        jdbcTemplate.update(
+            """
+            INSERT INTO settlements (id, group_id, payer_id, recipient_id, amount, status, proof_type, proof_reference, resolved_at)
+            VALUES (?, ?, ?, ?, ?, ?, 'TRANSACTION_REFERENCE', 'MOMO-1', ${if (status == "PENDING") "NULL" else "now()"})
+            """.trimIndent(),
+            UUID.randomUUID(),
+            inGroup.id,
+            from.id,
+            to.id,
+            amount,
+            status,
+        )
+    }
+
+    private fun subjectOf(user: TestUser): String =
+        jdbcTemplate.queryForObject("SELECT external_subject FROM external_identities WHERE user_id = ?", String::class.java, user.id)!!
+
+    private fun memberStatus(user: TestUser): String? =
+        jdbcTemplate.queryForObject(
+            "SELECT status FROM group_members WHERE group_id = ? AND user_id = ?",
+            String::class.java,
+            group.id,
+            user.id,
+        )
+
+    private fun count(
+        sql: String,
+        vararg args: Any,
+    ): Int = jdbcTemplate.queryForObject(sql, Int::class.java, *args)!!
+
+    private fun sha256(value: String): String = HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(value.toByteArray()))
+
+    private fun jwt(
+        token: String,
+        subject: String,
+        email: String,
+        issuedAt: Instant,
+    ): Jwt =
+        Jwt
+            .withTokenValue(token)
+            .header("alg", "RS256")
+            .subject(subject)
+            .issuer("http://localhost/realms/test")
+            .claim("email", email)
+            .claim("email_verified", true)
+            .claim("name", "Kofi")
+            .issuedAt(issuedAt)
+            .expiresAt(issuedAt.plusSeconds(300))
+            .build()
+}

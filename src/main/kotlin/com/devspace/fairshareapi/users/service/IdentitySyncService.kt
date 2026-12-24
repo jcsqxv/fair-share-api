@@ -28,6 +28,7 @@ class IdentitySyncService(
     private val userRepository: UserRepository,
     @Value("\${app.security.provider-name:keycloak}") private val defaultProviderName: String,
     private val externalIdentityRepository: ExternalIdentityRepository,
+    private val deletedIdentities: DeletedIdentities,
 ) {
     private val logger = LoggerFactory.getLogger(IdentitySyncService::class.java)
 
@@ -54,6 +55,11 @@ class IdentitySyncService(
         return if (existingIdentity != null) {
             syncProfile(existingIdentity.user, profile, actualProvider)
         } else {
+            // A token from before the account was deleted (FS-055); a later sign-in starts afresh
+            if (deletedIdentities.isRevoked(actualProvider, externalSubject, jwt.issuedAt)) {
+                logger.warn("Rejected a token issued before its account was deleted, provider={}", actualProvider)
+                throw InvalidBearerTokenException("This account was deleted")
+            }
             if (!profile.emailVerified) {
                 logger.warn(
                     "Rejected unknown identity from provider={}: email is not verified",

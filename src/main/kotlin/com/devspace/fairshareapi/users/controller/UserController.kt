@@ -2,6 +2,7 @@ package com.devspace.fairshareapi.users.controller
 
 import com.devspace.fairshareapi.users.dto.UpdateAccountRequest
 import com.devspace.fairshareapi.users.dto.UserDetailDTO
+import com.devspace.fairshareapi.users.service.AccountDeletionService
 import com.devspace.fairshareapi.users.service.UserService
 import jakarta.validation.Valid
 import org.springframework.http.HttpStatus
@@ -21,7 +22,16 @@ import org.springframework.web.multipart.MultipartFile
 @RequestMapping("/api/v1/account")
 class UserController(
     private val userService: UserService,
+    private val accountDeletionService: AccountDeletionService,
 ) {
+    /**
+     * Deletes the account at once (FS-055): refused with ACCOUNT_DELETION_BLOCKED while any group
+     * would block leaving it; otherwise the person is anonymised and their login's tokens stop working.
+     */
+    @DeleteMapping
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    fun deleteAccount() = accountDeletionService.deleteAccount()
+
     @GetMapping
     fun getAccountDetails(): UserDetailDTO = userService.getAccountDetails()
 

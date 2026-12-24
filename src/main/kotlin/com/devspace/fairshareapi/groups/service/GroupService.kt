@@ -26,13 +26,16 @@ import com.devspace.fairshareapi.notifications.domain.ResourceType
 import com.devspace.fairshareapi.notifications.service.NotificationService
 import com.devspace.fairshareapi.notifications.service.NotificationTexts
 import com.devspace.fairshareapi.settlements.repository.SettlementRepository
+import com.devspace.fairshareapi.shared.exception.AccountDeletionBlockedException
 import com.devspace.fairshareapi.shared.exception.BadRequestException
 import com.devspace.fairshareapi.shared.exception.BusinessRuleException
+import com.devspace.fairshareapi.shared.exception.DeletionBlocker
 import com.devspace.fairshareapi.shared.exception.GroupNotFoundException
 import com.devspace.fairshareapi.shared.exception.PendingSettlementsException
 import com.devspace.fairshareapi.shared.exception.UnauthorizedException
 import com.devspace.fairshareapi.shared.exception.UnsettledBalanceException
 import com.devspace.fairshareapi.shared.storage.ImageUrls
+import com.devspace.fairshareapi.users.domain.DELETED_USER_NAME
 import com.devspace.fairshareapi.users.service.UserService
 import org.springframework.data.domain.Page
 import org.springframework.data.domain.PageRequest
@@ -339,6 +342,82 @@ class GroupService(
             resourceType = ResourceType.GROUP,
             resourceId = groupId,
         )
+    }
+
+    /**
+     * Takes [userId] out of every group they are active in, for account deletion (FS-055), by the rules
+     * for leaving: a group where their balance isn't zero, a payment naming them is pending, or they are
+     * the last admin while others remain blocks it, and all such groups are reported together. A group
+     * they are the only active member of is archived. The others are told without the person's name.
+     */
+    internal fun internalLeaveAllForDeletion(userId: UUID) {
+        val groups = groupMemberRepository.findGroupIdsByUserIdAndStatus(userId, MemberStatus.ACTIVE).map(::internalLockGroup)
+
+        // Read after the locks, so the checks see any change that finished first
+        val membersByGroup = groups.associate { it.id to internalGetActiveGroupMembers(it.id) }
+        val blockers =
+            groups.mapNotNull { group ->
+                val members = membersByGroup.getValue(group.id)
+                val self = members.single { it.user.id == userId }
+                val balance = balanceService.getDerivedBalance(group.id, userId)
+                val reason =
+                    when {
+                        balance < 0 -> {
+                            "In ${group.name} you owe ${NotificationTexts.money(-balance, group.currency)}; settle up first."
+                        }
+
+                        balance > 0 -> {
+                            "In ${group.name} you're owed ${NotificationTexts.money(balance, group.currency)}; settle up first."
+                        }
+
+                        settlementRepository.countPending(group.id, userId) > 0 -> {
+                            "In ${group.name} a payment naming you is still pending; confirm, dispute or cancel it first."
+                        }
+
+                        self.role == MemberRole.ADMIN && members.size > 1 && members.count { it.role == MemberRole.ADMIN } == 1 -> {
+                            "You're the only admin of ${group.name}; make someone else an admin first."
+                        }
+
+                        else -> {
+                            null
+                        }
+                    }
+                reason?.let { DeletionBlocker(group.id, it) }
+            }
+        if (blockers.isNotEmpty()) throw AccountDeletionBlockedException(blockers)
+
+        val now = Instant.now()
+        groups.forEach { group ->
+            val members = membersByGroup.getValue(group.id)
+            val self = members.single { it.user.id == userId }
+            self.status = MemberStatus.LEFT
+            self.leftAt = now
+            groupMemberRepository.save(self)
+            auditLogService.log(
+                groupId = group.id,
+                action = AuditAction.MEMBER_LEFT,
+                resourceType = AuditResourceType.MEMBER,
+                resourceId = userId,
+                beforeState = mapOf("status" to MemberStatus.ACTIVE.name),
+                afterState = mapOf("status" to MemberStatus.LEFT.name, "reason" to "ACCOUNT_DELETED"),
+            )
+
+            val others = members.filter { it.user.id != userId }
+            if (others.isEmpty() && group.status == GroupStatus.ACTIVE) {
+                val before = group.toSnapshot()
+                group.status = GroupStatus.ARCHIVED
+                groupRepository.save(group)
+                auditLog(group, AuditAction.GROUP_ARCHIVED, before, group.toSnapshot())
+            }
+            notificationService.notify(
+                userIds = others.map { it.user.id },
+                type = NotificationType.MEMBER_LEFT,
+                message = NotificationTexts.memberLeft(DELETED_USER_NAME, group.name),
+                groupId = group.id,
+                resourceType = ResourceType.GROUP,
+                resourceId = group.id,
+            )
+        }
     }
 
     internal fun internalGetActiveGroupMembers(groupId: UUID): List<GroupMember> =
