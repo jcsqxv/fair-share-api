@@ -7,7 +7,9 @@ import com.devspace.fairshareapi.expenses.balances.service.BalanceService
 import com.devspace.fairshareapi.groups.service.GroupService
 import com.devspace.fairshareapi.notifications.domain.NotificationType
 import com.devspace.fairshareapi.notifications.domain.ResourceType
+import com.devspace.fairshareapi.notifications.service.NotificationMessage
 import com.devspace.fairshareapi.notifications.service.NotificationService
+import com.devspace.fairshareapi.notifications.service.NotificationTexts
 import com.devspace.fairshareapi.settlements.domain.ProofType
 import com.devspace.fairshareapi.settlements.domain.Settlement
 import com.devspace.fairshareapi.settlements.domain.SettlementStatus
@@ -141,7 +143,7 @@ class SettlementService(
             AuditAction.SETTLEMENT_CONFIRMED,
             NotificationType.SETTLEMENT_CONFIRMED,
             settlement.payerId,
-        )
+        ) { actor, currency -> NotificationTexts.settlementConfirmed(actor, settlement.amount, currency) }
         return toDTO(settlement.id)
     }
 
@@ -165,7 +167,7 @@ class SettlementService(
             NotificationType.SETTLEMENT_DISPUTED,
             settlement.payerId,
             details = mapOf("disputeReason" to reason),
-        )
+        ) { actor, currency -> NotificationTexts.settlementDisputed(actor, settlement.amount, currency, reason) }
         return toDTO(settlement.id)
     }
 
@@ -185,7 +187,7 @@ class SettlementService(
             AuditAction.SETTLEMENT_CANCELLED,
             NotificationType.SETTLEMENT_CANCELLED,
             settlement.recipientId,
-        )
+        ) { actor, currency -> NotificationTexts.settlementCancelled(actor, settlement.amount, currency) }
         return toDTO(settlement.id)
     }
 
@@ -255,7 +257,10 @@ class SettlementService(
         return settlement
     }
 
-    /** Moves a locked, pending [settlement] to [status], audits it, and tells [notify], the other person. */
+    /**
+     * Moves a locked, pending [settlement] to [status], audits it, and tells [notify], the other person,
+     * with the [message] made from the name of whoever acted and the group's currency.
+     */
     private fun resolve(
         settlement: Settlement,
         status: SettlementStatus,
@@ -263,6 +268,7 @@ class SettlementService(
         notification: NotificationType,
         notify: UUID,
         details: Map<String, Any?> = emptyMap(),
+        message: (actor: String, currency: String) -> NotificationMessage,
     ) {
         settlement.status = status
         settlement.resolvedAt = Instant.now()
@@ -276,15 +282,19 @@ class SettlementService(
             beforeState = mapOf("status" to SettlementStatus.PENDING.name),
             afterState = mapOf("status" to status.name, "resolvedAt" to settlement.resolvedAt.toString()) + details,
         )
-        notificationService.sendNotification(
-            userId = notify,
+        val actorId = if (notify == settlement.payerId) settlement.recipientId else settlement.payerId
+        notificationService.notify(
+            userIds = listOf(notify),
             type = notification,
-            resourceId = settlement.id,
+            message = message(displayName(actorId), groupService.internalGetGroupCurrency(settlement.groupId)),
+            groupId = settlement.groupId,
             resourceType = ResourceType.SETTLEMENT,
-            inApp = true,
+            resourceId = settlement.id,
             email = true,
         )
     }
+
+    private fun displayName(userId: UUID): String = userRepository.findById(userId).map { it.displayName }.orElse("Someone")
 
     /** Checks that need no lock, run first so a refused photo is never uploaded; repeated under the lock. */
     private fun checkBeforeLock(
@@ -359,12 +369,13 @@ class SettlementService(
                     "settledAt" to settlement.settledAt.toString(),
                 ),
         )
-        notificationService.sendNotification(
-            userId = recipientId,
+        notificationService.notify(
+            userIds = listOf(recipientId),
             type = NotificationType.SETTLEMENT_INITIATED,
-            resourceId = settlement.id,
+            message = NotificationTexts.settlementInitiated(displayName(callerId), settlement.amount, group.currency),
+            groupId = groupId,
             resourceType = ResourceType.SETTLEMENT,
-            inApp = true,
+            resourceId = settlement.id,
             email = true,
         )
         return settlement.id

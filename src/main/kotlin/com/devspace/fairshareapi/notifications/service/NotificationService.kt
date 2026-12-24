@@ -1,79 +1,72 @@
 package com.devspace.fairshareapi.notifications.service
 
+import com.devspace.fairshareapi.notifications.domain.EmailOutbox
 import com.devspace.fairshareapi.notifications.domain.Notification
 import com.devspace.fairshareapi.notifications.domain.NotificationType
 import com.devspace.fairshareapi.notifications.domain.ResourceType
+import com.devspace.fairshareapi.notifications.repository.EmailOutboxRepository
 import com.devspace.fairshareapi.notifications.repository.NotificationRepository
-import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Service
+import org.springframework.transaction.annotation.Propagation
 import org.springframework.transaction.annotation.Transactional
 import java.util.UUID
 
 @Service
 class NotificationService(
     private val notificationRepository: NotificationRepository,
+    private val emailOutboxRepository: EmailOutboxRepository,
 ) {
-    private val logger = LoggerFactory.getLogger(this::class.java)
-
-    @Transactional
-    fun sendNotification(
-        userId: UUID,
+    /**
+     * Tells [userIds] about a change, with [message], in the transaction that makes the change: if it
+     * rolls back, nothing is sent. [inApp] saves one unread notification per person; [email] puts an
+     * email to each in the outbox, which a job sends once this commits.
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    fun notify(
+        userIds: Collection<UUID>,
         type: NotificationType,
-        resourceId: UUID,
+        message: NotificationMessage,
+        groupId: UUID?,
         resourceType: ResourceType,
+        resourceId: UUID,
         inApp: Boolean = true,
         email: Boolean = false,
     ) {
-        if (inApp) {
-            val notification =
-                Notification(
-                    userId = userId,
-                    type = type,
-                    title = "New Notification",
-                    resourceId = resourceId,
-                    resourceType = resourceType,
-                    read = false,
-                )
-            notificationRepository.save(notification)
-            logger.info("Saved in-app notification of type $type for user $userId")
-        }
+        val recipients = userIds.distinct()
+        if (recipients.isEmpty()) return
+        val text = message.fitted()
 
-        if (email) {
-            // Stub for email sending logic
-            logger.info("Sending email notification of type $type to user $userId for resource $resourceId")
-        }
-    }
-
-    @Transactional
-    fun sendBulkNotifications(
-        userIds: List<UUID>,
-        type: NotificationType,
-        resourceId: UUID,
-        resourceType: ResourceType,
-        inApp: Boolean = true,
-        email: Boolean = false,
-    ) {
         if (inApp) {
-            val notifications =
-                userIds.map { userId ->
+            notificationRepository.saveAll(
+                recipients.map { userId ->
                     Notification(
                         userId = userId,
+                        groupId = groupId,
                         type = type,
-                        title = "New Notification",
+                        title = text.title,
+                        body = text.body,
                         resourceId = resourceId,
                         resourceType = resourceType,
                         read = false,
                     )
-                }
-            notificationRepository.saveAll(notifications)
-            logger.info("Saved ${notifications.size} in-app notifications of type $type for users $userIds")
+                },
+            )
         }
 
         if (email) {
-            userIds.forEach { userId ->
-                // Stub for email sending logic
-                logger.info("Sending email notification of type $type to user $userId for resource $resourceId")
-            }
+            emailOutboxRepository.saveAll(
+                recipients.map { userId ->
+                    EmailOutbox(
+                        userId = userId,
+                        notificationType = type,
+                        subject = text.title,
+                        body = text.body ?: text.title,
+                        groupId = groupId,
+                        resourceType = resourceType,
+                        resourceId = resourceId,
+                    )
+                },
+            )
         }
     }
 }

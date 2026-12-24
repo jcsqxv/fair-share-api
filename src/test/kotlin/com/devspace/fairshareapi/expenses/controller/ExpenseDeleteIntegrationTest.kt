@@ -276,6 +276,15 @@ class ExpenseDeleteIntegrationTest : ApiSecurityTestBase() {
                     expense.id,
                 ).toSet()
         assertEquals(setOf(kofi.id, yaw.id), recipients)
+        assertEquals(
+            listOf("Ama deleted Dinner|It was USD 10.00"),
+            jdbcTemplate
+                .queryForList(
+                    "SELECT DISTINCT title || '|' || body FROM notifications WHERE type = 'EXPENSE_DELETED' AND resource_id = ?",
+                    String::class.java,
+                    expense.id,
+                ),
+        )
     }
 
     private fun deleteExpense(

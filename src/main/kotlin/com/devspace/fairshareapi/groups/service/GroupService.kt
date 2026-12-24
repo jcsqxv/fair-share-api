@@ -24,6 +24,7 @@ import com.devspace.fairshareapi.groups.repository.GroupRepository
 import com.devspace.fairshareapi.notifications.domain.NotificationType
 import com.devspace.fairshareapi.notifications.domain.ResourceType
 import com.devspace.fairshareapi.notifications.service.NotificationService
+import com.devspace.fairshareapi.notifications.service.NotificationTexts
 import com.devspace.fairshareapi.settlements.repository.SettlementRepository
 import com.devspace.fairshareapi.shared.exception.BadRequestException
 import com.devspace.fairshareapi.shared.exception.BusinessRuleException
@@ -221,7 +222,7 @@ class GroupService(
 
         // 1. Validate caller is an active ADMIN, and only then lock the group and check its status
         validateAdminAccess(groupId, callerId)
-        internalLockGroup(groupId).requireNotArchived()
+        val group = internalLockGroup(groupId).apply { requireNotArchived() }
 
         // 2. Check the caller again on the state after the lock, then the target
         val activeMembers = internalGetActiveGroupMembers(groupId)
@@ -245,11 +246,13 @@ class GroupService(
             afterState = mapOf("status" to MemberStatus.REMOVED.name),
         )
 
-        notificationService.sendNotification(
-            userId = targetUserId,
+        notificationService.notify(
+            userIds = listOf(targetUserId),
             type = NotificationType.MEMBER_REMOVED,
-            resourceId = groupId,
+            message = NotificationTexts.memberRemoved(group.name),
+            groupId = groupId,
             resourceType = ResourceType.GROUP,
+            resourceId = groupId,
             inApp = false,
             email = true,
         )
@@ -262,7 +265,7 @@ class GroupService(
         if (!isActiveMember(groupId, callerId)) {
             throw UnauthorizedException("You are not an active member of this group.")
         }
-        internalLockGroup(groupId).requireNotArchived()
+        val group = internalLockGroup(groupId).apply { requireNotArchived() }
 
         // Read the members after the lock, so the checks below see any change that finished first
         val activeMembers = internalGetActiveGroupMembers(groupId)
@@ -294,12 +297,13 @@ class GroupService(
         )
 
         val remainingMembers = activeMembers.filter { it.user.id != callerId }
-        notificationService.sendBulkNotifications(
+        notificationService.notify(
             userIds = remainingMembers.map { it.user.id },
             type = NotificationType.MEMBER_LEFT,
-            resourceId = groupId,
+            message = NotificationTexts.memberLeft(callerMember.user.displayName, group.name),
+            groupId = groupId,
             resourceType = ResourceType.GROUP,
-            inApp = true,
+            resourceId = groupId,
             email = true,
         )
     }

@@ -315,6 +315,15 @@ class ExpenseEditIntegrationTest : ApiSecurityTestBase() {
                     id,
                 ).toSet()
         assertEquals(setOf(kofi.id, yaw.id, efua.id), recipients)
+        assertEquals(
+            listOf("Ama edited Dinner|Now USD 10.00"),
+            jdbcTemplate
+                .queryForList(
+                    "SELECT DISTINCT title || '|' || body FROM notifications WHERE type = 'EXPENSE_EDITED' AND resource_id = ?",
+                    String::class.java,
+                    id,
+                ),
+        )
     }
 
     @Test

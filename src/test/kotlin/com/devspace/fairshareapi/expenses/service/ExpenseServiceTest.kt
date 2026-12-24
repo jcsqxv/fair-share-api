@@ -20,6 +20,7 @@ import com.devspace.fairshareapi.groups.domain.MemberRole
 import com.devspace.fairshareapi.groups.domain.MemberStatus
 import com.devspace.fairshareapi.groups.service.GroupService
 import com.devspace.fairshareapi.notifications.domain.NotificationType
+import com.devspace.fairshareapi.notifications.domain.ResourceType
 import com.devspace.fairshareapi.notifications.service.NotificationService
 import com.devspace.fairshareapi.shared.exception.ArchivedGroupException
 import com.devspace.fairshareapi.shared.exception.BusinessRuleException
@@ -155,10 +156,12 @@ class ExpenseServiceTest {
             eq(owner.id),
         )
 
-        verify(notificationService).sendBulkNotifications(
+        verify(notificationService).notify(
             any(),
             eq(NotificationType.EXPENSE_ADDED),
             any(),
+            eq(group.id),
+            eq(ResourceType.EXPENSE),
             any(),
             eq(true),
             eq(true),
@@ -368,7 +371,7 @@ class ExpenseServiceTest {
         assertThat(expense.deletedAt).isNull()
         verify(expenseRepository, never()).save(any())
         verify(auditLogService, never()).log(any(), any(), any(), any(), anyOrNull(), anyOrNull())
-        verify(notificationService, never()).sendBulkNotifications(any(), any(), any(), any(), any(), any())
+        verify(notificationService, never()).notify(any(), any(), any(), anyOrNull(), any(), any(), any(), any())
     }
 
     @Test

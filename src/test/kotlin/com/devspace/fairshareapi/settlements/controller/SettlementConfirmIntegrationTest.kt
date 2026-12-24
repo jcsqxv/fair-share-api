@@ -185,8 +185,18 @@ class SettlementConfirmIntegrationTest : ApiSecurityTestBase() {
         confirm(ama, id).andExpect { status { isOk() } }
 
         assertThat(
-            jdbcTemplate.queryForList("SELECT user_id FROM notifications WHERE resource_id = ? AND type = 'SETTLEMENT_CONFIRMED'", id),
-        ).singleElement().satisfies({ assertThat(it["user_id"]).isEqualTo(kofi.id) })
+            jdbcTemplate.queryForList(
+                "SELECT user_id, group_id, title, body FROM notifications WHERE resource_id = ? AND type = 'SETTLEMENT_CONFIRMED'",
+                id,
+            ),
+        ).containsExactly(
+            mapOf(
+                "user_id" to kofi.id,
+                "group_id" to group.id,
+                "title" to "Ama confirmed your payment of USD 3.00",
+                "body" to null,
+            ),
+        )
         val audit =
             jdbcTemplate.queryForMap(
                 """
