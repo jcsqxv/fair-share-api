@@ -1,5 +1,7 @@
 package com.devspace.fairshareapi.notifications.service
 
+import com.devspace.fairshareapi.groups.repository.GroupRepository
+import com.devspace.fairshareapi.notifications.domain.EmailCategory
 import com.devspace.fairshareapi.notifications.domain.EmailStatus
 import com.devspace.fairshareapi.notifications.repository.EmailOutboxRepository
 import com.devspace.fairshareapi.users.repository.UserRepository
@@ -16,13 +18,16 @@ import java.util.UUID
 class EmailOutboxService(
     private val emailOutboxRepository: EmailOutboxRepository,
     private val userRepository: UserRepository,
+    private val groupRepository: GroupRepository,
     private val emailSender: EmailSender,
+    private val emailRenderer: EmailRenderer,
 ) {
     private val logger = LoggerFactory.getLogger(this::class.java)
 
     /**
      * Sends the email if it is still pending and due at [now], to the person's current address. A failed
-     * send is tried again after 1, 2, 4, 8 and 16 minutes, then given up.
+     * send is tried again after 1, 2, 4, 8 and 16 minutes, then given up; a [PermanentEmailFailure] is
+     * given up at once.
      */
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     fun send(
@@ -32,16 +37,28 @@ class EmailOutboxService(
         val email = emailOutboxRepository.findById(id).orElse(null) ?: return
         if (email.status != EmailStatus.PENDING || email.nextAttemptAt.isAfter(now)) return
 
+        val user = userRepository.findById(email.userId).orElse(null)
+        // Turned off since it was queued
+        if (user != null && !EmailCategory.of(email.notificationType).isWantedBy(user)) {
+            email.status = EmailStatus.SKIPPED
+            emailOutboxRepository.save(email)
+            return
+        }
+
         email.attempts += 1
         try {
-            val address = userRepository.findById(email.userId).orElseThrow().email
-            emailSender.send(EmailMessage(to = address, subject = email.subject, body = email.body))
+            val recipient = checkNotNull(user) { "User ${email.userId} not found" }
+            val groupName = email.groupId?.let(groupRepository::findNameById)
+            emailSender.send(emailRenderer.render(email, recipient, groupName))
             email.status = EmailStatus.SENT
             email.sentAt = now
             email.lastError = null
         } catch (ex: Exception) {
             email.lastError = (ex.message ?: ex.javaClass.simpleName).take(MAX_ERROR_LENGTH)
-            if (email.attempts >= MAX_ATTEMPTS) {
+            if (ex is PermanentEmailFailure) {
+                email.status = EmailStatus.FAILED
+                logger.error("Email {} refused, not trying again: {}", id, email.lastError)
+            } else if (email.attempts >= MAX_ATTEMPTS) {
                 email.status = EmailStatus.FAILED
                 logger.error("Email {} given up after {} attempts: {}", id, email.attempts, email.lastError)
             } else {

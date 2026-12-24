@@ -9,7 +9,8 @@ import jakarta.persistence.Table
 import java.time.Instant
 import java.util.UUID
 
-enum class EmailStatus { PENDING, SENT, FAILED }
+/** SKIPPED: its person turned that kind of email off before it was sent. */
+enum class EmailStatus { PENDING, SENT, FAILED, SKIPPED }
 
 /**
  * One email to send (FS-039), saved with the change it reports. The address is looked up when it is

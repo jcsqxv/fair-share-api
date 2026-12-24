@@ -13,6 +13,8 @@ data class UserDetailDTO(
     val defaultCurrency: String,
     val createdAt: Instant,
     val linkedProviders: Set<String>,
+    val activityEmails: Boolean = true,
+    val reminderEmails: Boolean = true,
 ) {
     constructor(user: User, linkedProviders: Set<String>?, avatarUrl: String?) : this(
         id = user.id,
@@ -22,6 +24,8 @@ data class UserDetailDTO(
         defaultCurrency = user.defaultCurrency,
         createdAt = user.createdAt,
         linkedProviders = linkedProviders ?: emptySet(),
+        activityEmails = user.activityEmails,
+        reminderEmails = user.reminderEmails,
     )
 }
 
@@ -42,4 +46,6 @@ data class UpdateAccountRequest(
     val displayName: String?,
     @field:Size(min = 3, max = 3)
     val defaultCurrency: String?,
+    val activityEmails: Boolean? = null,
+    val reminderEmails: Boolean? = null,
 )

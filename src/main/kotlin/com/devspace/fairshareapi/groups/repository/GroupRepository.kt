@@ -16,6 +16,11 @@ interface GroupRepository : JpaRepository<Group, UUID> {
         @Param("id") id: UUID,
     ): GroupStatus?
 
+    @Query("SELECT g.name FROM Group g WHERE g.id = :id")
+    fun findNameById(
+        @Param("id") id: UUID,
+    ): String?
+
     @Query("SELECT g.currency FROM Group g WHERE g.id = :id")
     fun findCurrencyById(
         @Param("id") id: UUID,
