@@ -87,6 +87,17 @@ object NotificationTexts {
         group: String,
     ) = NotificationMessage("$member left $group")
 
+    /** A negative [balance] is owed by the person, a positive one to them. */
+    fun balanceReminder(
+        balance: Long,
+        currency: String,
+        group: String,
+    ) = if (balance < 0) {
+        NotificationMessage("You owe ${money(-balance, currency)} in $group", "Settle up when you can.")
+    } else {
+        NotificationMessage("You're owed ${money(balance, currency)} in $group", "Confirm payments in the app when they arrive.")
+    }
+
     fun memberJoined(
         member: String,
         group: String,

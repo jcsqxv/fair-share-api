@@ -49,6 +49,10 @@ class NotificationTextsTest {
     fun `member and recurring expense messages`() {
         assertThat(NotificationTexts.memberLeft("Yaw", "Flat 4"))
             .isEqualTo(NotificationMessage("Yaw left Flat 4"))
+        assertThat(NotificationTexts.balanceReminder(-3000, "USD", "Flat 4"))
+            .isEqualTo(NotificationMessage("You owe USD 30.00 in Flat 4", "Settle up when you can."))
+        assertThat(NotificationTexts.balanceReminder(6000, "USD", "Flat 4"))
+            .isEqualTo(NotificationMessage("You're owed USD 60.00 in Flat 4", "Confirm payments in the app when they arrive."))
         assertThat(NotificationTexts.memberJoined("Yaw", "Flat 4"))
             .isEqualTo(NotificationMessage("Yaw joined Flat 4"))
         assertThat(NotificationTexts.groupArchived("Ama", "Flat 4"))
