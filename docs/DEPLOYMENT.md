@@ -76,7 +76,7 @@ with `Could not resolve placeholder '<NAME>'`.
 | `TRUSTED_PROXIES`                                 | private addresses  | Regular expression of the proxies whose `X-Forwarded-*` headers are believed; see below                     |
 | `RATE_LIMIT_ENABLED`, `RATE_LIMIT_IP_PER_MINUTE`, `RATE_LIMIT_USER_PER_MINUTE`, `RATE_LIMIT_JOIN_PER_HOUR` | `true`, 300, 120, 10 | Request limits; each instance keeps its own counts |
 | `EXCHANGE_RATE_API_URL`                           | Frankfurter        | Exchange-rate source                                                                                        |
-| `BALANCE_REMINDER_CRON`, `RECURRING_EXPENSES_CRON`, `EMAIL_OUTBOX_CRON`, `IDEMPOTENCY_CLEANUP_CRON` | see `application.properties` | Job schedules |
+| `BALANCE_REMINDER_CRON`, `RECURRING_EXPENSES_CRON`, `EMAIL_OUTBOX_CRON`, `IDEMPOTENCY_CLEANUP_CRON`, `AUDIT_PARTITIONS_CRON` | see `application.properties` | Job schedules |
 
 ### Behind a proxy
 
