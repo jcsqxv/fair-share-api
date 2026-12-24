@@ -5,8 +5,10 @@ import com.devspace.fairshareapi.groups.domain.GroupMember
 import com.devspace.fairshareapi.groups.domain.GroupStatus
 import com.devspace.fairshareapi.groups.domain.MemberRole
 import com.devspace.fairshareapi.groups.domain.MemberStatus
+import com.devspace.fairshareapi.shared.openapi.MINOR_UNITS
 import com.devspace.fairshareapi.shared.storage.ImageUrls
 import com.devspace.fairshareapi.users.dto.UserSummaryDTO
+import io.swagger.v3.oas.annotations.media.Schema
 import jakarta.validation.constraints.Future
 import jakarta.validation.constraints.NotBlank
 import jakarta.validation.constraints.Size
@@ -57,6 +59,7 @@ data class GroupSummaryDTO(
     val currency: String,
     val status: GroupStatus,
     val activeMembers: Long,
+    @field:Schema(description = MINOR_UNITS)
     val yourBalance: Long,
     val createdAt: Instant,
     val lastActivityAt: Instant,

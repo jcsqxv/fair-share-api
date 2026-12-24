@@ -4,7 +4,9 @@ import com.devspace.fairshareapi.expenses.domain.Expense
 import com.devspace.fairshareapi.expenses.domain.ExpensePayer
 import com.devspace.fairshareapi.expenses.domain.ExpenseSplit
 import com.devspace.fairshareapi.expenses.domain.SplitType
+import com.devspace.fairshareapi.shared.openapi.MINOR_UNITS
 import com.devspace.fairshareapi.shared.storage.ImageUrls
+import io.swagger.v3.oas.annotations.media.Schema
 import jakarta.validation.Valid
 import jakarta.validation.constraints.Max
 import jakarta.validation.constraints.Min
@@ -37,6 +39,7 @@ data class ExpenseRequest(
     /** In minor units of [currency]: GHS 2375.79 is 237579, JPY 1500 is 1500. */
     @field:Min(value = 1, message = "Amount must be greater than 0.")
     @field:Max(value = MAX_AMOUNT, message = "Amount cannot exceed 1,000,000,000,000 minor units.")
+    @field:Schema(description = MINOR_UNITS)
     val amount: Long,
     /** The currency [amount] and exact shares are in. Leave it out for the group's currency. */
     @field:Pattern(regexp = "^[A-Za-z]{3}$", message = "Currency must be a 3-letter code.")
@@ -72,6 +75,7 @@ data class ExpensePayerRequestDTO(
     val userId: UUID,
     @field:Min(value = 1, message = "Payer amount must be greater than 0.")
     @field:Max(value = ExpenseRequest.MAX_AMOUNT, message = "Payer amount cannot exceed 1,000,000,000,000 minor units.")
+    @field:Schema(description = MINOR_UNITS)
     val amount: Long? = null,
 )
 
@@ -80,6 +84,7 @@ data class ExpenseSplitRequestDTO(
     val userId: UUID,
     @field:Min(value = 1, message = "Split amount must be greater than 0.")
     @field:Max(value = ExpenseRequest.MAX_AMOUNT, message = "Split amount cannot exceed 1,000,000,000,000 minor units.")
+    @field:Schema(description = MINOR_UNITS)
     val amount: Long? = null,
 )
 
@@ -88,8 +93,10 @@ data class ExpenseDetailDTO(
     val groupId: UUID,
     val payers: List<ExpensePayerDTO>,
     val title: String,
+    @field:Schema(description = MINOR_UNITS)
     val originalAmount: Long,
     val originalCurrency: String,
+    @field:Schema(description = MINOR_UNITS)
     val groupAmount: Long,
     val groupCurrency: String,
     val exchangeRate: BigDecimal,
@@ -115,7 +122,9 @@ data class ExpenseDetailDTO(
 data class ExpensePayerDTO(
     val userId: UUID,
     val displayName: String,
+    @field:Schema(description = MINOR_UNITS)
     val originalAmount: Long,
+    @field:Schema(description = MINOR_UNITS)
     val groupAmount: Long,
     val proofUrl: String?,
 )
@@ -138,8 +147,11 @@ data class ExpenseSplitDTO(
     val id: UUID,
     val userId: UUID,
     val displayName: String,
+    @field:Schema(description = MINOR_UNITS)
     val originalAmount: Long,
+    @field:Schema(description = MINOR_UNITS)
     val groupAmount: Long,
+    @field:Schema(description = MINOR_UNITS)
     val targetAmount: Long,
     val targetCurrency: String,
     val exchangeRate: BigDecimal,
@@ -197,12 +209,15 @@ data class ExpenseSummaryDTO(
     val title: String,
     val category: String?,
     val expenseDate: LocalDate,
+    @field:Schema(description = MINOR_UNITS)
     val originalAmount: Long,
     val originalCurrency: String,
+    @field:Schema(description = MINOR_UNITS)
     val groupAmount: Long,
     val groupCurrency: String,
     val splitType: SplitType,
     val notes: String?,
+    @field:Schema(description = MINOR_UNITS)
     val yourShare: Long,
     val yourShareCurrency: String,
     val receiptUrl: String?,

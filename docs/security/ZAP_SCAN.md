@@ -43,7 +43,7 @@ Lifespan** → 60 minutes. Set it back afterwards.
 ## 1. Start the API with the dev profile
 
 The dev profile listens on port **8086** and serves the OpenAPI description
-at `/v3/api-docs`. It is off in every other profile and still needs a token.
+at `/v3/api-docs`. It is off in every other profile; in dev it is served without a token.
 
 ```bash
 SPRING_PROFILES_ACTIVE=dev ./gradlew bootRun

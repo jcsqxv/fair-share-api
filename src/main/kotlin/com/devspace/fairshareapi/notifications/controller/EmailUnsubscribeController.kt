@@ -2,6 +2,7 @@ package com.devspace.fairshareapi.notifications.controller
 
 import com.devspace.fairshareapi.notifications.domain.EmailCategory
 import com.devspace.fairshareapi.notifications.service.EmailUnsubscribeService
+import io.swagger.v3.oas.annotations.security.SecurityRequirements
 import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RequestParam
@@ -20,6 +21,8 @@ data class UnsubscribedDTO(
 class EmailUnsubscribeController(
     private val emailUnsubscribeService: EmailUnsubscribeService,
 ) {
+    // Public: the signed token stands in for a login
+    @SecurityRequirements
     @PostMapping
     fun unsubscribe(
         @RequestParam token: String,

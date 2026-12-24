@@ -4,6 +4,7 @@ import com.devspace.fairshareapi.notifications.dto.MarkAllReadDTO
 import com.devspace.fairshareapi.notifications.dto.NotificationDTO
 import com.devspace.fairshareapi.notifications.dto.UnreadCountDTO
 import com.devspace.fairshareapi.notifications.service.NotificationService
+import org.springdoc.core.annotations.ParameterObject
 import org.springframework.data.domain.Page
 import org.springframework.data.domain.Pageable
 import org.springframework.data.web.PageableDefault
@@ -25,7 +26,7 @@ class NotificationController(
     fun getNotifications(
         @RequestParam(required = false) read: Boolean?,
         @RequestParam(required = false) groupId: UUID?,
-        @PageableDefault(size = 20) pageable: Pageable,
+        @ParameterObject @PageableDefault(size = 20) pageable: Pageable,
     ): Page<NotificationDTO> = notificationService.getNotifications(read, groupId, pageable)
 
     @GetMapping("/unread-count")

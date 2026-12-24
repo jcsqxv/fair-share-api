@@ -29,6 +29,8 @@ class SecurityConfig(
     private val rateLimiter: RateLimiter,
     private val currentUserProvider: CurrentUserProvider,
     @param:Value($$"${app.cors.allowed-origins}") private val allowedOrigins: List<String>,
+    @param:Value($$"${springdoc.api-docs.enabled:true}") private val apiDocsEnabled: Boolean,
+    @param:Value($$"${springdoc.swagger-ui.enabled:true}") private val swaggerUiEnabled: Boolean,
 ) {
     @Bean
     fun securityFilterChain(http: HttpSecurity): SecurityFilterChain {
@@ -51,6 +53,9 @@ class SecurityConfig(
                     // Unsubscribe links in emails (FS-041): the signed token stands in for a login
                     .requestMatchers(HttpMethod.POST, "/api/v1/email/unsubscribe")
                     .permitAll()
+                    // The API description and Swagger UI (FS-060), only where they are on: the dev profile
+                    .requestMatchers(*publicDocPaths())
+                    .permitAll()
                     .anyRequest()
                     .authenticated()
             }.oauth2ResourceServer {
@@ -63,6 +68,14 @@ class SecurityConfig(
             .addFilterAfter(UserRateLimitFilter(rateLimiter, currentUserProvider), BearerTokenAuthenticationFilter::class.java)
         return http.build()
     }
+
+    private fun publicDocPaths(): Array<String> =
+        listOfNotNull(
+            if (apiDocsEnabled) "/v3/api-docs" else null,
+            if (apiDocsEnabled) "/v3/api-docs/**" else null,
+            if (swaggerUiEnabled) "/swagger-ui.html" else null,
+            if (swaggerUiEnabled) "/swagger-ui/**" else null,
+        ).toTypedArray()
 
     /**
      * Lets a browser app on one of [allowedOrigins] call the API (FS-060). No credentials: the token
