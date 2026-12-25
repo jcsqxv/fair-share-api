@@ -1,6 +1,7 @@
 package com.devspace.fairshareapi.groups.controller
 
 import com.devspace.fairshareapi.groups.domain.Group
+import com.devspace.fairshareapi.notifications.shown
 import com.devspace.fairshareapi.shared.security.ApiSecurityTestBase
 import com.jayway.jsonpath.JsonPath
 import org.assertj.core.api.Assertions.assertThat
@@ -100,7 +101,9 @@ class GroupNoticesIntegrationTest : ApiSecurityTestBase() {
 
     private fun notices(type: String): List<Map<String, Any?>> =
         jdbcTemplate.queryForList(
-            "SELECT user_id, title, body, resource_type FROM notifications WHERE group_id = ? AND type = ?",
+            "SELECT user_id, ${shown(
+                "title",
+            )} AS title, ${shown("body")} AS body, resource_type FROM notifications WHERE group_id = ? AND type = ?",
             group.id,
             type,
         )

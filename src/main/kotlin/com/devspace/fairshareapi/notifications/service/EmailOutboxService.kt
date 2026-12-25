@@ -49,7 +49,10 @@ class EmailOutboxService(
         try {
             val recipient = checkNotNull(user) { "User ${email.userId} not found" }
             val groupName = email.groupId?.let(groupRepository::findNameById)
-            emailSender.send(emailRenderer.render(email, recipient, groupName))
+            // The name the person who acted has now, not when the email was queued
+            val actorName = email.actorId?.let { userRepository.findById(it).orElse(null)?.displayName }
+            val text = NotificationMessage(email.subject, email.body, email.actorId).shownAs(actorName)
+            emailSender.send(emailRenderer.render(email, recipient, groupName, text))
             email.status = EmailStatus.SENT
             email.sentAt = now
             email.lastError = null

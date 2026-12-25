@@ -2,6 +2,7 @@ package com.devspace.fairshareapi.expenses.recurring.scheduler
 
 import com.devspace.fairshareapi.currencies.service.ExchangeRateService
 import com.devspace.fairshareapi.groups.domain.Group
+import com.devspace.fairshareapi.notifications.shown
 import com.devspace.fairshareapi.shared.exception.ServiceUnavailableException
 import com.devspace.fairshareapi.shared.security.ApiSecurityTestBase
 import org.assertj.core.api.Assertions.assertThat
@@ -111,7 +112,9 @@ class RecurringExpenseJobIntegrationTest : ApiSecurityTestBase() {
         // Everyone else on it is told, as for any expense
         assertThat(
             jdbcTemplate.queryForList(
-                "SELECT user_id, title, body FROM notifications WHERE resource_id = ? AND type = 'EXPENSE_ADDED'",
+                "SELECT user_id, ${shown(
+                    "title",
+                )} AS title, ${shown("body")} AS body FROM notifications WHERE resource_id = ? AND type = 'EXPENSE_ADDED'",
                 expense["id"],
             ),
         ).containsExactlyInAnyOrder(
@@ -205,7 +208,11 @@ class RecurringExpenseJobIntegrationTest : ApiSecurityTestBase() {
         assertThat(pausedNotices(id)).containsExactly(kofi.id)
         assertThat(
             jdbcTemplate.queryForMap(
-                "SELECT title, body, group_id FROM notifications WHERE resource_id = ? AND type = 'RECURRING_EXPENSE_PAUSED'",
+                "SELECT ${shown(
+                    "title",
+                )} AS title, ${shown(
+                    "body",
+                )} AS body, group_id FROM notifications WHERE resource_id = ? AND type = 'RECURRING_EXPENSE_PAUSED'",
                 id,
             ),
         ).isEqualTo(

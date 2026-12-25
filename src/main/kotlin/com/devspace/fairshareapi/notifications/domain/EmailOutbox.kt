@@ -28,6 +28,9 @@ class EmailOutbox(
     val subject: String,
     @Column(nullable = false, updatable = false, columnDefinition = "TEXT")
     val body: String,
+    /** Whose name goes where the subject and body hold [ACTOR][com.devspace.fairshareapi.notifications.service.ACTOR]. */
+    @Column(updatable = false)
+    val actorId: UUID? = null,
     @Column(updatable = false)
     val groupId: UUID?,
     @Enumerated(EnumType.STRING)

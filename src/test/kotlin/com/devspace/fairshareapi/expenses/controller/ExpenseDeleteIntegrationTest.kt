@@ -11,6 +11,7 @@ import com.devspace.fairshareapi.expenses.repository.ExpenseSplitRepository
 import com.devspace.fairshareapi.groups.domain.Group
 import com.devspace.fairshareapi.groups.domain.GroupStatus
 import com.devspace.fairshareapi.groups.domain.MemberStatus
+import com.devspace.fairshareapi.notifications.shown
 import com.devspace.fairshareapi.shared.security.ApiSecurityTestBase
 import org.hamcrest.Matchers.containsString
 import org.junit.jupiter.api.AfterEach
@@ -280,7 +281,9 @@ class ExpenseDeleteIntegrationTest : ApiSecurityTestBase() {
             listOf("Ama deleted Dinner|It was USD 10.00"),
             jdbcTemplate
                 .queryForList(
-                    "SELECT DISTINCT title || '|' || body FROM notifications WHERE type = 'EXPENSE_DELETED' AND resource_id = ?",
+                    "SELECT DISTINCT ${shown(
+                        "title",
+                    )} || '|' || ${shown("body")} FROM notifications WHERE type = 'EXPENSE_DELETED' AND resource_id = ?",
                     String::class.java,
                     expense.id,
                 ),

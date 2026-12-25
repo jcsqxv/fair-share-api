@@ -51,11 +51,13 @@ class SmtpEmailDeliveryIntegrationTest : ApiSecurityTestBase() {
     private lateinit var transactionTemplate: TransactionTemplate
 
     private lateinit var ama: TestUser
+    private lateinit var kofi: TestUser
     private lateinit var group: Group
 
     @BeforeEach
     fun setUp() {
         ama = createUser("Ama")
+        kofi = createUser("Kofi")
         group = createGroup(ama)
         // Earlier suites' emails go out on this run too; only Ama's count here
         job.run(Instant.now())
@@ -69,17 +71,17 @@ class SmtpEmailDeliveryIntegrationTest : ApiSecurityTestBase() {
                 Triple(
                     NotificationType.EXPENSE_ADDED,
                     ResourceType.EXPENSE,
-                    NotificationTexts.expenseAdded("Kofi", "Rent", 120000, "USD", false),
+                    NotificationTexts.expenseAdded(kofi.id, "Rent", 120000, "USD", false),
                 ),
                 Triple(
                     NotificationType.SETTLEMENT_INITIATED,
                     ResourceType.SETTLEMENT,
-                    NotificationTexts.settlementInitiated("Kofi", 3000, "USD", "MOMO-123"),
+                    NotificationTexts.settlementInitiated(kofi.id, 3000, "USD", "MOMO-123"),
                 ),
                 Triple(
                     NotificationType.SETTLEMENT_DISPUTED,
                     ResourceType.SETTLEMENT,
-                    NotificationTexts.settlementDisputed("Ama", 3000, "USD", "Not received"),
+                    NotificationTexts.settlementDisputed(ama.id, 3000, "USD", "Not received"),
                 ),
                 Triple(NotificationType.MEMBER_REMOVED, ResourceType.MEMBER, NotificationTexts.memberRemoved(group.name)),
                 Triple(
@@ -99,7 +101,8 @@ class SmtpEmailDeliveryIntegrationTest : ApiSecurityTestBase() {
                         resourceId,
                     )
                 }
-                message
+                // What Ama should read, with the name of whoever acted filled in
+                message.shownAs(mapOf(kofi.id to "Kofi", ama.id to "Ama")[message.actorId])
             }
 
         job.run(Instant.now())

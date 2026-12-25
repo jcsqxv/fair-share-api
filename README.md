@@ -37,9 +37,9 @@ The API is complete for a first client. The only planned feature left is real-ti
 - **Recurring expenses**: weekly or monthly; a daily job adds each one when due, and pauses it with a reason if a person in it leaves.
 - **Balances & debt simplification**: pairwise balances, each person's totals, and a payment plan of at most n − 1 payments.
 - **Settlements**: a payer records a payment with proof (a payment reference or a photo, required); the recipient confirms or disputes it, and the payer can cancel it while it's pending.
-- **Notifications**: stored in-app notifications with read state, and emails (SES or SMTP) with one-click unsubscribe, sent through an outbox with retries. A weekly reminder tells people with a balance what they owe or are owed.
+- **Notifications**: stored in-app notifications with read state, and emails (SES or SMTP) with one-click unsubscribe, sent through an outbox with retries. The person a notification names is shown by their current name, filled in when it is listed or the email sent. A weekly reminder tells people with a balance what they owe or are owed.
 - **Audit log**: every change to a group is recorded; admins can read the group's log.
-- **Account deletion**: once the person has settled up everywhere, the account is anonymised and its old tokens stop working.
+- **Account deletion**: once the person has settled up everywhere, the account is anonymised and its old tokens stop working. Expenses, settlements and the notifications others received then show them as "Deleted user".
 - **Protection**: per-address and per-user rate limits, CORS for the web client, upload checks, and an OpenAPI description in development.
 
 Not built: `PERCENTAGE` and `SHARES` split types (no issue open), and WebSocket push (#57).

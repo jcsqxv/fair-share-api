@@ -3,6 +3,7 @@ package com.devspace.fairshareapi.notifications.dto
 import com.devspace.fairshareapi.notifications.domain.Notification
 import com.devspace.fairshareapi.notifications.domain.NotificationType
 import com.devspace.fairshareapi.notifications.domain.ResourceType
+import com.devspace.fairshareapi.notifications.service.NotificationMessage
 import java.time.Instant
 import java.util.UUID
 
@@ -27,12 +28,14 @@ data class MarkAllReadDTO(
     val updated: Int,
 )
 
-fun Notification.toDTO() =
-    NotificationDTO(
+/** With [actorName], the current name of the person it names, filled in. */
+fun Notification.toDTO(actorName: String?): NotificationDTO {
+    val shown = NotificationMessage(title, body, actorId).shownAs(actorName)
+    return NotificationDTO(
         id = id,
         type = type,
-        title = title,
-        body = body,
+        title = shown.title,
+        body = shown.body,
         groupId = groupId,
         resourceType = resourceType,
         resourceId = resourceId,
@@ -40,3 +43,4 @@ fun Notification.toDTO() =
         createdAt = requireNotNull(createdAt),
         readAt = readAt,
     )
+}

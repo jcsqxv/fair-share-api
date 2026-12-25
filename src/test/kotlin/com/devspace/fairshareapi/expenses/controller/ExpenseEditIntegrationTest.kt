@@ -8,6 +8,7 @@ import com.devspace.fairshareapi.groups.domain.GroupMember
 import com.devspace.fairshareapi.groups.domain.GroupStatus
 import com.devspace.fairshareapi.groups.domain.MemberRole
 import com.devspace.fairshareapi.groups.domain.MemberStatus
+import com.devspace.fairshareapi.notifications.shown
 import com.devspace.fairshareapi.shared.security.ApiSecurityTestBase
 import com.jayway.jsonpath.JsonPath
 import org.hamcrest.Matchers.contains
@@ -319,7 +320,9 @@ class ExpenseEditIntegrationTest : ApiSecurityTestBase() {
             listOf("Ama edited Dinner|Now USD 10.00"),
             jdbcTemplate
                 .queryForList(
-                    "SELECT DISTINCT title || '|' || body FROM notifications WHERE type = 'EXPENSE_EDITED' AND resource_id = ?",
+                    "SELECT DISTINCT ${shown(
+                        "title",
+                    )} || '|' || ${shown("body")} FROM notifications WHERE type = 'EXPENSE_EDITED' AND resource_id = ?",
                     String::class.java,
                     id,
                 ),

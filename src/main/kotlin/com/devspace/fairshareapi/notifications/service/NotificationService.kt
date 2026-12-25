@@ -60,6 +60,7 @@ class NotificationService(
                         type = type,
                         title = text.title,
                         body = text.body,
+                        actorId = text.actorId,
                         resourceId = resourceId,
                         resourceType = resourceType,
                         read = false,
@@ -78,6 +79,7 @@ class NotificationService(
                         notificationType = type,
                         subject = text.title,
                         body = text.body ?: text.title,
+                        actorId = text.actorId,
                         groupId = groupId,
                         resourceType = resourceType,
                         resourceId = resourceId,
@@ -99,7 +101,9 @@ class NotificationService(
             throw BadRequestException("INVALID_SORT", "Notifications are always listed newest first, so sort is not supported.")
         }
         val page = PageRequest.of(pageable.pageNumber, minOf(pageable.pageSize, MAX_PAGE_SIZE))
-        return notificationRepository.findForUser(userId, read, groupId, page).map { it.toDTO() }
+        val notifications = notificationRepository.findForUser(userId, read, groupId, page)
+        val names = actorNames(notifications.content)
+        return notifications.map { it.toDTO(names[it.actorId]) }
     }
 
     @Transactional(readOnly = true)
@@ -117,13 +121,20 @@ class NotificationService(
             notification.read = true
             notification.readAt = Instant.now().truncatedTo(ChronoUnit.MICROS)
         }
-        return notification.toDTO()
+        return notification.toDTO(actorNames(listOf(notification))[notification.actorId])
     }
 
     /** Marks all the caller's unread notifications read, or only one group's, in one update. */
     @Transactional
     fun markAllRead(groupId: UUID?): MarkAllReadDTO =
         MarkAllReadDTO(notificationRepository.markAllRead(userService.getAuthenticatedUserId(), groupId, Instant.now()))
+
+    /** The current names of the people [notifications] name, in one query. */
+    private fun actorNames(notifications: List<Notification>): Map<UUID, String> {
+        val ids = notifications.mapNotNull { it.actorId }.toSet()
+        if (ids.isEmpty()) return emptyMap()
+        return userRepository.findAllById(ids).associate { it.id to it.displayName }
+    }
 
     private companion object {
         const val MAX_PAGE_SIZE = 50

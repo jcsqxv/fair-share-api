@@ -1,8 +1,12 @@
 package com.devspace.fairshareapi.users.controller
 
 import com.devspace.fairshareapi.groups.domain.Group
+import com.devspace.fairshareapi.notifications.shown
 import com.devspace.fairshareapi.shared.storage.S3ApiTestBase
 import org.assertj.core.api.Assertions.assertThat
+import org.hamcrest.Matchers.containsString
+import org.hamcrest.Matchers.everyItem
+import org.hamcrest.Matchers.not
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.mockito.kotlin.whenever
@@ -104,11 +108,28 @@ class AccountDeletionIntegrationTest : S3ApiTestBase() {
 
         assertThat(
             jdbcTemplate.queryForList(
-                "SELECT title FROM notifications WHERE group_id = ? AND type = 'MEMBER_LEFT'",
+                "SELECT ${shown("title")} AS title FROM notifications WHERE group_id = ? AND type = 'MEMBER_LEFT'",
                 String::class.java,
                 group.id,
             ),
         ).containsExactly("Deleted user left ${group.name}", "Deleted user left ${group.name}")
+    }
+
+    @Test
+    fun `notifications the others got about the person no longer show their name`() {
+        // Kofi paid for dinner shared with Yaw, and Yaw paid him back: Yaw was told Kofi added it
+        expense(paidBy = kofi, 600, kofi, yaw)
+        settlement(from = yaw, to = kofi, 300, "CONFIRMED")
+
+        deleteAccount(kofi).andExpect { status { isNoContent() } }
+
+        mockMvc.get("/api/v1/notifications?groupId=${group.id}") { header("Authorization", yaw.bearer) }.andExpect {
+            status { isOk() }
+            // Newest first: being told the person left, then the expense they added
+            jsonPath("$.content[1].type") { value("EXPENSE_ADDED") }
+            jsonPath("$.content[1].title") { value("Deleted user added Dinner") }
+            jsonPath("$.content[*].title") { value(everyItem(not(containsString("Kofi")))) }
+        }
     }
 
     @Test
