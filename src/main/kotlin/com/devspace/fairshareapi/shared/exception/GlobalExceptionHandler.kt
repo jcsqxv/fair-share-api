@@ -21,7 +21,7 @@ import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExcep
 /**
  * Turns every error into `{"error": {code, message, details}}`. Errors Spring raises before a controller
  * runs (an unreadable body, an unknown path, a wrong method) come through [ResponseEntityExceptionHandler],
- * which gives each its proper 4xx status instead of leaving it to the 500 catch-all (FS-063).
+ * which gives each its proper 4xx status instead of leaving it to the 500 catch-all.
  */
 @RestControllerAdvice
 class GlobalExceptionHandler : ResponseEntityExceptionHandler() {

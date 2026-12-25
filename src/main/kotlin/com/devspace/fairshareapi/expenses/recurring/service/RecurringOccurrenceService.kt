@@ -31,7 +31,7 @@ class RecurringExpenseBlockedException(
 ) : RuntimeException(reason)
 
 /**
- * The daily job's steps for one recurring expense (FS-067), each in its own transaction, so a failure
+ * The daily job's steps for one recurring expense, each in its own transaction, so a failure
  * undoes only that step.
  */
 @Service

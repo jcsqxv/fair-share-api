@@ -34,7 +34,7 @@ class NotificationService(
 ) {
     /**
      * Tells [userIds] about a change, with [message], in the transaction that makes the change: if it
-     * rolls back, nothing is sent. The [type] decides the channels (FS-048): in the app, one unread
+     * rolls back, nothing is sent. The [type] decides the channels: in the app, one unread
      * notification per person; by email, one email each in the outbox, which a job sends once this
      * commits, except to people who turned that kind of email off.
      */

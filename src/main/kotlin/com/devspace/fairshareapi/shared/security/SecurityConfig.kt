@@ -48,13 +48,13 @@ class SecurityConfig(
                 it.accessDeniedHandler(jwtAccessDeniedHandler)
             }.authorizeHttpRequests {
                 it
-                    // Health and the host's probes (FS-061); health shows no details
+                    // Health and the host's probes; health shows no details
                     .requestMatchers("/actuator/health", "/actuator/health/liveness", "/actuator/health/readiness")
                     .permitAll()
-                    // Unsubscribe links in emails (FS-041): the signed token stands in for a login
+                    // Unsubscribe links in emails: the signed token stands in for a login
                     .requestMatchers(HttpMethod.POST, "/api/v1/email/unsubscribe")
                     .permitAll()
-                    // The API description and Swagger UI (FS-060), only where they are on: the dev profile
+                    // The API description and Swagger UI, only where they are on: the dev profile
                     .requestMatchers(*publicDocPaths())
                     .permitAll()
                     .anyRequest()
@@ -64,7 +64,7 @@ class SecurityConfig(
                     jwt.jwtAuthenticationConverter(internalJwtAuthenticationConverter)
                 }
             }
-            // Rate limits (FS-059): by address before the token is read, then by person once it is
+            // Rate limits: by address before the token is read, then by person once it is
             .addFilterBefore(IpRateLimitFilter(rateLimiter), BearerTokenAuthenticationFilter::class.java)
             .addFilterAfter(UserRateLimitFilter(rateLimiter, currentUserProvider), BearerTokenAuthenticationFilter::class.java)
         return http.build()
@@ -79,7 +79,7 @@ class SecurityConfig(
         ).toTypedArray()
 
     /**
-     * Lets a browser app on one of [allowedOrigins] call the API (FS-060). No credentials: the token
+     * Lets a browser app on one of [allowedOrigins] call the API. No credentials: the token
      * travels in the Authorization header, never in a cookie. Other origins are refused.
      */
     @Bean

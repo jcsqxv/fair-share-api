@@ -23,7 +23,7 @@ import org.springframework.web.multipart.MultipartFile
 import java.util.UUID
 
 /**
- * An expense's receipt image (FS-027). Only the person who added the expense, any of its payers or an
+ * An expense's receipt image. Only the person who added the expense, any of its payers or an
  * admin may change it. Every check runs before the upload, so a refused request stores nothing, and again under the
  * group's lock, which edits and deletes also take: an edit saves the whole expense row, so without the
  * lock it could overwrite a receipt saved while it ran.

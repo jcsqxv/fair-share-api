@@ -10,7 +10,7 @@ import org.springframework.stereotype.Component
 import org.springframework.web.util.HtmlUtils
 
 /**
- * Lays out every email the same way (FS-041): the notification's title and body, the group, a link to
+ * Lays out every email the same way: the notification's title and body, the group, a link to
  * act on it, and a footer to turn that kind of email off. The text comes from [NotificationTexts]; what
  * differs by kind is the link and its label. HTML is escaped, as titles carry what people typed.
  */

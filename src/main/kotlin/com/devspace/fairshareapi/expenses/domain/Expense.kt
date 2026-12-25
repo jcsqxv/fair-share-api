@@ -64,7 +64,7 @@ class Expense(
     var exchangeRate: BigDecimal = BigDecimal.ONE,
     @Column(nullable = false)
     var rateDate: LocalDate = expenseDate,
-    // The recurring expense that created this one and the day it fell due (FS-067); null for one added by hand
+    // The recurring expense that created this one and the day it fell due; null for one added by hand
     @Column(updatable = false)
     val recurringExpenseId: UUID? = null,
     @Column(updatable = false)

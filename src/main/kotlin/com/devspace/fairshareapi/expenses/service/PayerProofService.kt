@@ -24,7 +24,7 @@ import org.springframework.web.multipart.MultipartFile
 import java.util.UUID
 
 /**
- * A payer's optional proof of what they paid towards an expense (FS-068). Only that payer or an admin
+ * A payer's optional proof of what they paid towards an expense. Only that payer or an admin
  * may change it. As with receipts, every check runs before the upload, so a refused request stores
  * nothing, and again under the group's lock, which edits and deletes also take.
  */

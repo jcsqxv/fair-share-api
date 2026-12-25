@@ -345,7 +345,7 @@ class GroupService(
     }
 
     /**
-     * Takes [userId] out of every group they are active in, for account deletion (FS-055), by the rules
+     * Takes [userId] out of every group they are active in, for account deletion, by the rules
      * for leaving: a group where their balance isn't zero, a payment naming them is pending, or they are
      * the last admin while others remain blocks it, and all such groups are reported together. A group
      * they are the only active member of is archived. The others are told without the person's name.

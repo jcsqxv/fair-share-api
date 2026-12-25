@@ -10,7 +10,7 @@ import org.springframework.mail.javamail.JavaMailSender
 import org.springframework.mail.javamail.MimeMessageHelper
 import org.springframework.stereotype.Component
 
-/** Sends over SMTP, configured by `spring.mail.*`; used locally with Mailpit (FS-041). */
+/** Sends over SMTP, configured by `spring.mail.*`; used locally with Mailpit. */
 @Component
 @ConditionalOnProperty(name = ["app.email.provider"], havingValue = "smtp")
 class SmtpEmailSender(

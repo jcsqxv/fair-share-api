@@ -30,7 +30,7 @@ import org.springframework.web.multipart.MultipartFile
 import java.util.UUID
 
 /**
- * Settlements in a group (FS-033). Amounts are in minor units of the group's currency. Proof is
+ * Settlements in a group. Amounts are in minor units of the group's currency. Proof is
  * mandatory: send JSON with a `proofReference`, or a multipart request with the JSON as part `settlement`
  * and a JPEG, PNG or WebP photo of up to 5 MB as part `proof`. An optional `Idempotency-Key` (a UUID)
  * makes a retry return the first result instead of saving again.
@@ -56,7 +56,7 @@ class SettlementController(
     ): ResponseEntity<SettlementDTO> = created(settlementService.initiateWithPhoto(groupId, request, proof, idempotencyKey))
 
     /**
-     * The group's settlements, newest first (FS-038). Filter by `status` (repeatable) and by `userId` as
+     * The group's settlements, newest first. Filter by `status` (repeatable) and by `userId` as
      * payer or recipient; `page` and `size` (default 20, at most 100); `sort` by `createdAt`, `settledAt`
      * or `amount`.
      */
@@ -69,21 +69,21 @@ class SettlementController(
         pageable: Pageable,
     ): Page<SettlementDTO> = settlementService.getSettlements(groupId, filter, pageable)
 
-    /** One settlement, for any active member (FS-037). */
+    /** One settlement, for any active member. */
     @GetMapping("/{settlementId}")
     fun getSettlement(
         @PathVariable groupId: UUID,
         @PathVariable settlementId: UUID,
     ): SettlementDTO = settlementService.getSettlement(groupId, settlementId)
 
-    /** The recipient confirms a pending settlement; from then on it counts in the balances (FS-034). */
+    /** The recipient confirms a pending settlement; from then on it counts in the balances. */
     @PostMapping("/{settlementId}/confirm")
     fun confirm(
         @PathVariable groupId: UUID,
         @PathVariable settlementId: UUID,
     ): SettlementDTO = settlementService.confirm(groupId, settlementId)
 
-    /** The recipient disputes a pending settlement, with a reason of up to 500 characters (FS-035). */
+    /** The recipient disputes a pending settlement, with a reason of up to 500 characters. */
     @PostMapping("/{settlementId}/dispute")
     fun dispute(
         @PathVariable groupId: UUID,
@@ -91,7 +91,7 @@ class SettlementController(
         @Valid @RequestBody request: DisputeRequest,
     ): SettlementDTO = settlementService.dispute(groupId, settlementId, request)
 
-    /** The payer cancels their own pending settlement (FS-036). */
+    /** The payer cancels their own pending settlement. */
     @PostMapping("/{settlementId}/cancel")
     fun cancel(
         @PathVariable groupId: UUID,

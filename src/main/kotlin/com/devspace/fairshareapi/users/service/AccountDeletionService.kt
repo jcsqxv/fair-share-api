@@ -13,7 +13,7 @@ import org.springframework.transaction.annotation.Transactional
 import java.time.Instant
 
 /**
- * Deletes the caller's account at once (FS-055). The row stays, anonymised, because expenses, splits,
+ * Deletes the caller's account at once. The row stays, anonymised, because expenses, splits,
  * settlements and the audit log refer to it: other members go on seeing correct balances and history,
  * under "Deleted user". Everything that is only about the person is removed.
  */

@@ -2,7 +2,7 @@ package com.devspace.fairshareapi.notifications.domain
 
 import com.devspace.fairshareapi.users.domain.User
 
-/** The kinds of email a person can turn off (FS-041), each with its own setting. */
+/** The kinds of email a person can turn off, each with its own setting. */
 enum class EmailCategory {
     ACTIVITY,
     REMINDERS,

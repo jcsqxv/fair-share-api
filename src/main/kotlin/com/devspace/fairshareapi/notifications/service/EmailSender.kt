@@ -16,7 +16,7 @@ data class EmailMessage(
 /**
  * Delivers one email, throwing if it can't. Throws [PermanentEmailFailure] when trying again can't help,
  * such as a refused address; anything else is tried again later. `app.email.provider` picks the
- * provider (FS-041): `ses` in production, `smtp` locally (Mailpit), `log` (the default) sends nothing.
+ * provider: `ses` in production, `smtp` locally (Mailpit), `log` (the default) sends nothing.
  */
 fun interface EmailSender {
     fun send(email: EmailMessage)

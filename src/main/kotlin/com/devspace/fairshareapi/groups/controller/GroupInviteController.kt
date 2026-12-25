@@ -38,7 +38,7 @@ class GroupInviteController(
         @Valid @RequestBody request: InviteDurationRequest,
     ): GroupInviteEntryDTO = groupInviteService.deactivate(groupId, request.duration!!)
 
-    /** 200 with the group when joined at once; 202 with the request when an admin must approve (FS-053). */
+    /** 200 with the group when joined at once; 202 with the request when an admin must approve. */
     @PostMapping("/join")
     fun joinGroup(
         @Valid @RequestBody request: JoinGroupRequest,

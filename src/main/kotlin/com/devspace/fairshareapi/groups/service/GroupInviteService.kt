@@ -130,7 +130,7 @@ class GroupInviteService(
     }
 
     /**
-     * Uses an invite link: joins at once, or, where an admin must approve (FS-053), asks the group's
+     * Uses an invite link: joins at once, or, where an admin must approve, asks the group's
      * admins. Someone who was removed always needs approval; anyone else only if the group asks for it.
      */
     @Transactional

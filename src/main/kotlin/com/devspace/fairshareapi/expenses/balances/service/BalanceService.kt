@@ -14,8 +14,8 @@ data class GroupBalances(
 )
 
 /**
- * Balances are never stored: they are derived from the group's expenses and confirmed settlements
- * (FS-029). A positive balance means the person is owed money; a negative one means they owe it.
+ * Balances are never stored: they are derived from the group's expenses and confirmed settlements.
+ * A positive balance means the person is owed money; a negative one means they owe it.
  * Amounts are minor units of the group's currency. Deleted expenses and shares, and settlements that
  * are not CONFIRMED, never count.
  */
@@ -52,7 +52,7 @@ class BalanceService(
     }
 
     /**
-     * The caller's balance in each of [groupIds], in one query whatever their number (FS-032); a group
+     * The caller's balance in each of [groupIds], in one query whatever their number; a group
      * where the caller has nothing is left out. Counted the same way as [getDerivedBalance].
      */
     @Transactional(readOnly = true)

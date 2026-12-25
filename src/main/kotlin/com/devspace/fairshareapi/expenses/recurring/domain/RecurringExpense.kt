@@ -47,7 +47,7 @@ class RecurringExpensePart(
 )
 
 /**
- * A template for an expense that repeats, such as rent (FS-067). Its fields are an expense's, in the
+ * A template for an expense that repeats, such as rent. Its fields are an expense's, in the
  * template's own [currency], without a date; a daily job creates one expense on each due date.
  */
 @Entity

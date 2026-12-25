@@ -26,7 +26,7 @@ data class GroupListRow(
 }
 
 /**
- * The caller's group list (FS-032). Native SQL, because the order is computed: a group's last activity is
+ * The caller's group list. Native SQL, because the order is computed: a group's last activity is
  * the latest change to the group itself, any expense (deleting one included), any settlement or a member
  * joining. Run through the [EntityManager] so the queries are counted with the rest of the request's.
  */

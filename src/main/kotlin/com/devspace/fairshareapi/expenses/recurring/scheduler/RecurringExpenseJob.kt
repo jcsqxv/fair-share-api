@@ -14,7 +14,7 @@ import java.time.ZoneOffset
 import java.util.UUID
 
 /**
- * Creates the expenses that recurring expenses fall due for (FS-067), daily at 02:00 UTC by default.
+ * Creates the expenses that recurring expenses fall due for, daily at 02:00 UTC by default.
  * Each due template is caught up to today, one expense per transaction. One that can't go on (someone
  * on it has left, the group is archived) is paused and its creator told; a failure that may pass, such
  * as exchange rates being unavailable, leaves it due for the next run. One template's failure never

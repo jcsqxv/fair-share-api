@@ -68,7 +68,7 @@ jobs:
           name: coverage-report
           path: "**/build/reports/jacoco/test/html/"
 
-  # Builds the image (FS-061) and checks it refuses to start without its settings. Publishing it waits
+  # Builds the image and checks it refuses to start without its settings. Publishing it waits
   # until a host is chosen.
   image:
     runs-on: ubuntu-latest

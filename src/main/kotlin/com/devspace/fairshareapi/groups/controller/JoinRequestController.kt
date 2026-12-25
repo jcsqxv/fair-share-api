@@ -9,7 +9,7 @@ import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RestController
 import java.util.UUID
 
-/** A group's admins deciding who may join (FS-053). */
+/** A group's admins deciding who may join. */
 @RestController
 @RequestMapping("/api/v1/groups/{groupId}/join-requests")
 class JoinRequestController(

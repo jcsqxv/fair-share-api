@@ -10,7 +10,7 @@ import jakarta.persistence.ManyToOne
 import jakarta.persistence.Table
 
 /**
- * What one person paid towards an expense (FS-066): [originalAmount] in the expense's own currency and
+ * What one person paid towards an expense: [originalAmount] in the expense's own currency and
  * [amount] in the group's. An expense's payers always add up to its total.
  */
 @Entity
@@ -26,7 +26,7 @@ class ExpensePayer(
     var amount: Long,
     @Column(nullable = false)
     var originalAmount: Long,
-    // The optional proof of payment's storage key (FS-068); responses show a presigned link, never the key
+    // The optional proof of payment's storage key; responses show a presigned link, never the key
     @Column(length = 255)
     var proofKey: String? = null,
 ) : BaseEntity()

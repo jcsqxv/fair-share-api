@@ -4,7 +4,7 @@ import java.math.BigInteger
 import java.util.UUID
 
 /**
- * Who owes whom within one expense (FS-066). Each person's net is what they paid minus their share.
+ * Who owes whom within one expense. Each person's net is what they paid minus their share.
  * Everyone who is short owes everyone who is over, in proportion: what the debtor is short times what
  * the creditor is over, divided by the expense's total overpaid. With one payer this is simply each
  * participant owing the payer their share.

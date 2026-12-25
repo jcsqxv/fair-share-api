@@ -10,7 +10,7 @@ import org.springframework.http.HttpStatus
 import org.springframework.web.filter.OncePerRequestFilter
 
 /**
- * Limits each address, before the token is read (FS-059). The address is the one the forwarded
+ * Limits each address, before the token is read. The address is the one the forwarded
  * headers give, so it is only as trustworthy as the proxy setup in front of the API.
  */
 class IpRateLimitFilter(
@@ -27,7 +27,7 @@ class IpRateLimitFilter(
     }
 }
 
-/** Limits each logged-in person across the API, and their attempts to join a group (FS-059). */
+/** Limits each logged-in person across the API, and their attempts to join a group. */
 class UserRateLimitFilter(
     private val rateLimiter: RateLimiter,
     private val currentUserProvider: CurrentUserProvider,

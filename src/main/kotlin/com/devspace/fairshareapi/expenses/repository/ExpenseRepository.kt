@@ -21,7 +21,7 @@ data class ExpenseRateKey(
 }
 
 interface ExpenseRepository : JpaRepository<Expense, UUID> {
-    /** Whether a recurring expense has created its expense for [date], deleted or not (FS-067). */
+    /** Whether a recurring expense has created its expense for [date], deleted or not. */
     @Query(
         value = "SELECT EXISTS (SELECT 1 FROM expenses WHERE recurring_expense_id = :id AND occurrence_date = :date)",
         nativeQuery = true,

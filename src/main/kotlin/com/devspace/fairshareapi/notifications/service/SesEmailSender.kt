@@ -22,7 +22,7 @@ import software.amazon.awssdk.services.sesv2.model.SesV2Exception
 import software.amazon.awssdk.services.sesv2.model.BadRequestException as SesBadRequestException
 
 /**
- * Sends through the Amazon SES v2 HTTP API, the production provider (FS-041): the AWS SDK is already
+ * Sends through the Amazon SES v2 HTTP API, the production provider: the AWS SDK is already
  * used for S3, so no new vendor. Credentials come from the default AWS chain (an IAM role, or
  * AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY).
  */

@@ -27,7 +27,7 @@ enum class IdempotencyScope {
 }
 
 /**
- * Runs a create at most once per user and key (FS-058). The key is claimed as the first statement of the
+ * Runs a create at most once per user and key. The key is claimed as the first statement of the
  * caller's transaction and the result stored before it commits, so:
  * - a repeat with the same request gets the stored result;
  * - a repeat with a different request is refused;

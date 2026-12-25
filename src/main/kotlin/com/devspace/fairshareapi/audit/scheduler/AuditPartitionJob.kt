@@ -11,7 +11,7 @@ import java.time.Instant
 import java.time.ZoneOffset
 
 /**
- * Keeps yearly audit_logs partitions for this year and the next two (FS-062), so an audit insert, and
+ * Keeps yearly audit_logs partitions for this year and the next two, so an audit insert, and
  * with it the action being audited, never fails for lack of one. Runs at startup and monthly (the 1st at
  * 03:00 UTC by default, AUDIT_PARTITIONS_CRON); a failure is logged as an error with a year or more to fix it.
  */

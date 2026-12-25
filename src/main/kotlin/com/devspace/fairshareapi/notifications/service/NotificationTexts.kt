@@ -20,7 +20,7 @@ data class NotificationMessage(
     }
 }
 
-/** The text of each notification (FS-039). Amounts are in minor units of [currency]. */
+/** The text of each notification. Amounts are in minor units of [currency]. */
 object NotificationTexts {
     fun expenseAdded(
         actor: String,

@@ -5,7 +5,7 @@ import java.io.ByteArrayOutputStream
 import java.util.zip.CRC32
 
 /**
- * Removes metadata from uploaded images (FS-064): EXIF (GPS position, device, time, the embedded preview),
+ * Removes metadata from uploaded images: EXIF (GPS position, device, time, the embedded preview),
  * XMP, IPTC, comments, text and anything after the image's end. Only sections that draw the image are
  * kept, copied byte for byte, so the image is never re-encoded and loses no quality. Anything unknown is
  * dropped. A photo stored sideways keeps a new EXIF block with only its orientation, so it still shows

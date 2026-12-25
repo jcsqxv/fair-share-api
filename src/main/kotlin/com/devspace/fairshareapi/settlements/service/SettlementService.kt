@@ -50,9 +50,9 @@ import java.util.HexFormat
 import java.util.UUID
 
 /**
- * Settlements: the caller says they paid another member, with mandatory proof (FS-033). It stays
- * PENDING, and out of every balance, until the recipient confirms it (FS-034) or disputes it (FS-035), or
- * the payer cancels it (FS-036). Amounts are in minor units of the group's currency.
+ * Settlements: the caller says they paid another member, with mandatory proof. It stays
+ * PENDING, and out of every balance, until the recipient confirms it or disputes it, or
+ * the payer cancels it. Amounts are in minor units of the group's currency.
  */
 @Service
 class SettlementService(
@@ -191,7 +191,7 @@ class SettlementService(
         return toDTO(settlement.id)
     }
 
-    /** One settlement, for any active member; its photo link is signed afresh (FS-037). */
+    /** One settlement, for any active member; its photo link is signed afresh. */
     @Transactional(readOnly = true)
     fun getSettlement(
         groupId: UUID,
@@ -205,7 +205,7 @@ class SettlementService(
 
     /**
      * A page of the group's settlements, newest first unless sorted by `createdAt`, `settledAt` or
-     * `amount`, for any active member (FS-038). Photo links are signed afresh on every item.
+     * `amount`, for any active member. Photo links are signed afresh on every item.
      */
     @Transactional(readOnly = true)
     fun getSettlements(

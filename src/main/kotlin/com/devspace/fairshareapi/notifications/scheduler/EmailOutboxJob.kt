@@ -10,7 +10,7 @@ import org.springframework.stereotype.Component
 import java.time.Instant
 
 /**
- * Sends the emails waiting in the outbox (FS-039), every minute by default. Emails are written with the
+ * Sends the emails waiting in the outbox, every minute by default. Emails are written with the
  * change they report, so one saved just before the app stopped is sent on the next run. One email
  * failing never stops the others.
  */

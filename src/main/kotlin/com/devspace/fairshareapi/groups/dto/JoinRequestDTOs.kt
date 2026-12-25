@@ -15,7 +15,7 @@ data class JoinRequestDTO(
     val decidedAt: Instant?,
 )
 
-/** What using an invite link did: joined at once, or asked the group's admins (FS-053). */
+/** What using an invite link did: joined at once, or asked the group's admins. */
 sealed interface JoinResult {
     data class Joined(
         val group: GroupDetailDTO,

@@ -104,7 +104,7 @@ data class UpdateGroupRequest(
     val description: String?,
     @field:Future(message = "End date must be in the future.")
     val endDate: LocalDate?,
-    // Whether an admin must approve each newcomer (FS-053)
+    // Whether an admin must approve each newcomer
     val joinApprovalRequired: Boolean? = null,
 )
 

@@ -21,7 +21,7 @@ const val MINOR_UNITS =
         "A currency without minor units, such as JPY, counts whole units."
 
 /**
- * What the generated API description can't tell by itself (FS-060): the bearer-token login, the
+ * What the generated API description can't tell by itself: the bearer-token login, the
  * error body every failure shares, and the statuses any endpoint can answer with.
  */
 @Configuration

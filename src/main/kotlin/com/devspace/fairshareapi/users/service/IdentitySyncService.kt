@@ -55,7 +55,7 @@ class IdentitySyncService(
         return if (existingIdentity != null) {
             syncProfile(existingIdentity.user, profile, actualProvider)
         } else {
-            // A token from before the account was deleted (FS-055); a later sign-in starts afresh
+            // A token from before the account was deleted; a later sign-in starts afresh
             if (deletedIdentities.isRevoked(actualProvider, externalSubject, jwt.issuedAt)) {
                 logger.warn("Rejected a token issued before its account was deleted, provider={}", actualProvider)
                 throw InvalidBearerTokenException("This account was deleted")
