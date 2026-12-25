@@ -207,7 +207,7 @@ Settings come from environment variables or `application.properties`. The `prod`
 | `MAIL_USERNAME`, `MAIL_PASSWORD` | `spring.mail.username`, `spring.mail.password` | empty | SMTP login, `prod` profile only, where SMTP also uses STARTTLS |
 | `EMAIL_UNSUBSCRIBE_SECRET` | `app.email.unsubscribe-secret` | a local-only value | Signs unsubscribe links; 32+ random characters in production |
 | `FRONTEND_URL` | `app.frontend.url` | `http://localhost:3000` (`4000` with `dev`) | Web client URL, used in invite and email links |
-| `API_URL` | `app.api.url` | `http://localhost:8080` | This API's public URL, used for one-click unsubscribe |
+| `API_URL` | `app.api.url` | `http://localhost:` and the server port; required with `prod` | This API's public URL, used for one-click unsubscribe |
 | `CORS_ALLOWED_ORIGINS` | `app.cors.allowed-origins` | `FRONTEND_URL` | Comma-separated origins a browser app may call the API from |
 | `TRUSTED_PROXIES` | `server.tomcat.remoteip.internal-proxies` | private and loopback addresses | Proxies whose `X-Forwarded-*` headers are believed; see [Behind a proxy](docs/DEPLOYMENT.md#behind-a-proxy) |
 | `RATE_LIMIT_ENABLED` | `app.rate-limit.enabled` | `true` | Turns the rate limits on or off |
@@ -369,8 +369,7 @@ Work is tracked as GitHub issues. Everything planned for the first release is bu
 docker compose up -d --wait
 
 # The API on http://localhost:8086
-SPRING_PROFILES_ACTIVE=dev S3_ENDPOINT=http://localhost:4566 EMAIL_PROVIDER=smtp \
-  API_URL=http://localhost:8086 ./gradlew bootRun
+SPRING_PROFILES_ACTIVE=dev S3_ENDPOINT=http://localhost:4566 EMAIL_PROVIDER=smtp ./gradlew bootRun
 ```
 
 - Swagger UI: <http://localhost:8086/swagger-ui/index.html>

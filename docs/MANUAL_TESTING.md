@@ -14,7 +14,6 @@ docker compose up -d --wait
 SPRING_PROFILES_ACTIVE=dev \
   S3_ENDPOINT=http://localhost:4566 \
   EMAIL_PROVIDER=smtp \
-  API_URL=http://localhost:8086 \
   ./gradlew bootRun
 ```
 
@@ -270,8 +269,7 @@ minute, for example:
 
 ```bash
 BALANCE_REMINDER_CRON='0 * * * * *' SPRING_PROFILES_ACTIVE=dev \
-  S3_ENDPOINT=http://localhost:4566 EMAIL_PROVIDER=smtp API_URL=http://localhost:8086 \
-  ./gradlew bootRun
+  S3_ENDPOINT=http://localhost:4566 EMAIL_PROVIDER=smtp ./gradlew bootRun
 ```
 
 Within two minutes everyone with a balance has a reminder in Mailpit, such as

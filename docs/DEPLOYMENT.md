@@ -18,8 +18,7 @@ machine:
 
 ```bash
 docker compose up -d
-SPRING_PROFILES_ACTIVE=dev S3_ENDPOINT=http://localhost:4566 EMAIL_PROVIDER=smtp \
-  API_URL=http://localhost:8086 ./gradlew bootRun
+SPRING_PROFILES_ACTIVE=dev S3_ENDPOINT=http://localhost:4566 EMAIL_PROVIDER=smtp ./gradlew bootRun
 ```
 
 Without `EMAIL_PROVIDER=smtp` the API only logs its emails instead of sending them to
