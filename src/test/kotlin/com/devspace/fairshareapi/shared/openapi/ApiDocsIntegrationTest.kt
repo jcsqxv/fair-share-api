@@ -89,6 +89,21 @@ class ApiDocsIntegrationTest : ApiSecurityTestBase() {
     }
 
     @Test
+    fun `responses are described as JSON`() {
+        val operations = apiDocs().get("paths").values().flatMap { it.values() }
+        val mediaTypes =
+            operations.flatMap { operation ->
+                operation.get("responses").properties().flatMap { (status, response) ->
+                    response.get("content")?.propertyNames()?.map { status to it } ?: emptyList()
+                }
+            }
+
+        assertThat(mediaTypes.map { it.second }).doesNotContain("*/*")
+        assertThat(mediaTypes.filter { it.first.startsWith("2") }.map { it.second }.distinct())
+            .containsExactly("application/json")
+    }
+
+    @Test
     fun `the committed contract matches the endpoints`() {
         val actual = apiDocs()
         val file = Path.of("docs/api/openapi.json")
@@ -103,15 +118,8 @@ class ApiDocsIntegrationTest : ApiSecurityTestBase() {
             ).isEqualTo(actual)
     }
 
-    /** The schema of a success response, whatever media type it is listed under; null when the status is missing. */
-    private fun successSchema(response: JsonNode?): String? =
-        response
-            ?.get("content")
-            ?.properties()
-            ?.firstOrNull()
-            ?.value
-            ?.at("/schema/\$ref")
-            ?.asString()
+    /** The JSON schema of a response; empty when the status, or its JSON body, is missing. */
+    private fun successSchema(response: JsonNode?): String? = response?.at("/content/application~1json/schema/\$ref")?.asString()
 
     private fun pointer(path: String) = path.replace("~", "~0").replace("/", "~1")
 
