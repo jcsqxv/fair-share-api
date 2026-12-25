@@ -22,9 +22,11 @@ class Notification(
     @Column(nullable = false)
     @Enumerated(EnumType.STRING)
     var type: NotificationType,
+    /** With [ACTOR][com.devspace.fairshareapi.notifications.service.ACTOR] where [actorId]'s name goes. */
     @Column(nullable = false)
     var title: String,
     var body: String? = null,
+    var actorId: UUID? = null,
     @Enumerated(EnumType.STRING)
     var resourceType: ResourceType? = null,
     var resourceId: UUID? = null,
