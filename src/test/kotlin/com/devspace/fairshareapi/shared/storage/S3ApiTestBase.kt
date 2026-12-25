@@ -24,7 +24,8 @@ abstract class S3ApiTestBase : ApiSecurityTestBase() {
         @JvmStatic
         @DynamicPropertySource
         fun s3Properties(registry: DynamicPropertyRegistry) {
-            registry.add("aws.s3.endpoint") { localStack.endpoint.toString() }
+            // A host name, not the IP LocalStack reports, so uploads go through path-style addressing
+            registry.add("aws.s3.endpoint") { "http://localhost:${localStack.getMappedPort(4566)}" }
             registry.add("aws.s3.region") { localStack.region }
             registry.add("aws.s3.access-key") { localStack.accessKey }
             registry.add("aws.s3.secret-key") { localStack.secretKey }
