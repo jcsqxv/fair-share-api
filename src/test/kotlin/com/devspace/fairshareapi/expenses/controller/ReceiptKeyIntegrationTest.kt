@@ -16,7 +16,7 @@ import org.springframework.test.web.servlet.put
 import java.time.LocalDate
 import java.util.UUID
 
-/** Receipts are stored as storage keys and shown as fresh presigned links; requests can't set them (FS-057). */
+/** Receipts are stored as storage keys and shown as fresh presigned links; requests can't set them. */
 class ReceiptKeyIntegrationTest : ApiSecurityTestBase() {
     @Autowired
     private lateinit var jdbcTemplate: JdbcTemplate

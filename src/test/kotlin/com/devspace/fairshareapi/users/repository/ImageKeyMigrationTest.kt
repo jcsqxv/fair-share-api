@@ -10,7 +10,7 @@ import org.springframework.jdbc.core.JdbcTemplate
 import java.util.UUID
 import javax.sql.DataSource
 
-/** V14 replaces stored image URLs with storage keys; old URLs are dropped, not kept as keys (FS-057). */
+/** V14 replaces stored image URLs with storage keys; old URLs are dropped, not kept as keys. */
 class ImageKeyMigrationTest : BaseIntegrationTest() {
     @Autowired
     private lateinit var dataSource: DataSource

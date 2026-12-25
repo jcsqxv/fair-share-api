@@ -6,7 +6,7 @@ import java.io.File
 import java.util.Properties
 
 /**
- * The prod profile starts only with its settings in the environment (FS-061). The test copy of
+ * The prod profile starts only with its settings in the environment. The test copy of
  * application.properties shadows the shipped one, so the shipped files are read directly.
  */
 class ProductionConfigTest {

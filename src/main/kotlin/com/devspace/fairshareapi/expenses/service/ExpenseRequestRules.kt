@@ -8,7 +8,7 @@ import java.util.UUID
 
 /**
  * The rules an expense's payers and shares must follow, in the currency it was entered in. Shared by
- * adding and editing an expense and by recurring expenses (FS-067), which are checked the same way when
+ * adding and editing an expense and by recurring expenses, which are checked the same way when
  * they are set up and again each time one is created.
  */
 internal object ExpenseRequestRules {

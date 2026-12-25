@@ -24,7 +24,7 @@ import org.springframework.test.web.servlet.multipart
 import org.springframework.test.web.servlet.patch
 import org.springframework.test.web.servlet.post
 
-/** Avatar upload and delete against a real S3 (LocalStack), with keys stored and links presigned (FS-057). */
+/** Avatar upload and delete against a real S3 (LocalStack), with keys stored and links presigned. */
 class AvatarIntegrationTest : S3ApiTestBase() {
     @Autowired
     private lateinit var jdbcTemplate: JdbcTemplate

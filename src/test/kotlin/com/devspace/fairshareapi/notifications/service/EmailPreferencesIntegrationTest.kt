@@ -25,7 +25,7 @@ import org.springframework.transaction.support.TransactionTemplate
 import java.time.Instant
 import java.util.UUID
 
-/** People can turn off activity emails and balance-reminder emails (FS-041); turned-off emails are never sent. */
+/** People can turn off activity emails and balance-reminder emails; turned-off emails are never sent. */
 class EmailPreferencesIntegrationTest : ApiSecurityTestBase() {
     @Autowired
     private lateinit var notificationService: NotificationService

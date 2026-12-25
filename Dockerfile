@@ -1,5 +1,5 @@
 # syntax=docker/dockerfile:1
-# FairShare API image (FS-061): built from source, run on a JRE as a non-root user, in the prod profile.
+# FairShare API image: built from source, run on a JRE as a non-root user, in the prod profile.
 # It starts with only environment variables, and stops at once naming any required one that is missing
 # (see docs/DEPLOYMENT.md).
 

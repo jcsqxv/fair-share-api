@@ -15,7 +15,7 @@ import java.time.Instant
 import java.time.temporal.ChronoUnit
 import java.util.UUID
 
-/** A person reads and clears their own notifications (FS-042); anyone else's are not found. */
+/** A person reads and clears their own notifications; anyone else's are not found. */
 class NotificationControllerIntegrationTest : ApiSecurityTestBase() {
     @Autowired
     private lateinit var jdbcTemplate: JdbcTemplate

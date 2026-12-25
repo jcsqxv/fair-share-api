@@ -3,7 +3,7 @@ package com.devspace.fairshareapi.notifications.domain
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 
-/** Each kind of notification decides its own channels, so no caller can pick the wrong ones (FS-048). */
+/** Each kind of notification decides its own channels, so no caller can pick the wrong ones. */
 class NotificationTypeTest {
     @Test
     fun `a removal is emailed only, as the person can no longer open the group`() {

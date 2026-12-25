@@ -39,7 +39,7 @@ import org.springframework.web.multipart.MultipartFile
 import java.time.LocalDate
 import java.util.UUID
 
-/** Errors Spring raises before a controller runs: unreadable bodies, unknown paths, wrong methods and so on (FS-063). */
+/** Errors Spring raises before a controller runs: unreadable bodies, unknown paths, wrong methods and so on. */
 @WebMvcTest(controllers = [RequestErrorHandlingTest.TestController::class])
 @Import(
     GlobalExceptionHandler::class,

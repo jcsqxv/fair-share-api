@@ -1,7 +1,7 @@
 # Running FairShare with Docker
 
-The API ships as one image that runs on any host with environment variables
-(FS-061). It is built from source, runs on a Java 25 JRE as a non-root user
+The API ships as one image that runs on any host with environment variables.
+It is built from source, runs on a Java 25 JRE as a non-root user
 (uid 10001), and uses the `prod` profile.
 
 ## Local stack
@@ -107,8 +107,8 @@ every client, so don't use one.
 
 ### Not covered yet
 
-- **More than one instance:** the rate limits need a shared store (FS-059).
+- **More than one instance:** the rate limits need a shared store.
   The scheduled jobs already take a ShedLock lock.
 - **Publishing the image** waits until a host is chosen.
 - **Keycloak accounts** of deleted users stay in Keycloak. An operator
-  removes them if wanted (FS-055).
+  removes them if wanted.

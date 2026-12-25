@@ -55,7 +55,7 @@ class SortParameterSecurityTest : ApiSecurityTestBase() {
             "id;drop table expenses",
             "(select 1)",
             "amount desc",
-            // A storage key means nothing to sort by (FS-057)
+            // A storage key means nothing to sort by
             "receiptUrl",
         ],
     )

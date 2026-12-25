@@ -8,7 +8,7 @@ import org.springframework.context.annotation.Configuration
 @EnableConfigurationProperties(RateLimitProperties::class)
 class RateLimitConfig
 
-/** Request limits (FS-059), set under `app.rate-limit`. */
+/** Request limits, set under `app.rate-limit`. */
 @ConfigurationProperties("app.rate-limit")
 data class RateLimitProperties(
     val enabled: Boolean = true,

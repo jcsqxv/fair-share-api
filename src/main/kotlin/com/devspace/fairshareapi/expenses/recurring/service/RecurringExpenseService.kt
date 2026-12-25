@@ -40,7 +40,7 @@ import java.time.ZoneOffset
 import java.util.UUID
 
 /**
- * Recurring expenses (FS-067): templates for expenses that repeat, such as rent. A template is checked
+ * Recurring expenses: templates for expenses that repeat, such as rent. A template is checked
  * as an expense would be when it is set up, against the group's active members.
  */
 @Service

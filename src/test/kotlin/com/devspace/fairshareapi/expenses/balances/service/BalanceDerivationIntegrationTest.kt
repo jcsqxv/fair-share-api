@@ -13,7 +13,7 @@ import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.transaction.support.TransactionTemplate
 import java.util.UUID
 
-/** Group and pairwise balances derived from expenses and confirmed settlements (FS-029). */
+/** Group and pairwise balances derived from expenses and confirmed settlements. */
 class BalanceDerivationIntegrationTest : ApiSecurityTestBase() {
     @Autowired
     private lateinit var balanceService: BalanceService

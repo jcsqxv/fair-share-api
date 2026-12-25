@@ -1,4 +1,4 @@
-# Local development stack (FS-061). `docker compose up -d` starts what the dev profile expects:
+# Local development stack. `docker compose up -d` starts what the dev profile expects:
 #   Postgres  localhost:5432   database fair_share_db, user postgres, any password
 #   Keycloak  localhost:8080   realm fairshare-dev imported from docker/keycloak; admin console admin/admin
 #   S3        localhost:4566   LocalStack, bucket fair-share-dev

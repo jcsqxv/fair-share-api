@@ -32,7 +32,7 @@ class Group(
     @Column(nullable = false, length = 50)
     var status: GroupStatus = GroupStatus.ACTIVE,
     var endDate: LocalDate? = null,
-    // Whether an admin must approve each newcomer (FS-053)
+    // Whether an admin must approve each newcomer
     @Column(nullable = false)
     var joinApprovalRequired: Boolean = false,
     @ManyToOne(fetch = FetchType.LAZY, optional = false)

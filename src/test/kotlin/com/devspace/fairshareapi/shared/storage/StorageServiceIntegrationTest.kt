@@ -290,7 +290,7 @@ class StorageServiceIntegrationTest {
         }
     }
 
-    // Uploads are parsed to strip metadata (FS-064), so samples must be real images
+    // Uploads are parsed to strip metadata, so samples must be real images
     private fun jpegBytes(): ByteArray = TestImages.jpeg()
 
     private fun pngBytes(): ByteArray = TestImages.png()

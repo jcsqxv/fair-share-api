@@ -24,7 +24,7 @@ import java.time.ZoneOffset
 import java.util.HexFormat
 import java.util.UUID
 
-/** Deleting an account anonymises the person and keeps the group's money history (FS-055). */
+/** Deleting an account anonymises the person and keeps the group's money history. */
 class AccountDeletionIntegrationTest : S3ApiTestBase() {
     @Autowired
     private lateinit var jdbcTemplate: JdbcTemplate

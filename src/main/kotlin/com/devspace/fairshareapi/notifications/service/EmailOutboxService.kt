@@ -13,7 +13,7 @@ import java.time.Duration
 import java.time.Instant
 import java.util.UUID
 
-/** Sends the outbox's emails one at a time (FS-039), each in its own transaction. */
+/** Sends the outbox's emails one at a time, each in its own transaction. */
 @Service
 class EmailOutboxService(
     private val emailOutboxRepository: EmailOutboxRepository,

@@ -4,7 +4,7 @@ import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import java.util.UUID
 
-/** Netting what each person owes another into one debt per pair (FS-029). */
+/** Netting what each person owes another into one debt per pair. */
 class BalanceNettingTest {
     private val ama = UUID.fromString("00000000-0000-0000-0000-000000000001")
     private val kofi = UUID.fromString("00000000-0000-0000-0000-000000000002")

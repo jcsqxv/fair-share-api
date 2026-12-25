@@ -13,7 +13,7 @@ import org.springframework.test.web.servlet.ResultActionsDsl
 import org.springframework.test.web.servlet.get
 import org.springframework.test.web.servlet.post
 
-/** The signed link at the foot of every email turns that kind of email off, without logging in (FS-041). */
+/** The signed link at the foot of every email turns that kind of email off, without logging in. */
 class EmailUnsubscribeIntegrationTest : ApiSecurityTestBase() {
     @Autowired
     private lateinit var tokens: UnsubscribeTokens

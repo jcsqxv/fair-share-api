@@ -1,7 +1,7 @@
 package com.devspace.fairshareapi.notifications.domain
 
 /**
- * The kinds of notification, each with its channels (FS-048): [inApp] saves a notification to read in
+ * The kinds of notification, each with its channels: [inApp] saves a notification to read in
  * the app, [email] queues an email. Callers can't choose, so a kind is always sent the same way.
  */
 enum class NotificationType(
@@ -26,7 +26,7 @@ enum class NotificationType(
     GROUP_REACTIVATED,
     RECURRING_EXPENSE_PAUSED,
 
-    // FS-053: admins hear of each request; the requester, not yet a member, by email only
+    // Join approval: admins hear of each request; the requester, not yet a member, by email only
     JOIN_REQUESTED,
     JOIN_APPROVED(inApp = false),
     JOIN_REJECTED(inApp = false),

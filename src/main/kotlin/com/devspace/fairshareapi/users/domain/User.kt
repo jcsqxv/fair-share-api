@@ -11,7 +11,7 @@ import org.springframework.data.annotation.CreatedDate
 import org.springframework.data.jpa.domain.support.AuditingEntityListener
 import java.time.Instant
 
-/** The name a deleted account shows under (FS-055). */
+/** The name a deleted account shows under. */
 const val DELETED_USER_NAME = "Deleted user"
 
 @Entity
@@ -32,12 +32,12 @@ class User(
     var defaultCurrency: String = "USD",
     @Column(length = 50)
     var profileLastUpdatedBy: String? = null,
-    // Which emails the person gets (FS-041); in-app notifications are unaffected
+    // Which emails the person gets; in-app notifications are unaffected
     @Column(nullable = false)
     var activityEmails: Boolean = true,
     @Column(nullable = false)
     var reminderEmails: Boolean = true,
-    // Set when the account is deleted and anonymised (FS-055)
+    // Set when the account is deleted and anonymised
     var deletedAt: Instant? = null,
     @OneToMany(mappedBy = "user", cascade = [CascadeType.ALL], orphanRemoval = true)
     val externalIdentities: MutableSet<ExternalIdentity> = mutableSetOf(),

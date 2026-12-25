@@ -11,7 +11,7 @@ import java.time.Instant
 import java.util.UUID
 
 /**
- * Reminds everyone who owes or is owed money in an active group (FS-049), weekly (Sunday 00:00 UTC by
+ * Reminds everyone who owes or is owed money in an active group, weekly (Sunday 00:00 UTC by
  * default, BALANCE_REMINDER_CRON), at most once in 7 days per person and group. Groups are read a batch
  * at a time; each person is reminded in their own transaction, and one failure, of a person or a whole
  * group, never stops the rest.

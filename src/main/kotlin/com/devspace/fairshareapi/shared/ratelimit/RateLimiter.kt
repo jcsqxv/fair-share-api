@@ -11,7 +11,7 @@ import java.time.Duration
 enum class RateLimit { IP, USER, JOIN }
 
 /**
- * Token buckets kept in memory (FS-059), which is enough for one instance. Running several instances
+ * Token buckets kept in memory, which is enough for one instance. Running several instances
  * needs a shared store instead (Bucket4j has Postgres and Redis back ends), or each gets its own limits.
  */
 @Component

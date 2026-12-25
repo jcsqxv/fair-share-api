@@ -20,7 +20,7 @@ import java.time.LocalDate
 import java.time.ZoneOffset
 import java.util.UUID
 
-/** The daily job that creates the expenses recurring expenses fall due for (FS-067). */
+/** The daily job that creates the expenses recurring expenses fall due for. */
 class RecurringExpenseJobIntegrationTest : ApiSecurityTestBase() {
     @Autowired
     private lateinit var job: RecurringExpenseJob

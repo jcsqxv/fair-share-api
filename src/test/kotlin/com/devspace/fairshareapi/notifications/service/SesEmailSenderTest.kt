@@ -14,7 +14,7 @@ import software.amazon.awssdk.services.sesv2.model.MessageRejectedException
 import software.amazon.awssdk.services.sesv2.model.SendEmailRequest
 import software.amazon.awssdk.services.sesv2.model.TooManyRequestsException
 
-/** Amazon SES, the production email provider (FS-041). */
+/** Amazon SES, the production email provider. */
 class SesEmailSenderTest {
     private val ses = mock<SesV2Client>()
     private val sender = SesEmailSender(ses, from = "FairShare <no-reply@example.com>")

@@ -8,7 +8,7 @@ import java.time.Instant
 import java.util.HexFormat
 
 /**
- * Logins whose account was deleted (FS-055), stored only as a hash of provider and subject, never the
+ * Logins whose account was deleted, stored only as a hash of provider and subject, never the
  * subject itself. A token issued at or before the deletion is refused; a later sign-in starts afresh.
  */
 @Component

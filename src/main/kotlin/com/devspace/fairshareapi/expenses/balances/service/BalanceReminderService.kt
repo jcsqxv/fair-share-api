@@ -20,7 +20,7 @@ data class ReminderGroup(
 )
 
 /**
- * The steps of the weekly balance reminder (FS-049). `group_members.last_balance_reminder_at` is
+ * The steps of the weekly balance reminder. `group_members.last_balance_reminder_at` is
  * written only here, by SQL: it is not mapped on GroupMember, so saving a member loaded earlier can
  * never put back an older time.
  */

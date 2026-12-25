@@ -31,7 +31,7 @@ import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import javax.sql.DataSource
 
-/** Attaching, replacing and removing an expense's receipt, against a real S3 (LocalStack) (FS-027). */
+/** Attaching, replacing and removing an expense's receipt, against a real S3 (LocalStack). */
 class ReceiptUploadIntegrationTest : S3ApiTestBase() {
     @Autowired
     private lateinit var jdbcTemplate: JdbcTemplate

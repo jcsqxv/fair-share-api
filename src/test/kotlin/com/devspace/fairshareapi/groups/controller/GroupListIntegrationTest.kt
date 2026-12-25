@@ -22,7 +22,7 @@ import java.time.LocalDate
 import java.time.ZoneOffset
 import java.util.UUID
 
-/** The caller's balance in each group of the list, which is paged by most recent activity (FS-032). */
+/** The caller's balance in each group of the list, which is paged by most recent activity. */
 class GroupListIntegrationTest : ApiSecurityTestBase() {
     @Autowired
     private lateinit var jdbcTemplate: JdbcTemplate

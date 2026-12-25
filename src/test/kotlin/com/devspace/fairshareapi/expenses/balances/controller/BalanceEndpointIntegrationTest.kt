@@ -23,7 +23,7 @@ import java.time.LocalDate
 import java.time.ZoneOffset
 import java.util.UUID
 
-/** The group's balances and simplified payments, and one member's balance with another (FS-031). */
+/** The group's balances and simplified payments, and one member's balance with another. */
 class BalanceEndpointIntegrationTest : ApiSecurityTestBase() {
     @Autowired
     private lateinit var balanceService: BalanceService

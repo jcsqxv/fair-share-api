@@ -5,7 +5,7 @@ import org.springframework.http.HttpHeaders
 import org.springframework.test.web.servlet.get
 import org.springframework.test.web.servlet.options
 
-/** A browser app on a configured origin can call the API; other origins can't (FS-060). */
+/** A browser app on a configured origin can call the API; other origins can't. */
 class CorsIntegrationTest : ApiSecurityTestBase() {
     @Test
     fun `a preflight from each configured origin is allowed, with the headers the API uses`() {

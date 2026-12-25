@@ -20,7 +20,7 @@ import java.time.Instant
 import java.time.temporal.ChronoUnit
 import java.util.UUID
 
-/** Group admins read their group's audit history (FS-046); nobody else can. */
+/** Group admins read their group's audit history; nobody else can. */
 class AuditLogControllerIntegrationTest : ApiSecurityTestBase() {
     @Autowired
     private lateinit var jdbcTemplate: JdbcTemplate

@@ -15,7 +15,7 @@ import org.springframework.mail.MailSendException
 import org.springframework.mail.javamail.JavaMailSender
 import java.util.Properties
 
-/** SMTP, used locally with Mailpit: which failures are worth trying again (FS-041). */
+/** SMTP, used locally with Mailpit: which failures are worth trying again. */
 class SmtpEmailSenderTest {
     private val mailSender = mock<JavaMailSender>()
     private val sender = SmtpEmailSender(mailSender, from = "FairShare <no-reply@example.com>")

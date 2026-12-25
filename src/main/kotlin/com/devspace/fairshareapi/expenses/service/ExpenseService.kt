@@ -62,7 +62,7 @@ class ExpenseService(
 ) {
     /**
      * [createExpense] at most once per [idempotencyKey]: a repeat with the same key and request returns the
-     * first result without saving again (FS-058). The key is claimed in this same transaction.
+     * first result without saving again. The key is claimed in this same transaction.
      */
     @Transactional
     fun createExpense(
@@ -86,7 +86,7 @@ class ExpenseService(
 
     /**
      * Adds an expense as [user], who must be an active member. The daily job adds a recurring expense's
-     * expenses as the person who set it up, with the [occurrence] each one is (FS-067).
+     * expenses as the person who set it up, with the [occurrence] each one is.
      */
     @Transactional
     fun createExpenseAs(
@@ -457,7 +457,7 @@ class ExpenseService(
         )
     }
 
-    /** Everyone who paid or shares the expense, except whoever added it (FS-065); all are active members. */
+    /** Everyone who paid or shares the expense, except whoever added it; all are active members. */
     private fun dispatchNotifications(
         expense: Expense,
         involved: List<UUID>,
@@ -668,7 +668,7 @@ class ExpenseService(
     }
 }
 
-/** One due date of a recurring expense, which an expense it creates records (FS-067). */
+/** One due date of a recurring expense, which an expense it creates records. */
 data class Occurrence(
     val recurringExpenseId: UUID,
     val date: LocalDate,

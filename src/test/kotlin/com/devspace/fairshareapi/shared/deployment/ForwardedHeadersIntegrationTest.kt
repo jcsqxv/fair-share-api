@@ -16,7 +16,7 @@ import java.util.UUID
 
 /**
  * On a real server, X-Forwarded-For gives the client's address only when the request comes from a
- * trusted proxy (FS-061); otherwise anyone could fake it to dodge the per-address limit or the audit log.
+ * trusted proxy; otherwise anyone could fake it to dodge the per-address limit or the audit log.
  * The tests send from 127.0.0.1, which is trusted by default.
  */
 class ForwardedHeadersIntegrationTest {

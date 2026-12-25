@@ -16,7 +16,7 @@ import org.springframework.transaction.annotation.Transactional
 import java.util.UUID
 
 /**
- * Balances as members see them (FS-031). Kept apart from [BalanceService], which [GroupService] uses to
+ * Balances as members see them. Kept apart from [BalanceService], which [GroupService] uses to
  * block leaving while money is owed, so the two services don't depend on each other.
  */
 @Service

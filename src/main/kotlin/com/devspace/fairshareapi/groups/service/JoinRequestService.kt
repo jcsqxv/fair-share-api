@@ -24,7 +24,7 @@ import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import java.util.UUID
 
-/** Admins deciding who may join a group that asks for approval, or who was removed (FS-053). */
+/** Admins deciding who may join a group that asks for approval, or who was removed. */
 @Service
 class JoinRequestService(
     private val joinRequestRepository: GroupJoinRequestRepository,

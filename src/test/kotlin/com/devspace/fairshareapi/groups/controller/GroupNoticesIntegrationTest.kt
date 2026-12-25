@@ -12,7 +12,7 @@ import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.test.web.servlet.post
 import java.util.UUID
 
-/** The group is told when someone joins, and when it is archived or reactivated (FS-041). */
+/** The group is told when someone joins, and when it is archived or reactivated. */
 class GroupNoticesIntegrationTest : ApiSecurityTestBase() {
     @Autowired
     private lateinit var jdbcTemplate: JdbcTemplate

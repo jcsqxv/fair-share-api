@@ -20,7 +20,7 @@ import java.time.Instant
 import java.time.temporal.ChronoUnit
 import java.util.UUID
 
-/** The weekly reminder to everyone who owes or is owed money in a group (FS-049). */
+/** The weekly reminder to everyone who owes or is owed money in a group. */
 class BalanceReminderJobIntegrationTest : ApiSecurityTestBase() {
     @Autowired
     private lateinit var job: BalanceReminderJob

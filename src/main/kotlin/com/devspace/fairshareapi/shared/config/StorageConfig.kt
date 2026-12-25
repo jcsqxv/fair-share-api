@@ -41,7 +41,7 @@ class StorageConfig(
             .apply { if (s3Endpoint != null) endpointOverride(URI.create(s3Endpoint)) }
             .build()
 
-    /** Static keys when both are set (LocalStack, or a host without roles); otherwise AWS's own chain (FS-061). */
+    /** Static keys when both are set (LocalStack, or a host without roles); otherwise AWS's own chain. */
     internal fun credentialsProvider(): AwsCredentialsProvider =
         if (s3AccessKey.isNotBlank() && s3SecretKey.isNotBlank()) {
             StaticCredentialsProvider.create(AwsBasicCredentials.create(s3AccessKey, s3SecretKey))

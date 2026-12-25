@@ -12,7 +12,7 @@ import org.springframework.test.web.servlet.get
 import java.io.File
 import java.util.Properties
 
-/** The OpenAPI description and Swagger UI are off unless the dev profile enables them; there they need no token (FS-060). */
+/** The OpenAPI description and Swagger UI are off unless the dev profile enables them; there they need no token. */
 class ApiDocsExposureTest {
     private fun mainProperties(name: String) = Properties().apply { File("src/main/resources/$name").reader().use { load(it) } }
 

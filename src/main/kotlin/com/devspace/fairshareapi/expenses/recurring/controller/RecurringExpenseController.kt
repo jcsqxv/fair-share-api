@@ -24,7 +24,7 @@ import org.springframework.web.bind.annotation.RestController
 import java.util.UUID
 
 /**
- * A group's recurring expenses (FS-067), such as rent: templates from which an expense is created on
+ * A group's recurring expenses, such as rent: templates from which an expense is created on
  * each due date. Amounts are in minor units of the template's currency. An optional `Idempotency-Key`
  * (a UUID) makes a retried setup return the first result instead of saving a second template.
  */

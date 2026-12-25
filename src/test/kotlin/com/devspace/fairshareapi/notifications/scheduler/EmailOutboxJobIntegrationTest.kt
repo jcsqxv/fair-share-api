@@ -21,7 +21,7 @@ import java.time.Instant
 import java.time.temporal.ChronoUnit
 import java.util.UUID
 
-/** The job that sends the emails waiting in the outbox (FS-039). */
+/** The job that sends the emails waiting in the outbox. */
 class EmailOutboxJobIntegrationTest : ApiSecurityTestBase() {
     @Autowired
     private lateinit var job: EmailOutboxJob
@@ -49,7 +49,7 @@ class EmailOutboxJobIntegrationTest : ApiSecurityTestBase() {
 
         job.run(now)
 
-        // Wrapped in the email layout (FS-041), which EmailRendererTest covers
+        // Wrapped in the email layout, which EmailRendererTest covers
         verify(emailSender).send(
             argThat {
                 to == "ama-new-${ama.id}@example.com" &&

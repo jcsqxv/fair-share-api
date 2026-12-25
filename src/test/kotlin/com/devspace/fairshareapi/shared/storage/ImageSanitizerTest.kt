@@ -11,7 +11,7 @@ import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.ValueSource
 import java.awt.image.BufferedImage
 
-/** Metadata is removed from uploads without touching the image data (FS-064). */
+/** Metadata is removed from uploads without touching the image data. */
 class ImageSanitizerTest {
     @Nested
     inner class Jpeg {

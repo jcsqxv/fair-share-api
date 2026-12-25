@@ -15,7 +15,7 @@ import java.util.UUID
 import javax.sql.DataSource
 
 /**
- * V21 links an expense to the recurring expense that created it, and the day it fell due (FS-067). This
+ * V21 links an expense to the recurring expense that created it, and the day it fell due. This
  * test migrates a separate schema to V21 and checks the rules the database keeps.
  */
 class RecurringOccurrenceMigrationTest : BaseIntegrationTest() {

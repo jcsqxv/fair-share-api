@@ -7,7 +7,7 @@ import org.springframework.test.web.servlet.get
 import org.springframework.test.web.servlet.post
 import java.time.LocalDate
 
-/** The FS-063 cases through the real security chain. */
+/** Unreadable bodies, unknown paths and wrong methods, through the real security chain. */
 class RequestErrorIntegrationTest : ApiSecurityTestBase() {
     @Test
     fun `adding an expense without a split type names the missing field`() {

@@ -25,7 +25,7 @@ class UserController(
     private val accountDeletionService: AccountDeletionService,
 ) {
     /**
-     * Deletes the account at once (FS-055): refused with ACCOUNT_DELETION_BLOCKED while any group
+     * Deletes the account at once: refused with ACCOUNT_DELETION_BLOCKED while any group
      * would block leaving it; otherwise the person is anonymised and their login's tokens stop working.
      */
     @DeleteMapping

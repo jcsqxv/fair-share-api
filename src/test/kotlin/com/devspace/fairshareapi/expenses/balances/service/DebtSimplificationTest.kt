@@ -6,7 +6,7 @@ import org.junit.jupiter.api.assertThrows
 import java.util.UUID
 import kotlin.random.Random
 
-/** The fewest payments the greedy method finds that clear everyone's balance (FS-030). */
+/** The fewest payments the greedy method finds that clear everyone's balance. */
 class DebtSimplificationTest {
     private val ama = UUID.fromString("00000000-0000-0000-0000-000000000001")
     private val kofi = UUID.fromString("00000000-0000-0000-0000-000000000002")

@@ -22,7 +22,7 @@ import org.springframework.test.web.servlet.post
 import java.time.Instant
 import java.util.UUID
 
-/** Groups that ask an admin to approve each newcomer, and removed members asking to come back (FS-053). */
+/** Groups that ask an admin to approve each newcomer, and removed members asking to come back. */
 class JoinApprovalIntegrationTest : ApiSecurityTestBase() {
     @Autowired
     private lateinit var groupInviteRepository: GroupInviteRepository

@@ -4,7 +4,7 @@ import com.devspace.fairshareapi.shared.security.ApiSecurityTestBase
 import org.junit.jupiter.api.Test
 import org.springframework.test.web.servlet.get
 
-/** With the default settings, as in prod, the API description and Swagger UI aren't served (FS-060). */
+/** With the default settings, as in prod, the API description and Swagger UI aren't served. */
 class ApiDocsOffIntegrationTest : ApiSecurityTestBase() {
     @Test
     fun `the API description and Swagger UI can't be reached`() {

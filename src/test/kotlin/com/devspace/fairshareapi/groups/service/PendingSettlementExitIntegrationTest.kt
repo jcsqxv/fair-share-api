@@ -20,7 +20,7 @@ import java.time.ZoneOffset
 import java.util.UUID
 
 /**
- * No one leaves, or is removed from, a group while a pending settlement names them (FS-070); otherwise it
+ * No one leaves, or is removed from, a group while a pending settlement names them; otherwise it
  * could never be resolved. Pending settlements don't count in a balance, so this only matters once the
  * balance has reached zero some other way, here by deleting the expense the settlement was for.
  */

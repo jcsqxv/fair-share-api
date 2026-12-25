@@ -5,7 +5,7 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import java.util.UUID
 
-/** Who owes whom within one expense, when several people paid towards it (FS-066). */
+/** Who owes whom within one expense, when several people paid towards it. */
 class DebtAllocationTest {
     private val ama = UUID.fromString("00000000-0000-0000-0000-000000000001")
     private val kofi = UUID.fromString("00000000-0000-0000-0000-000000000002")

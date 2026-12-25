@@ -28,7 +28,7 @@ import java.time.LocalDate
 import java.time.ZoneOffset
 import java.util.UUID
 
-/** Reading settlements: one at a time (FS-037) and as a list (FS-038), photo links signed on every read. */
+/** Reading settlements: one at a time and as a list, photo links signed on every read. */
 class SettlementReadIntegrationTest : S3ApiTestBase() {
     @Autowired
     private lateinit var jdbcTemplate: JdbcTemplate

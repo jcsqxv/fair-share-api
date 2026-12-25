@@ -19,7 +19,7 @@ import java.time.LocalDate
 import java.time.ZoneOffset
 import java.util.UUID
 
-/** Setting up a recurring expense and reading it back (FS-067). Nothing here creates an expense. */
+/** Setting up a recurring expense and reading it back. Nothing here creates an expense. */
 class RecurringExpenseIntegrationTest : ApiSecurityTestBase() {
     @Autowired
     private lateinit var jdbcTemplate: JdbcTemplate

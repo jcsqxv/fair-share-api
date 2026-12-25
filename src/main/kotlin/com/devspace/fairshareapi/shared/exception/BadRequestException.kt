@@ -71,13 +71,13 @@ class SettlementExceedsBalanceException(
         "A settlement can't be more than the payer owes or the recipient is owed. The most you can settle now is $maximum.",
     )
 
-/** One group that keeps a person from deleting their account (FS-055), and why. */
+/** One group that keeps a person from deleting their account, and why. */
 data class DeletionBlocker(
     val groupId: java.util.UUID,
     val reason: String,
 )
 
-/** Deleting an account leaves every group, so whatever would block leaving one blocks it (FS-055). */
+/** Deleting an account leaves every group, so whatever would block leaving one blocks it. */
 class AccountDeletionBlockedException(
     val blockers: List<DeletionBlocker>,
 ) : BadRequestException(

@@ -314,7 +314,7 @@ class GroupLockIntegrationTest : ApiSecurityTestBase() {
         status: MemberStatus,
     ) {
         // joined_at comes from the JVM's clock and now() from the database's, which can be behind it:
-        // GREATEST keeps left_at from landing before the join (chk_member_dates, FS-069)
+        // GREATEST keeps left_at from landing before the join (the chk_member_dates constraint)
         connection.execute(
             "UPDATE group_members SET status = ?, left_at = GREATEST(now(), joined_at) WHERE group_id = ? AND user_id = ?",
             status.name,

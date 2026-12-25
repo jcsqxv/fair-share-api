@@ -111,7 +111,7 @@ data class ExpenseDetailDTO(
     val updatedAt: Instant,
     val deleted: Boolean,
     val splits: List<ExpenseSplitDTO>,
-    /** The recurring expense that created this expense (FS-067); null for one added by hand. */
+    /** The recurring expense that created this expense; null for one added by hand. */
     val recurringExpenseId: UUID? = null,
 )
 

@@ -11,7 +11,7 @@ import java.util.UUID
 
 enum class JoinRequestStatus { PENDING, APPROVED, REJECTED }
 
-/** Someone asking, through an invite link, to join a group that needs an admin's approval (FS-053). */
+/** Someone asking, through an invite link, to join a group that needs an admin's approval. */
 @Entity
 @Table(name = "group_join_requests")
 class GroupJoinRequest(

@@ -10,7 +10,7 @@ import javax.crypto.Mac
 import javax.crypto.spec.SecretKeySpec
 
 /**
- * Signs the unsubscribe links in emails (FS-041): `<userId>.<category>.<HMAC-SHA256>`. A link turns off
+ * Signs the unsubscribe links in emails: `<userId>.<category>.<HMAC-SHA256>`. A link turns off
  * one kind of email for one person, works without logging in and never expires, so it carries no other
  * power; changing either part breaks the signature.
  */

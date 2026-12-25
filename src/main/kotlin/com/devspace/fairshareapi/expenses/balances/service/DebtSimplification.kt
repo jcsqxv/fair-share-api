@@ -11,7 +11,7 @@ data class SimplifiedPayment(
 )
 
 /**
- * A short list of payments that clears every balance in a group (FS-030). Payments need not follow who
+ * A short list of payments that clears every balance in a group. Payments need not follow who
  * originally owed whom: only each person's net balance matters. Finding the true fewest is NP-hard, so
  * this uses a greedy method that needs at most one payment fewer than the people with a non-zero balance.
  */

@@ -16,7 +16,7 @@ import java.util.UUID
 import javax.sql.DataSource
 
 /**
- * V22 keeps the emails to send (FS-039), written with the change they report and sent by a job. This
+ * V22 keeps the emails to send, written with the change they report and sent by a job. This
  * test migrates a separate schema to V22 and checks the rules the database keeps.
  */
 class EmailOutboxMigrationTest : BaseIntegrationTest() {
