@@ -343,11 +343,11 @@ The schema is versioned with Flyway (`src/main/resources/db/migration/`), and Hi
 
 ### Status
 
-Work is tracked as GitHub issues numbered `FS-xxx`. Everything planned for the first release is built, except:
+Work is tracked as GitHub issues. Everything planned for the first release is built, except:
 
 | Issue | Scope | Status |
 | --- | --- | --- |
-| [#57](https://github.com/jcsqxv/fair-share-api/issues/57) `FS-040` | WebSocket (STOMP) push for notifications | Waiting for a client |
+| [#57](https://github.com/jcsqxv/fair-share-api/issues/57) | WebSocket (STOMP) push for notifications | Waiting for a client |
 | — | `PERCENTAGE` and `SHARES` split types | Not planned yet |
 | — | Shared rate-limit store for more than one instance | Not planned yet |
 
