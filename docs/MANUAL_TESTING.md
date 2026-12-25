@@ -279,6 +279,12 @@ Within two minutes everyone with a balance has a reminder in Mailpit, such as
 `RECURRING_EXPENSES_CRON`: a weekly or monthly expense created with today's
 start date turns into an expense on the next run.
 
+## Postman
+
+The [Postman collection](../postman/README.md) runs this same story against the
+Docker image (`docker compose --profile app up -d --build --wait`), with every
+endpoint documented and sign-in done for you.
+
 ## Swagger UI
 
 In the `dev` profile, <http://localhost:8086/swagger-ui/index.html> lists
