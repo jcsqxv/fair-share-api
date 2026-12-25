@@ -197,7 +197,8 @@ Settings come from environment variables or `application.properties`. The `prod`
 | `S3_BUCKET` | `aws.s3.bucket` | `fair-share-dev` | S3 bucket for images |
 | `S3_REGION` | `aws.s3.region` | `us-east-1` | The bucket's region |
 | `S3_ACCESS_KEY`, `S3_SECRET_KEY` | `aws.s3.access-key`, `aws.s3.secret-key` | `test` (empty in `prod`) | Static keys; leave both empty in production to use AWS's own credential chain |
-| `S3_ENDPOINT` | `aws.s3.endpoint` | none | S3 endpoint override, `dev` profile only. For LocalStack use `http://127.0.0.1:4566`, not `localhost` |
+| `S3_ENDPOINT` | `aws.s3.endpoint` | none | S3 endpoint override, such as LocalStack's `http://localhost:4566`; the bucket then goes in the path, not the host name. `dev` profile only; in `prod`, set `AWS_S3_ENDPOINT` |
+| `S3_PUBLIC_ENDPOINT` | `aws.s3.public-endpoint` | the S3 endpoint | Where image links point, when browsers reach S3 at another address than the API does. Compose sets `http://127.0.0.1:4566` |
 | `EMAIL_PROVIDER` | `app.email.provider` | `log` (`ses` in `prod`) | `ses`, `smtp`, or `log` to only write emails to the log |
 | `EMAIL_FROM` | `app.email.from` | `FairShare <no-reply@fairshare.local>` | Sender address |
 | `SES_REGION` | `aws.ses.region` | `us-east-1` | Region for SES |
@@ -367,7 +368,7 @@ Work is tracked as GitHub issues. Everything planned for the first release is bu
 docker compose up -d --wait
 
 # The API on http://localhost:8086
-SPRING_PROFILES_ACTIVE=dev S3_ENDPOINT=http://127.0.0.1:4566 EMAIL_PROVIDER=smtp \
+SPRING_PROFILES_ACTIVE=dev S3_ENDPOINT=http://localhost:4566 EMAIL_PROVIDER=smtp \
   API_URL=http://localhost:8086 ./gradlew bootRun
 ```
 

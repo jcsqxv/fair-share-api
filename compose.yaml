@@ -3,7 +3,7 @@
 #   Keycloak  localhost:8080   realm fairshare-dev imported from docker/keycloak; admin console admin/admin
 #   S3        localhost:4566   LocalStack, bucket fair-share-dev
 #   Mail      localhost:1025   Mailpit SMTP; read the mail at http://localhost:8025
-# Then run the API as docs/MANUAL_TESTING.md shows (S3_ENDPOINT must use 127.0.0.1, not localhost).
+# Then run the API as docs/MANUAL_TESTING.md shows.
 # `docker compose --profile app up -d --build` also runs the API image itself, in the prod profile, on 8186.
 # Every port is bound to 127.0.0.1, so only this machine can reach the stack, and every password here
 # is a throwaway for it.
@@ -84,6 +84,8 @@ services:
       S3_ACCESS_KEY: test
       S3_SECRET_KEY: test
       AWS_S3_ENDPOINT: http://localstack:4566
+      # Image links must open from this machine, where localstack doesn't resolve
+      S3_PUBLIC_ENDPOINT: http://127.0.0.1:4566
       SES_REGION: us-east-1
       EMAIL_PROVIDER: smtp
       EMAIL_FROM: FairShare <no-reply@fairshare.local>

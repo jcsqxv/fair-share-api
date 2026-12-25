@@ -12,7 +12,7 @@ It needs Docker, Java 25, `curl` and `jq`.
 ```bash
 docker compose up -d --wait
 SPRING_PROFILES_ACTIVE=dev \
-  S3_ENDPOINT=http://127.0.0.1:4566 \
+  S3_ENDPOINT=http://localhost:4566 \
   EMAIL_PROVIDER=smtp \
   API_URL=http://localhost:8086 \
   ./gradlew bootRun
@@ -21,9 +21,6 @@ SPRING_PROFILES_ACTIVE=dev \
 Wait for `Started FairShareApplicationKt`. The API is then on
 `http://localhost:8086`.
 
-- Use `127.0.0.1` for `S3_ENDPOINT`, not `localhost`: with a host name the
-  AWS SDK puts the bucket in the host name, which LocalStack misreads, and
-  uploads fail with `500`.
 - `EMAIL_PROVIDER=smtp` sends the emails to Mailpit. Without it they are only
   written to the log.
 - The stack takes ports 5432, 8080, 4566, 1025 and 8025. Stop anything else
@@ -273,7 +270,7 @@ minute, for example:
 
 ```bash
 BALANCE_REMINDER_CRON='0 * * * * *' SPRING_PROFILES_ACTIVE=dev \
-  S3_ENDPOINT=http://127.0.0.1:4566 EMAIL_PROVIDER=smtp API_URL=http://localhost:8086 \
+  S3_ENDPOINT=http://localhost:4566 EMAIL_PROVIDER=smtp API_URL=http://localhost:8086 \
   ./gradlew bootRun
 ```
 

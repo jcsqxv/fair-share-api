@@ -18,12 +18,11 @@ machine:
 
 ```bash
 docker compose up -d
-SPRING_PROFILES_ACTIVE=dev S3_ENDPOINT=http://127.0.0.1:4566 EMAIL_PROVIDER=smtp \
+SPRING_PROFILES_ACTIVE=dev S3_ENDPOINT=http://localhost:4566 EMAIL_PROVIDER=smtp \
   API_URL=http://localhost:8086 ./gradlew bootRun
 ```
 
-Use `127.0.0.1` for `S3_ENDPOINT`: with `localhost`, uploads fail. Without
-`EMAIL_PROVIDER=smtp` the API only logs its emails instead of sending them to
+Without `EMAIL_PROVIDER=smtp` the API only logs its emails instead of sending them to
 Mailpit.
 
 The realm has the public client `fairshare-api` and three verified users,
@@ -46,8 +45,9 @@ To run the image itself against the stack, in the `prod` profile on port 8186:
 docker compose --profile app up -d --build
 ```
 
-Image links in responses then point at `localstack:4566`, which only the
-containers can reach. `docker compose down -v` removes the stack and its data.
+The API reaches S3 at `localstack:4566` inside the stack, and `S3_PUBLIC_ENDPOINT`
+points image links at `127.0.0.1:4566`, so they open from this machine.
+`docker compose down -v` removes the stack and its data.
 
 ## Production
 
@@ -77,6 +77,7 @@ with `Could not resolve placeholder '<NAME>'`.
 |---------------------------------------------------|--------------------|-------------------------------------------------------------------------------------------------------------|
 | `PORT`                                            | `8186`             | HTTP port                                                                                                   |
 | `S3_ACCESS_KEY`, `S3_SECRET_KEY`                  | empty              | Static keys. Leave both empty to use AWS's own credential chain: `AWS_*` env keys, or the host's role       |
+| `AWS_S3_ENDPOINT`, `S3_PUBLIC_ENDPOINT`           | AWS                | S3-compatible endpoint the API uses, and where image links point if browsers reach it elsewhere            |
 | `EMAIL_PROVIDER`                                  | `ses`              | `ses`, `smtp` or `log`                                                                                      |
 | `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD` | —          | SMTP server, only for `EMAIL_PROVIDER=smtp`                                                                 |
 | `CORS_ALLOWED_ORIGINS`                            | `FRONTEND_URL`     | Comma-separated origins a browser app may call the API from                                                 |
