@@ -17,7 +17,7 @@ import java.time.ZoneOffset
 import java.util.UUID
 
 /**
- * One group's life through the API, checking who each change tells and how (FS-048): in the app,
+ * One group's life through the API, checking who each change tells and how: in the app,
  * by email, or both. Whoever makes a change is never told about it.
  */
 class NotificationTriggersIntegrationTest : ApiSecurityTestBase() {

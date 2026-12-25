@@ -5,7 +5,7 @@ import org.junit.jupiter.api.Test
 import software.amazon.awssdk.auth.credentials.DefaultCredentialsProvider
 import software.amazon.awssdk.auth.credentials.StaticCredentialsProvider
 
-/** S3 uses static keys only when both are set, and otherwise AWS's own chain: env keys or a role (FS-061). */
+/** S3 uses static keys only when both are set, and otherwise AWS's own chain: env keys or a role. */
 class StorageConfigTest {
     @Test
     fun `both keys set gives static credentials`() {

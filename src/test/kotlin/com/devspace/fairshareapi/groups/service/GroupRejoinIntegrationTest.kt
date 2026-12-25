@@ -76,7 +76,7 @@ class GroupRejoinIntegrationTest : ApiSecurityTestBase() {
                 header("Authorization", admin.bearer)
             }.andExpect { status { isNoContent() } }
 
-        // A join request (FS-053), not a membership
+        // A join request, not a membership
         assertEquals(202, join(member))
 
         assertEquals(MemberStatus.REMOVED, membershipOf(member).status)

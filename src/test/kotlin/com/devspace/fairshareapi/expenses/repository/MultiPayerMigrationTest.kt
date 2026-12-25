@@ -15,7 +15,7 @@ import java.util.UUID
 import javax.sql.DataSource
 
 /**
- * V16 moves who paid into expense_payers (FS-066), and makes the database check that an expense's
+ * V16 moves who paid into expense_payers, and makes the database check that an expense's
  * payers and its shares each add up to its total whenever either side changes. This test migrates a
  * separate schema to V15, inserts expenses as they were stored before V16, then applies V16.
  */

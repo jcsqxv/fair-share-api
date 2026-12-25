@@ -9,7 +9,7 @@ import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import java.util.UUID
 
-/** Every kind of email gets the same layout: its message, a link to act on it and a way to turn it off (FS-041). */
+/** Every kind of email gets the same layout: its message, a link to act on it and a way to turn it off. */
 class EmailRendererTest {
     private val tokens = UnsubscribeTokens("test-unsubscribe-secret-of-at-least-32-chars")
     private val renderer = EmailRenderer(frontendUrl = "https://app.example", apiUrl = "https://api.example", tokens = tokens)

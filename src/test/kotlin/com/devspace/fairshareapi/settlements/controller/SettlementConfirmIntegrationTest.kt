@@ -24,7 +24,7 @@ import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import javax.sql.DataSource
 
-/** The recipient confirms a pending settlement, which then counts in every balance (FS-034). */
+/** The recipient confirms a pending settlement, which then counts in every balance. */
 class SettlementConfirmIntegrationTest : ApiSecurityTestBase() {
     @Autowired
     private lateinit var jdbcTemplate: JdbcTemplate

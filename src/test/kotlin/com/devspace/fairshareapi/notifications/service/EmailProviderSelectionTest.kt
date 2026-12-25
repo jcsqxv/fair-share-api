@@ -6,7 +6,7 @@ import org.mockito.kotlin.mock
 import org.springframework.boot.test.context.runner.ApplicationContextRunner
 import org.springframework.mail.javamail.JavaMailSender
 
-/** `app.email.provider` picks exactly one sender (FS-041). */
+/** `app.email.provider` picks exactly one sender. */
 class EmailProviderSelectionTest {
     private val runner =
         ApplicationContextRunner()

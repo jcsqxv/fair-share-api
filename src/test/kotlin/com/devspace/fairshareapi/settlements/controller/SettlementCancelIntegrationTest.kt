@@ -24,7 +24,7 @@ import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import javax.sql.DataSource
 
-/** The payer cancels their own pending settlement; it never counts in a balance (FS-036). */
+/** The payer cancels their own pending settlement; it never counts in a balance. */
 class SettlementCancelIntegrationTest : ApiSecurityTestBase() {
     @Autowired
     private lateinit var jdbcTemplate: JdbcTemplate

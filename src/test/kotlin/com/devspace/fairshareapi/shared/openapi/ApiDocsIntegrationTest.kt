@@ -12,7 +12,7 @@ import java.nio.file.Files
 import java.nio.file.Path
 
 /**
- * The API description, as the dev profile serves it (FS-060), and the committed contract in
+ * The API description, as the dev profile serves it, and the committed contract in
  * docs/api/openapi.json, which must match the real endpoints. After changing the API, update it with
  * `UPDATE_OPENAPI=true ./gradlew test --tests '*ApiDocsIntegrationTest'` and commit the file.
  */

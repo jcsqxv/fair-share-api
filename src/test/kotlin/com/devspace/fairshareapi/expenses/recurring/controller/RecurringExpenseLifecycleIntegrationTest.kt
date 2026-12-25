@@ -19,7 +19,7 @@ import java.time.LocalDate
 import java.time.ZoneOffset
 import java.util.UUID
 
-/** Editing a recurring expense, and pausing, resuming and ending it (FS-067). */
+/** Editing a recurring expense, and pausing, resuming and ending it. */
 class RecurringExpenseLifecycleIntegrationTest : ApiSecurityTestBase() {
     @Autowired
     private lateinit var jdbcTemplate: JdbcTemplate

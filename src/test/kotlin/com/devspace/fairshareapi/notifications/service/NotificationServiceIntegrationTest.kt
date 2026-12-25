@@ -16,7 +16,7 @@ import org.springframework.transaction.IllegalTransactionStateException
 import org.springframework.transaction.support.TransactionTemplate
 import java.util.UUID
 
-/** Notifications are saved with their text and group, in the transaction of the change they report (FS-039). */
+/** Notifications are saved with their text and group, in the transaction of the change they report. */
 class NotificationServiceIntegrationTest : ApiSecurityTestBase() {
     @Autowired
     private lateinit var notificationService: NotificationService

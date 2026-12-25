@@ -10,7 +10,7 @@ import org.springframework.jdbc.core.JdbcTemplate
 import java.time.Instant
 import java.util.UUID
 
-/** The audit log always has partitions for this year and the next two, so audit inserts never fail for lack of one (FS-062). */
+/** The audit log always has partitions for this year and the next two, so audit inserts never fail for lack of one. */
 class AuditPartitionJobIntegrationTest : BaseIntegrationTest() {
     @Autowired
     private lateinit var job: AuditPartitionJob

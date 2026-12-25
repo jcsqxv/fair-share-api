@@ -17,7 +17,7 @@ import java.util.UUID
 import javax.sql.DataSource
 
 /**
- * V19 makes the database check how a settlement left PENDING (FS-035): every settlement that is no
+ * V19 makes the database check how a settlement left PENDING: every settlement that is no
  * longer pending has a resolution time, a pending one has none, and only a disputed one has a reason.
  * This test migrates a separate schema to V18, stores settlements as before, then applies V19.
  */

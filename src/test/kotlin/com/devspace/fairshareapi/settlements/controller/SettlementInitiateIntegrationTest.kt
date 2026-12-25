@@ -31,7 +31,7 @@ import java.time.LocalDate
 import java.time.ZoneOffset
 import java.util.UUID
 
-/** Starting a settlement, backed by a photo of the payment or a payment reference (FS-033). */
+/** Starting a settlement, backed by a photo of the payment or a payment reference. */
 class SettlementInitiateIntegrationTest : S3ApiTestBase() {
     @Autowired
     private lateinit var jdbcTemplate: JdbcTemplate
@@ -295,7 +295,7 @@ class SettlementInitiateIntegrationTest : S3ApiTestBase() {
                 "type" to "SETTLEMENT_INITIATED",
                 "group_id" to group.id,
                 "title" to "Kofi paid you USD 3.00",
-                // The proof, so the recipient knows what to look for (FS-041)
+                // The proof, so the recipient knows what to look for
                 "body" to "Reference: MOMO-123. Confirm it once you've received it, or dispute it.",
             ),
         )

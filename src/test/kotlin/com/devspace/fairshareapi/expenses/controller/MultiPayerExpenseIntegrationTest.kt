@@ -33,7 +33,7 @@ import java.time.LocalDate
 import java.time.ZoneOffset
 import java.util.UUID
 
-/** Several people paying towards one expense, and the shorthand for everyone paying their own share (FS-066). */
+/** Several people paying towards one expense, and the shorthand for everyone paying their own share. */
 class MultiPayerExpenseIntegrationTest : ApiSecurityTestBase() {
     @MockitoBean
     private lateinit var exchangeRateService: ExchangeRateService

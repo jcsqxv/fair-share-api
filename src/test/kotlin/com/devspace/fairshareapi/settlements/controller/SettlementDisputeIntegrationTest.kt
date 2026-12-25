@@ -24,7 +24,7 @@ import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import javax.sql.DataSource
 
-/** The recipient disputes a pending settlement with a reason; it never counts in a balance (FS-035). */
+/** The recipient disputes a pending settlement with a reason; it never counts in a balance. */
 class SettlementDisputeIntegrationTest : ApiSecurityTestBase() {
     @Autowired
     private lateinit var jdbcTemplate: JdbcTemplate

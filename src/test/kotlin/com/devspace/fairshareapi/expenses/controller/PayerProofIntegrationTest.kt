@@ -30,7 +30,7 @@ import org.springframework.test.web.servlet.put
 import java.time.LocalDate
 import java.util.UUID
 
-/** Each payer's optional proof of what they paid towards an expense, against a real S3 (LocalStack) (FS-068). */
+/** Each payer's optional proof of what they paid towards an expense, against a real S3 (LocalStack). */
 class PayerProofIntegrationTest : S3ApiTestBase() {
     @Autowired
     private lateinit var jdbcTemplate: JdbcTemplate

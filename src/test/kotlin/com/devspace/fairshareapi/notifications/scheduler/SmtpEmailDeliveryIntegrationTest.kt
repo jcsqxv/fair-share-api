@@ -22,7 +22,7 @@ import org.springframework.transaction.support.TransactionTemplate
 import java.time.Instant
 import java.util.UUID
 
-/** Real SMTP delivery to a local mail server: the right person, subject and body for each kind of notice (FS-041). */
+/** Real SMTP delivery to a local mail server: the right person, subject and body for each kind of notice. */
 @TestPropertySource(
     properties = [
         "app.email.provider=smtp",

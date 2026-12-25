@@ -21,7 +21,7 @@ import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import javax.sql.DataSource
 
-/** A repeated create with the same Idempotency-Key returns the first result instead of saving again (FS-058). */
+/** A repeated create with the same Idempotency-Key returns the first result instead of saving again. */
 class IdempotencyIntegrationTest : ApiSecurityTestBase() {
     @Autowired
     private lateinit var jdbcTemplate: JdbcTemplate

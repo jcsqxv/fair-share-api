@@ -16,7 +16,7 @@ import java.util.UUID
 import javax.sql.DataSource
 
 /**
- * V20 stores recurring expenses (FS-067): a template with its schedule, payers and splits. This test
+ * V20 stores recurring expenses: a template with its schedule, payers and splits. This test
  * migrates a separate schema to V20 and checks the rules the database keeps.
  */
 class RecurringExpenseMigrationTest : BaseIntegrationTest() {

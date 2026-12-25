@@ -15,7 +15,7 @@ import java.util.UUID
 import javax.sql.DataSource
 
 /**
- * V18 stores a settlement's photo as a storage key (FS-033), and makes the database check that each
+ * V18 stores a settlement's photo as a storage key, and makes the database check that each
  * settlement has exactly the proof its type says, and that two people have at most one pending
  * settlement in a group. This test migrates a separate schema to V17, stores a settlement as before, then
  * applies V18.

@@ -15,7 +15,7 @@ import java.util.UUID
 import kotlin.random.Random
 
 /**
- * Rate limits (FS-059) with small limits, so they are reached quickly. Every test sends from its own
+ * Rate limits with small limits, so they are reached quickly. Every test sends from its own
  * address, so the per-IP buckets of one test don't touch another's.
  */
 @TestPropertySource(
