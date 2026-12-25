@@ -140,6 +140,7 @@ fair-share-api/
 │   ├── MANUAL_TESTING.md           # Walkthrough of the API by hand
 │   ├── SECURITY_REVIEW.md
 │   └── security/ZAP_SCAN.md
+├── postman/                        # Postman collection and environment for the Docker stack
 └── src/
     ├── main/
     │   ├── kotlin/com/devspace/fairshareapi/
@@ -399,6 +400,13 @@ UPDATE_OPENAPI=true ./gradlew test --tests '*ApiDocsIntegrationTest'
 ```
 
 To check the API by hand, [Testing by hand](docs/MANUAL_TESTING.md) walks three test users through a shared flat: joining, expenses, balances, settlements, notifications, email and the limits, with the expected result of each step.
+
+The [Postman collection](postman/README.md) has every endpoint, documented, with an example response, and runs the same story against the Docker image. Sign-in is automatic. From the command line:
+
+```bash
+npx newman run postman/FairShare.postman_collection.json \
+  -e postman/FairShare-Docker.postman_environment.json --working-dir postman
+```
 
 ---
 
