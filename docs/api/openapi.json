@@ -794,8 +794,8 @@
           "required" : true
         },
         "responses" : {
-          "200" : {
-            "description" : "OK",
+          "201" : {
+            "description" : "Created",
             "content" : {
               "*/*" : {
                 "schema" : {
@@ -1261,8 +1261,8 @@
           "required" : true
         },
         "responses" : {
-          "200" : {
-            "description" : "OK",
+          "201" : {
+            "description" : "Created",
             "content" : {
               "*/*" : {
                 "schema" : {
@@ -2240,8 +2240,8 @@
           "required" : true
         },
         "responses" : {
-          "200" : {
-            "description" : "OK",
+          "201" : {
+            "description" : "Created",
             "content" : {
               "*/*" : {
                 "schema" : {
@@ -2759,11 +2759,21 @@
         },
         "responses" : {
           "200" : {
-            "description" : "OK",
+            "description" : "Joined",
             "content" : {
               "*/*" : {
                 "schema" : {
-                  "type" : "object"
+                  "$ref" : "#/components/schemas/GroupDetailDTO"
+                }
+              }
+            }
+          },
+          "202" : {
+            "description" : "Waiting for an admin to approve",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/JoinRequestDTO"
                 }
               }
             }

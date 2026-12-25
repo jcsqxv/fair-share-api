@@ -66,6 +66,29 @@ class ApiDocsIntegrationTest : ApiSecurityTestBase() {
     }
 
     @Test
+    fun `creating something is documented as 201 with the new resource`() {
+        val doc = apiDocs()
+        mapOf(
+            "/api/v1/groups" to "GroupDetailDTO",
+            "/api/v1/groups/{groupId}/expenses" to "ExpenseDetailDTO",
+            "/api/v1/groups/{groupId}/recurring-expenses" to "RecurringExpenseDTO",
+            "/api/v1/groups/{groupId}/settlements" to "SettlementDTO",
+        ).forEach { (path, schema) ->
+            val responses = doc.at("/paths/${pointer(path)}/post/responses")
+            assertThat(responses.has("200")).`as`("$path has no 200").isFalse()
+            assertThat(successSchema(responses.get("201"))).`as`(path).isEqualTo("#/components/schemas/$schema")
+        }
+    }
+
+    @Test
+    fun `joining documents both outcomes`() {
+        val responses = apiDocs().at("/paths/${pointer("/api/v1/groups/join")}/post/responses")
+
+        assertThat(successSchema(responses.get("200"))).isEqualTo("#/components/schemas/GroupDetailDTO")
+        assertThat(successSchema(responses.get("202"))).isEqualTo("#/components/schemas/JoinRequestDTO")
+    }
+
+    @Test
     fun `the committed contract matches the endpoints`() {
         val actual = apiDocs()
         val file = Path.of("docs/api/openapi.json")
@@ -79,6 +102,18 @@ class ApiDocsIntegrationTest : ApiSecurityTestBase() {
                 "docs/api/openapi.json is out of date: run UPDATE_OPENAPI=true ./gradlew test --tests '*ApiDocsIntegrationTest' and commit it",
             ).isEqualTo(actual)
     }
+
+    /** The schema of a success response, whatever media type it is listed under; null when the status is missing. */
+    private fun successSchema(response: JsonNode?): String? =
+        response
+            ?.get("content")
+            ?.properties()
+            ?.firstOrNull()
+            ?.value
+            ?.at("/schema/\$ref")
+            ?.asString()
+
+    private fun pointer(path: String) = path.replace("~", "~0").replace("/", "~1")
 
     private fun apiDocs(): JsonNode =
         mapper.readTree(

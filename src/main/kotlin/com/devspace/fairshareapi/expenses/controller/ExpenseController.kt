@@ -40,6 +40,7 @@ class ExpenseController(
 ) {
     /** An optional `Idempotency-Key` (a UUID) makes a retry return the first result instead of saving again. */
     @PostMapping
+    @ResponseStatus(HttpStatus.CREATED)
     fun createExpense(
         @PathVariable groupId: UUID,
         @RequestHeader(IDEMPOTENCY_KEY, required = false) idempotencyKey: UUID?,

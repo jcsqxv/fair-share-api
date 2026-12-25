@@ -1,11 +1,16 @@
 package com.devspace.fairshareapi.groups.controller
 
+import com.devspace.fairshareapi.groups.dto.GroupDetailDTO
 import com.devspace.fairshareapi.groups.dto.GroupInviteDTO
 import com.devspace.fairshareapi.groups.dto.GroupInviteEntryDTO
 import com.devspace.fairshareapi.groups.dto.InviteDurationRequest
 import com.devspace.fairshareapi.groups.dto.JoinGroupRequest
+import com.devspace.fairshareapi.groups.dto.JoinRequestDTO
 import com.devspace.fairshareapi.groups.dto.JoinResult
 import com.devspace.fairshareapi.groups.service.GroupInviteService
+import io.swagger.v3.oas.annotations.media.Content
+import io.swagger.v3.oas.annotations.media.Schema
+import io.swagger.v3.oas.annotations.responses.ApiResponse
 import jakarta.validation.Valid
 import org.springframework.http.ResponseEntity
 import org.springframework.web.bind.annotation.GetMapping
@@ -40,6 +45,16 @@ class GroupInviteController(
 
     /** 200 with the group when joined at once; 202 with the request when an admin must approve. */
     @PostMapping("/join")
+    @ApiResponse(
+        responseCode = "200",
+        description = "Joined",
+        content = [Content(schema = Schema(implementation = GroupDetailDTO::class))],
+    )
+    @ApiResponse(
+        responseCode = "202",
+        description = "Waiting for an admin to approve",
+        content = [Content(schema = Schema(implementation = JoinRequestDTO::class))],
+    )
     fun joinGroup(
         @Valid @RequestBody request: JoinGroupRequest,
     ): ResponseEntity<Any> =
