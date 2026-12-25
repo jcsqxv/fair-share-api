@@ -3,14 +3,35 @@ package com.devspace.fairshareapi.notifications.service
 import java.math.BigDecimal
 import java.util.Currency
 import java.util.Locale
+import java.util.UUID
 
-/** What a notification says: a short [title], and a [body] with the detail, if any. */
+/**
+ * Stands for the person a notification names, in its stored text. It is filled in with their name as
+ * it is when the notification is shown or the email sent, so a renamed or deleted person is never shown
+ * by an old name. A private-use character, removed from anything people typed.
+ */
+const val ACTOR = "\uE000"
+
+/** Shown when the person a notification names can't be found. */
+const val UNKNOWN_ACTOR = "Someone"
+
+/**
+ * What a notification says: a short [title], and a [body] with the detail, if any. [actorId] is the
+ * person whose name goes where the text holds [ACTOR].
+ */
 data class NotificationMessage(
     val title: String,
     val body: String? = null,
+    val actorId: UUID? = null,
 ) {
     /** Shortened, if need be, to the notification's columns. */
-    fun fitted(): NotificationMessage = NotificationMessage(title.fit(MAX_TITLE_LENGTH), body?.fit(MAX_BODY_LENGTH))
+    fun fitted(): NotificationMessage = copy(title = title.fit(MAX_TITLE_LENGTH), body = body?.fit(MAX_BODY_LENGTH))
+
+    /** As people see it: [actorName] (or [UNKNOWN_ACTOR] when null) in place of [ACTOR], shortened again to fit. */
+    fun shownAs(actorName: String?): NotificationMessage {
+        val name = actorName ?: UNKNOWN_ACTOR
+        return NotificationMessage(title.replace(ACTOR, name), body?.replace(ACTOR, name)).fitted()
+    }
 
     private fun String.fit(max: Int): String = if (length <= max) this else take(max - 1) + "…"
 
@@ -20,72 +41,80 @@ data class NotificationMessage(
     }
 }
 
-/** The text of each notification. Amounts are in minor units of [currency]. */
+/**
+ * The text of each notification. Amounts are in minor units of [currency]. A person named is given by
+ * id and left as [ACTOR]; anything people typed has [ACTOR] removed, so it can't stand in for a name.
+ */
 object NotificationTexts {
     fun expenseAdded(
-        actor: String,
+        actor: UUID,
         title: String,
         amount: Long,
         currency: String,
         recurring: Boolean,
     ): NotificationMessage =
         if (recurring) {
-            NotificationMessage("$title was added", "${money(amount, currency)}, from a recurring expense set up by $actor")
+            NotificationMessage(
+                "${title.typed()} was added",
+                "${money(amount, currency)}, from a recurring expense set up by $ACTOR",
+                actor,
+            )
         } else {
-            NotificationMessage("$actor added $title", money(amount, currency))
+            NotificationMessage("$ACTOR added ${title.typed()}", money(amount, currency), actor)
         }
 
     fun expenseEdited(
-        actor: String,
+        actor: UUID,
         title: String,
         amount: Long,
         currency: String,
-    ) = NotificationMessage("$actor edited $title", "Now ${money(amount, currency)}")
+    ) = NotificationMessage("$ACTOR edited ${title.typed()}", "Now ${money(amount, currency)}", actor)
 
     fun expenseDeleted(
-        actor: String,
+        actor: UUID,
         title: String,
         amount: Long,
         currency: String,
-    ) = NotificationMessage("$actor deleted $title", "It was ${money(amount, currency)}")
+    ) = NotificationMessage("$ACTOR deleted ${title.typed()}", "It was ${money(amount, currency)}", actor)
 
     /** With the proof: the transaction [reference], or a photo when there is none. */
     fun settlementInitiated(
-        payer: String,
+        payer: UUID,
         amount: Long,
         currency: String,
         reference: String?,
     ): NotificationMessage {
-        val proof = reference?.let { "Reference: $it." } ?: "They added a photo of the payment."
+        val proof = reference?.let { "Reference: ${it.typed()}." } ?: "They added a photo of the payment."
         return NotificationMessage(
-            "$payer paid you ${money(amount, currency)}",
+            "$ACTOR paid you ${money(amount, currency)}",
             "$proof Confirm it once you've received it, or dispute it.",
+            payer,
         )
     }
 
     fun settlementConfirmed(
-        recipient: String,
+        recipient: UUID,
         amount: Long,
         currency: String,
-    ) = NotificationMessage("$recipient confirmed your payment of ${money(amount, currency)}")
+    ) = NotificationMessage("$ACTOR confirmed your payment of ${money(amount, currency)}", actorId = recipient)
 
     fun settlementDisputed(
-        recipient: String,
+        recipient: UUID,
         amount: Long,
         currency: String,
         reason: String,
-    ) = NotificationMessage("$recipient disputed your payment of ${money(amount, currency)}", reason)
+    ) = NotificationMessage("$ACTOR disputed your payment of ${money(amount, currency)}", reason.typed(), recipient)
 
     fun settlementCancelled(
-        payer: String,
+        payer: UUID,
         amount: Long,
         currency: String,
-    ) = NotificationMessage("$payer cancelled their payment of ${money(amount, currency)}")
+    ) = NotificationMessage("$ACTOR cancelled their payment of ${money(amount, currency)}", actorId = payer)
 
     fun memberLeft(
-        member: String,
+        member: UUID,
         group: String,
-    ) = NotificationMessage("$member left $group")
+    ) = NotificationMessage("$ACTOR left ${group.typed()}", actorId = member)
 
     /** A negative [balance] is owed by the person, a positive one to them. */
     fun balanceReminder(
@@ -93,41 +122,44 @@ object NotificationTexts {
         currency: String,
         group: String,
     ) = if (balance < 0) {
-        NotificationMessage("You owe ${money(-balance, currency)} in $group", "Settle up when you can.")
+        NotificationMessage("You owe ${money(-balance, currency)} in ${group.typed()}", "Settle up when you can.")
     } else {
-        NotificationMessage("You're owed ${money(balance, currency)} in $group", "Confirm payments in the app when they arrive.")
+        NotificationMessage("You're owed ${money(balance, currency)} in ${group.typed()}", "Confirm payments in the app when they arrive.")
     }
 
     fun memberJoined(
-        member: String,
+        member: UUID,
         group: String,
-    ) = NotificationMessage("$member joined $group")
+    ) = NotificationMessage("$ACTOR joined ${group.typed()}", actorId = member)
 
     fun groupArchived(
-        admin: String,
+        admin: UUID,
         group: String,
-    ) = NotificationMessage("$admin archived $group", "Nothing can be added or changed until an admin reactivates it.")
+    ) = NotificationMessage("$ACTOR archived ${group.typed()}", "Nothing can be added or changed until an admin reactivates it.", admin)
 
     fun groupReactivated(
-        admin: String,
+        admin: UUID,
         group: String,
-    ) = NotificationMessage("$admin reactivated $group", "Expenses and payments can be added again.")
+    ) = NotificationMessage("$ACTOR reactivated ${group.typed()}", "Expenses and payments can be added again.", admin)
 
     fun joinRequested(
-        person: String,
+        person: UUID,
         group: String,
-    ) = NotificationMessage("$person asked to join $group", "Approve or reject the request.")
+    ) = NotificationMessage("$ACTOR asked to join ${group.typed()}", "Approve or reject the request.", person)
 
-    fun joinApproved(group: String) = NotificationMessage("Your request to join $group was approved", "You're now a member.")
+    fun joinApproved(group: String) = NotificationMessage("Your request to join ${group.typed()} was approved", "You're now a member.")
 
-    fun joinRejected(group: String) = NotificationMessage("Your request to join $group was declined")
+    fun joinRejected(group: String) = NotificationMessage("Your request to join ${group.typed()} was declined")
 
-    fun memberRemoved(group: String) = NotificationMessage("You were removed from $group")
+    fun memberRemoved(group: String) = NotificationMessage("You were removed from ${group.typed()}")
 
     fun recurringExpensePaused(
         title: String,
         reason: String,
-    ) = NotificationMessage("$title stopped repeating", reason)
+    ) = NotificationMessage("${title.typed()} stopped repeating", reason.typed())
+
+    /** What someone typed, unable to stand in for a name. */
+    private fun String.typed(): String = replace(ACTOR, "")
 
     /** [amount] minor units shown in major units, such as "USD 1,200.00", with the currency's own decimals. */
     fun money(

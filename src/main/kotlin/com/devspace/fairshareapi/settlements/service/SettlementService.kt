@@ -259,7 +259,7 @@ class SettlementService(
 
     /**
      * Moves a locked, pending [settlement] to [status], audits it, and tells [notify], the other person,
-     * with the [message] made from the name of whoever acted and the group's currency.
+     * with the [message] made from whoever acted and the group's currency.
      */
     private fun resolve(
         settlement: Settlement,
@@ -268,7 +268,7 @@ class SettlementService(
         notification: NotificationType,
         notify: UUID,
         details: Map<String, Any?> = emptyMap(),
-        message: (actor: String, currency: String) -> NotificationMessage,
+        message: (actor: UUID, currency: String) -> NotificationMessage,
     ) {
         settlement.status = status
         settlement.resolvedAt = Instant.now()
@@ -286,7 +286,7 @@ class SettlementService(
         notificationService.notify(
             userIds = listOf(notify),
             type = notification,
-            message = message(displayName(actorId), groupService.internalGetGroupCurrency(settlement.groupId)),
+            message = message(actorId, groupService.internalGetGroupCurrency(settlement.groupId)),
             groupId = settlement.groupId,
             resourceType = ResourceType.SETTLEMENT,
             resourceId = settlement.id,
@@ -371,7 +371,7 @@ class SettlementService(
         notificationService.notify(
             userIds = listOf(recipientId),
             type = NotificationType.SETTLEMENT_INITIATED,
-            message = NotificationTexts.settlementInitiated(displayName(callerId), settlement.amount, group.currency, reference),
+            message = NotificationTexts.settlementInitiated(callerId, settlement.amount, group.currency, reference),
             groupId = groupId,
             resourceType = ResourceType.SETTLEMENT,
             resourceId = settlement.id,

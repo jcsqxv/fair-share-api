@@ -202,7 +202,7 @@ class GroupInviteService(
         notificationService.notify(
             userIds = existingActiveMembers.map { it.user.id } - setOfNotNull(approvedBy),
             type = NotificationType.MEMBER_JOINED,
-            message = NotificationTexts.memberJoined(user.displayName, group.name),
+            message = NotificationTexts.memberJoined(user.id, group.name),
             groupId = group.id,
             resourceType = ResourceType.MEMBER,
             resourceId = member.id,
@@ -253,7 +253,7 @@ class GroupInviteService(
         notificationService.notify(
             userIds = existingActiveMembers.filter { it.role == MemberRole.ADMIN }.map { it.user.id },
             type = NotificationType.JOIN_REQUESTED,
-            message = NotificationTexts.joinRequested(user.displayName, group.name),
+            message = NotificationTexts.joinRequested(user.id, group.name),
             groupId = group.id,
             resourceType = ResourceType.JOIN_REQUEST,
             resourceId = request.id,

@@ -259,7 +259,7 @@ class ExpenseService(
             notificationService.notify(
                 userIds = recipients,
                 type = NotificationType.EXPENSE_EDITED,
-                message = NotificationTexts.expenseEdited(caller.user.displayName, expense.title, expense.amount, group.currency),
+                message = NotificationTexts.expenseEdited(caller.user.id, expense.title, expense.amount, group.currency),
                 groupId = groupId,
                 resourceType = ResourceType.EXPENSE,
                 resourceId = expense.id,
@@ -468,7 +468,7 @@ class ExpenseService(
             type = NotificationType.EXPENSE_ADDED,
             message =
                 NotificationTexts.expenseAdded(
-                    creator.displayName,
+                    creator.id,
                     expense.title,
                     expense.amount,
                     expense.group.currency,
@@ -555,7 +555,7 @@ class ExpenseService(
             notificationService.notify(
                 userIds = recipients,
                 type = NotificationType.EXPENSE_DELETED,
-                message = NotificationTexts.expenseDeleted(caller.user.displayName, expense.title, expense.amount, group.currency),
+                message = NotificationTexts.expenseDeleted(caller.user.id, expense.title, expense.amount, group.currency),
                 groupId = groupId,
                 resourceType = ResourceType.EXPENSE,
                 resourceId = expense.id,

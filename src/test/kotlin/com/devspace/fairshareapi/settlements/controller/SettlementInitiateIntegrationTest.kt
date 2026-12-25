@@ -7,6 +7,7 @@ import com.devspace.fairshareapi.groups.domain.Group
 import com.devspace.fairshareapi.groups.domain.GroupMember
 import com.devspace.fairshareapi.groups.domain.MemberRole
 import com.devspace.fairshareapi.groups.domain.MemberStatus
+import com.devspace.fairshareapi.notifications.shown
 import com.devspace.fairshareapi.settlements.repository.SettlementRepository
 import com.devspace.fairshareapi.shared.storage.S3ApiTestBase
 import com.jayway.jsonpath.JsonPath
@@ -293,7 +294,12 @@ class SettlementInitiateIntegrationTest : S3ApiTestBase() {
         val id = idOf(withReference(kofi, body(ama, 300)))
 
         assertThat(
-            jdbcTemplate.queryForList("SELECT user_id, type, group_id, title, body FROM notifications WHERE resource_id = ?", id),
+            jdbcTemplate.queryForList(
+                "SELECT user_id, type, group_id, ${shown(
+                    "title",
+                )} AS title, ${shown("body")} AS body FROM notifications WHERE resource_id = ?",
+                id,
+            ),
         ).containsExactly(
             mapOf(
                 "user_id" to ama.id,

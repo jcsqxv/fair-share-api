@@ -24,19 +24,22 @@ class EmailRenderer(
         email: EmailOutbox,
         to: User,
         groupName: String?,
+        // The subject and body with the name filled in, as EmailOutboxService does
+        shown: NotificationMessage = NotificationMessage(email.subject, email.body),
     ): EmailMessage {
+        val subject = shown.title
         val action = action(email)
         val category = EmailCategory.of(email.notificationType)
         val token = tokens.issue(to.id, category)
         val unsubscribe = "$frontendUrl/unsubscribe?token=$token"
         val kind = if (category == EmailCategory.REMINDERS) "balance reminders" else "activity emails"
         // The stored body is the title when the notification has no body of its own
-        val body = email.body.takeIf { it != email.subject }
+        val body = shown.body.takeIf { it != subject }
         val why = groupName?.let { "You're getting this because you're in $it." }
 
         val text =
             buildString {
-                appendLine(email.subject)
+                appendLine(subject)
                 body?.let { appendLine().appendLine(it) }
                 appendLine().appendLine("${action.label}: ${action.url}")
                 appendLine().appendLine("--")
@@ -49,7 +52,7 @@ class EmailRenderer(
             <!DOCTYPE html>
             <html><body style="margin:0;padding:24px;background:#f6f6f6;font-family:Arial,Helvetica,sans-serif;color:#1f1f1f">
             <div style="max-width:560px;margin:0 auto;background:#ffffff;border-radius:8px;padding:24px">
-            <h1 style="font-size:20px;margin:0 0 12px">${esc(email.subject)}</h1>
+            <h1 style="font-size:20px;margin:0 0 12px">${esc(subject)}</h1>
             ${body?.let { "<p style=\"font-size:15px;line-height:1.5;margin:0 0 20px\">${esc(it)}</p>" } ?: ""}
             <p style="margin:0 0 8px"><a href="${esc(
                 action.url,
@@ -65,7 +68,7 @@ class EmailRenderer(
 
         return EmailMessage(
             to = to.email,
-            subject = email.subject,
+            subject = subject,
             text = text,
             html = html,
             headers =

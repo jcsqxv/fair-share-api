@@ -2,6 +2,7 @@ package com.devspace.fairshareapi.settlements.controller
 
 import com.devspace.fairshareapi.expenses.balances.service.BalanceService
 import com.devspace.fairshareapi.groups.domain.Group
+import com.devspace.fairshareapi.notifications.shown
 import com.devspace.fairshareapi.shared.security.ApiSecurityTestBase
 import com.jayway.jsonpath.JsonPath
 import org.assertj.core.api.Assertions.assertThat
@@ -166,7 +167,9 @@ class SettlementCancelIntegrationTest : ApiSecurityTestBase() {
 
         assertThat(
             jdbcTemplate.queryForList(
-                "SELECT user_id, group_id, title, body FROM notifications WHERE resource_id = ? AND type = 'SETTLEMENT_CANCELLED'",
+                "SELECT user_id, group_id, ${shown(
+                    "title",
+                )} AS title, ${shown("body")} AS body FROM notifications WHERE resource_id = ? AND type = 'SETTLEMENT_CANCELLED'",
                 id,
             ),
         ).containsExactly(

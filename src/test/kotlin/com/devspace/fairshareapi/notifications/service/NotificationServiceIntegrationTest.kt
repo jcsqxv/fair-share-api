@@ -3,6 +3,7 @@ package com.devspace.fairshareapi.notifications.service
 import com.devspace.fairshareapi.groups.domain.Group
 import com.devspace.fairshareapi.notifications.domain.NotificationType
 import com.devspace.fairshareapi.notifications.domain.ResourceType
+import com.devspace.fairshareapi.notifications.shown
 import com.devspace.fairshareapi.shared.security.ApiSecurityTestBase
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.BeforeEach
@@ -45,7 +46,9 @@ class NotificationServiceIntegrationTest : ApiSecurityTestBase() {
 
         val rows =
             jdbcTemplate.queryForList(
-                "SELECT user_id, group_id, title, body, read, resource_type FROM notifications WHERE resource_id = ? ORDER BY user_id",
+                "SELECT user_id, group_id, ${shown(
+                    "title",
+                )} AS title, ${shown("body")} AS body, read, resource_type FROM notifications WHERE resource_id = ? ORDER BY user_id",
                 resourceId,
             )
         assertThat(rows.map { it["user_id"] }).containsExactlyInAnyOrder(ama.id, kofi.id)
@@ -64,7 +67,9 @@ class NotificationServiceIntegrationTest : ApiSecurityTestBase() {
 
         val emails =
             jdbcTemplate.queryForList(
-                "SELECT user_id, notification_type, subject, body, group_id, resource_id, status FROM email_outbox WHERE resource_id = ?",
+                "SELECT user_id, notification_type, ${shown(
+                    "subject",
+                )} AS subject, ${shown("body")} AS body, group_id, resource_id, status FROM email_outbox WHERE resource_id = ?",
                 resourceId,
             )
         assertThat(emails.map { it["user_id"] }).containsExactlyInAnyOrder(ama.id, kofi.id)
@@ -85,7 +90,9 @@ class NotificationServiceIntegrationTest : ApiSecurityTestBase() {
 
         assertThat(
             jdbcTemplate.queryForList(
-                "SELECT subject, body FROM email_outbox WHERE user_id = ? AND notification_type = 'MEMBER_REMOVED'",
+                "SELECT ${shown(
+                    "subject",
+                )} AS subject, ${shown("body")} AS body FROM email_outbox WHERE user_id = ? AND notification_type = 'MEMBER_REMOVED'",
                 kofi.id,
             ),
         ).containsExactly(mapOf("subject" to "You were removed from ${group.name}", "body" to "You were removed from ${group.name}"))
@@ -123,7 +130,7 @@ class NotificationServiceIntegrationTest : ApiSecurityTestBase() {
 
         assertThat(
             jdbcTemplate.queryForList(
-                "SELECT user_id, title, group_id FROM notifications WHERE type = 'MEMBER_LEFT' AND group_id = ?",
+                "SELECT user_id, ${shown("title")} AS title, group_id FROM notifications WHERE type = 'MEMBER_LEFT' AND group_id = ?",
                 flat.id,
             ),
         ).containsExactlyInAnyOrder(
@@ -136,7 +143,7 @@ class NotificationServiceIntegrationTest : ApiSecurityTestBase() {
         notificationService.notify(
             userIds = listOf(ama.id, kofi.id),
             type = NotificationType.EXPENSE_ADDED,
-            message = NotificationTexts.expenseAdded("Ama", "Rent", 120000, "USD", recurring = false),
+            message = NotificationTexts.expenseAdded(ama.id, "Rent", 120000, "USD", recurring = false),
             groupId = group.id,
             resourceType = ResourceType.EXPENSE,
             resourceId = resourceId,

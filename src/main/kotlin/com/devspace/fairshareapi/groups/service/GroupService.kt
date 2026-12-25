@@ -35,7 +35,6 @@ import com.devspace.fairshareapi.shared.exception.PendingSettlementsException
 import com.devspace.fairshareapi.shared.exception.UnauthorizedException
 import com.devspace.fairshareapi.shared.exception.UnsettledBalanceException
 import com.devspace.fairshareapi.shared.storage.ImageUrls
-import com.devspace.fairshareapi.users.domain.DELETED_USER_NAME
 import com.devspace.fairshareapi.users.service.UserService
 import org.springframework.data.domain.Page
 import org.springframework.data.domain.PageRequest
@@ -302,7 +301,7 @@ class GroupService(
         notificationService.notify(
             userIds = remainingMembers.map { it.user.id },
             type = NotificationType.MEMBER_LEFT,
-            message = NotificationTexts.memberLeft(callerMember.user.displayName, group.name),
+            message = NotificationTexts.memberLeft(callerId, group.name),
             groupId = groupId,
             resourceType = ResourceType.GROUP,
             resourceId = groupId,
@@ -327,12 +326,11 @@ class GroupService(
         auditLog(group, auditAction, beforeSnapshot, updatedGroup.toSnapshot())
 
         val members = internalGetActiveGroupMembers(groupId)
-        val admin = members.firstOrNull { it.user.id == userId }?.user?.displayName ?: "An admin"
         val (type, message) =
             if (newStatus == GroupStatus.ARCHIVED) {
-                NotificationType.GROUP_ARCHIVED to NotificationTexts.groupArchived(admin, group.name)
+                NotificationType.GROUP_ARCHIVED to NotificationTexts.groupArchived(userId, group.name)
             } else {
-                NotificationType.GROUP_REACTIVATED to NotificationTexts.groupReactivated(admin, group.name)
+                NotificationType.GROUP_REACTIVATED to NotificationTexts.groupReactivated(userId, group.name)
             }
         notificationService.notify(
             userIds = members.map { it.user.id } - userId,
@@ -412,7 +410,7 @@ class GroupService(
             notificationService.notify(
                 userIds = others.map { it.user.id },
                 type = NotificationType.MEMBER_LEFT,
-                message = NotificationTexts.memberLeft(DELETED_USER_NAME, group.name),
+                message = NotificationTexts.memberLeft(userId, group.name),
                 groupId = group.id,
                 resourceType = ResourceType.GROUP,
                 resourceId = group.id,

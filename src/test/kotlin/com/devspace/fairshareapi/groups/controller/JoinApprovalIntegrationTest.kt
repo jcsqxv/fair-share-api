@@ -4,6 +4,7 @@ import com.devspace.fairshareapi.groups.domain.Group
 import com.devspace.fairshareapi.groups.domain.GroupInvite
 import com.devspace.fairshareapi.groups.domain.InviteCodeDuration
 import com.devspace.fairshareapi.groups.repository.GroupInviteRepository
+import com.devspace.fairshareapi.notifications.shown
 import com.devspace.fairshareapi.shared.security.ApiSecurityTestBase
 import com.jayway.jsonpath.JsonPath
 import org.assertj.core.api.Assertions.assertThat
@@ -114,7 +115,7 @@ class JoinApprovalIntegrationTest : ApiSecurityTestBase() {
         assertThat(emailed("JOIN_REQUESTED")).containsExactlyInAnyOrder(ama.id, abena.id)
         assertThat(
             jdbcTemplate.queryForObject(
-                "SELECT title FROM notifications WHERE group_id = ? AND type = 'JOIN_REQUESTED' AND user_id = ?",
+                "SELECT ${shown("title")} AS title FROM notifications WHERE group_id = ? AND type = 'JOIN_REQUESTED' AND user_id = ?",
                 String::class.java,
                 group.id,
                 ama.id,
