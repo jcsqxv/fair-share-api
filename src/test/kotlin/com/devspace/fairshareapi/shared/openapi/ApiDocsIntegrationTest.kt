@@ -7,6 +7,7 @@ import org.springframework.test.context.TestPropertySource
 import org.springframework.test.web.servlet.get
 import tools.jackson.databind.JsonNode
 import tools.jackson.databind.SerializationFeature
+import tools.jackson.databind.cfg.JsonNodeFeature
 import tools.jackson.databind.json.JsonMapper
 import java.nio.file.Files
 import java.nio.file.Path
@@ -18,7 +19,13 @@ import java.nio.file.Path
  */
 @TestPropertySource(properties = ["springdoc.api-docs.enabled=true", "springdoc.swagger-ui.enabled=true"])
 class ApiDocsIntegrationTest : ApiSecurityTestBase() {
-    private val mapper = JsonMapper.builder().enable(SerializationFeature.INDENT_OUTPUT).build()
+    /** Writes keys sorted at every level, which springdoc alone does not do for schemas, so the file is stable. */
+    private val mapper =
+        JsonMapper
+            .builder()
+            .enable(SerializationFeature.INDENT_OUTPUT)
+            .enable(JsonNodeFeature.WRITE_PROPERTIES_SORTED)
+            .build()
 
     @Test
     fun `the description and Swagger UI are served without a login`() {
@@ -104,18 +111,20 @@ class ApiDocsIntegrationTest : ApiSecurityTestBase() {
     }
 
     @Test
-    fun `the committed contract matches the endpoints`() {
+    fun `the committed contract matches the endpoints, with its keys sorted`() {
         val actual = apiDocs()
+        val expected = mapper.writeValueAsString(actual) + "\n"
         val file = Path.of("docs/api/openapi.json")
         if (System.getenv("UPDATE_OPENAPI") == "true") {
             Files.createDirectories(file.parent)
-            Files.writeString(file, mapper.writeValueAsString(actual) + "\n")
+            Files.writeString(file, expected)
         }
+        val update = "run UPDATE_OPENAPI=true ./gradlew test --tests '*ApiDocsIntegrationTest' and commit it"
         assertThat(Files.exists(file)).`as`("docs/api/openapi.json is missing; see this class's KDoc").isTrue()
-        assertThat(mapper.readTree(Files.readString(file)))
-            .`as`(
-                "docs/api/openapi.json is out of date: run UPDATE_OPENAPI=true ./gradlew test --tests '*ApiDocsIntegrationTest' and commit it",
-            ).isEqualTo(actual)
+        val committed = Files.readString(file)
+        assertThat(mapper.readTree(committed)).`as`("docs/api/openapi.json is out of date: $update").isEqualTo(actual)
+        // Same content, so only the key order or layout can differ; sorted keys keep regenerated diffs small
+        assertThat(committed).`as`("docs/api/openapi.json is not sorted: $update").isEqualTo(expected)
     }
 
     /** The JSON schema of a response; empty when the status, or its JSON body, is missing. */
