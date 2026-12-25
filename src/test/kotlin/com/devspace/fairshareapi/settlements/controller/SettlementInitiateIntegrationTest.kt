@@ -189,6 +189,11 @@ class SettlementInitiateIntegrationTest : S3ApiTestBase() {
         withReference(kofi, body(ama, 100)).andExpect {
             status { isConflict() }
             jsonPath("$.error.code") { value("PENDING_SETTLEMENT") }
+            jsonPath("$.error.message") {
+                value(
+                    "You already have a pending settlement with Ama in this group. Wait for it to be confirmed or cancel it.",
+                )
+            }
         }
 
         jdbcTemplate.update("UPDATE settlements SET status = 'CANCELLED', resolved_at = now() WHERE group_id = ?", group.id)

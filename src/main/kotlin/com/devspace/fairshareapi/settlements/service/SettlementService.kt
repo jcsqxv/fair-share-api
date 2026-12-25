@@ -331,7 +331,7 @@ class SettlementService(
                 SettlementStatus.PENDING,
             )
         ) {
-            throw PendingSettlementException(recipientId)
+            throw PendingSettlementException(displayName(recipientId))
         }
         val maximum = maximumSettlement(groupId, callerId, recipientId)
         if (request.amount > maximum) throw SettlementExceedsBalanceException(maximum)

@@ -4498,7 +4498,7 @@
                   "value": "application/json"
                 }
               ],
-              "body": "{\n  \"error\": {\n    \"code\": \"PENDING_SETTLEMENT\",\n    \"message\": \"You already have a pending settlement with 01a2acbb-268c-73e1-8bac-b042805cbf21 in this group. Wait for it to be confirmed or cancel it.\",\n    \"details\": []\n  }\n}",
+              "body": "{\n  \"error\": {\n    \"code\": \"PENDING_SETTLEMENT\",\n    \"message\": \"You already have a pending settlement with Dev User in this group. Wait for it to be confirmed or cancel it.\",\n    \"details\": []\n  }\n}",
               "_postman_previewlanguage": "json"
             }
           ]

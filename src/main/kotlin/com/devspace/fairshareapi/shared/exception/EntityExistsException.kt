@@ -31,8 +31,8 @@ class PendingInvitationException(
 ) : EntityExistsException("PENDING_INVITATION", "Pending invitation for $email to group $groupId already exists")
 
 class PendingSettlementException(
-    recipientId: Any,
+    recipientName: String,
 ) : EntityExistsException(
         "PENDING_SETTLEMENT",
-        "You already have a pending settlement with $recipientId in this group. Wait for it to be confirmed or cancel it.",
+        "You already have a pending settlement with $recipientName in this group. Wait for it to be confirmed or cancel it.",
     )
