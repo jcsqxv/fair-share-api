@@ -82,9 +82,10 @@ with `Could not resolve placeholder '<NAME>'`.
 | `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD` | —          | SMTP server, only for `EMAIL_PROVIDER=smtp`                                                                 |
 | `CORS_ALLOWED_ORIGINS`                            | `FRONTEND_URL`     | Comma-separated origins a browser app may call the API from                                                 |
 | `TRUSTED_PROXIES`                                 | private addresses  | Regular expression of the proxies whose `X-Forwarded-*` headers are believed; see below                     |
-| `RATE_LIMIT_ENABLED`, `RATE_LIMIT_IP_PER_MINUTE`, `RATE_LIMIT_USER_PER_MINUTE`, `RATE_LIMIT_JOIN_PER_HOUR` | `true`, 300, 120, 10 | Request limits; each instance keeps its own counts |
+| `RATE_LIMIT_ENABLED`, `RATE_LIMIT_IP_PER_MINUTE`, `RATE_LIMIT_USER_PER_MINUTE`, `RATE_LIMIT_JOIN_PER_HOUR` | `true`, 300, 120, 10 | Request limits |
+| `RATE_LIMIT_STORE`                                | `memory`           | Where the limits' counts are kept: `memory` for one instance, `postgres` to share them; see below           |
 | `EXCHANGE_RATE_API_URL`                           | Frankfurter        | Exchange-rate source                                                                                        |
-| `BALANCE_REMINDER_CRON`, `RECURRING_EXPENSES_CRON`, `EMAIL_OUTBOX_CRON`, `IDEMPOTENCY_CLEANUP_CRON`, `AUDIT_PARTITIONS_CRON` | see `application.properties` | Job schedules |
+| `BALANCE_REMINDER_CRON`, `RECURRING_EXPENSES_CRON`, `EMAIL_OUTBOX_CRON`, `IDEMPOTENCY_CLEANUP_CRON`, `AUDIT_PARTITIONS_CRON`, `RATE_LIMIT_CLEANUP_CRON` | see `application.properties` | Job schedules |
 
 ### Behind a proxy
 
@@ -95,6 +96,16 @@ proxy. By default that is any private, loopback or carrier-grade NAT address
 load balancers in a private network. If your proxy has a public address, set
 `TRUSTED_PROXIES` to a regular expression matching it. An empty value trusts
 every client, so don't use one.
+
+### More than one instance
+
+The scheduled jobs take a ShedLock lock, so only one instance runs each. Set
+`RATE_LIMIT_STORE=postgres` so the rate limits count across instances;
+otherwise each instance has its own counts and the real limits are that many
+times higher. Each request then takes up to two short row locks in the
+database (its address and its user), and every ten minutes one instance
+removes the buckets that have filled up again. If the database can't be
+reached for a count, the request is let through and a warning is logged.
 
 ### Health and shutdown
 
@@ -108,8 +119,6 @@ every client, so don't use one.
 
 ### Not covered yet
 
-- **More than one instance:** the rate limits need a shared store.
-  The scheduled jobs already take a ShedLock lock.
 - **Publishing the image** waits until a host is chosen.
 - **Keycloak accounts** of deleted users stay in Keycloak. An operator
   removes them if wanted.
