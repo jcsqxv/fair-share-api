@@ -117,7 +117,7 @@ Group invites follow a Discord-style model:
 | **Migrations** | Flyway | Versioned SQL scripts (`db/migration`) |
 | **Security** | Spring Security OAuth2 | Keycloak / OIDC Resource Server |
 | **Storage & Email** | AWS SDK v2 | `2.61.4`: S3 (LocalStack compatible) and SES v2 |
-| **Rate Limiting** | Bucket4j | `8.23.0`, in memory |
+| **Rate Limiting** | Bucket4j | `8.23.0`, in memory or in Postgres |
 | **API Description** | springdoc-openapi | `3.3.0`, with Swagger UI in development |
 | **Caching** | Caffeine | Managed by Spring Boot |
 | **Distributed Lock** | ShedLock | `6.6.1` (JDBC template provider) |
@@ -217,6 +217,7 @@ Settings come from environment variables or `application.properties`. The `prod`
 | `RATE_LIMIT_IP_PER_MINUTE` | `app.rate-limit.ip-per-minute` | `300` | Requests per minute per client address |
 | `RATE_LIMIT_USER_PER_MINUTE` | `app.rate-limit.user-per-minute` | `120` | Requests per minute per signed-in user |
 | `RATE_LIMIT_JOIN_PER_HOUR` | `app.rate-limit.join-per-hour` | `10` | Join attempts per hour per user |
+| `RATE_LIMIT_STORE` | `app.rate-limit.store` | `memory` | `memory` for one instance; `postgres` to share the counts between instances |
 | `EXCHANGE_RATE_API_URL` | `app.exchange-rates.provider-url` | `https://api.frankfurter.dev/v2` | Exchange-rate source (Frankfurter v2; v1 is not compatible) |
 | `EXCHANGE_RATE_CACHE_TTL_MIN` | `app.exchange-rates.cache-ttl-minutes` | `60` | Exchange-rate cache lifetime (minutes) |
 | `IDEMPOTENCY_TTL` | `app.idempotency.ttl` | `PT24H` | How long an `Idempotency-Key` is remembered (ISO-8601 duration) |
@@ -225,6 +226,7 @@ Settings come from environment variables or `application.properties`. The `prod`
 | `BALANCE_REMINDER_CRON` | `app.scheduler.balance-reminder.cron` | `0 0 0 * * 0` | Weekly balance reminders (Sunday, 00:00 UTC) |
 | `IDEMPOTENCY_CLEANUP_CRON` | `app.scheduler.idempotency-cleanup.cron` | `0 0 * * * *` | Deletes expired idempotency keys (hourly) |
 | `AUDIT_PARTITIONS_CRON` | `app.scheduler.audit-partitions.cron` | `0 0 3 1 * *` | Creates audit log partitions three years ahead (monthly, and at startup) |
+| `RATE_LIMIT_CLEANUP_CRON` | `app.scheduler.rate-limit-cleanup.cron` | `0 */10 * * * *` | Removes shared rate limit buckets that are full again (every 10 minutes; only with `RATE_LIMIT_STORE=postgres`) |
 
 ### Keycloak Realm Requirements
 
@@ -278,7 +280,7 @@ users (see [Testing by hand](docs/MANUAL_TESTING.md)).
 | Group access | Group data is limited to active members, and managing the group, its members, invites and audit log to admins; other requests are refused, normally with `403` | `GroupService`, `GroupInviteService`, `ExpenseService`, `SettlementService` |
 | Upload checks | 5 MB limit; JPEG, PNG or WebP, detected from the file's content rather than the client's claim; metadata such as the GPS position removed without re-encoding, and damaged files refused; stored under a folder the server picks, and shown only through short-lived presigned links | `StorageService`, `ImageSanitizer`, `ImageUrls` |
 | Invite codes | Random 128-bit codes that expire and can be revoked, and are kept out of the audit log | `GroupInviteService` |
-| Rate limits | 300 requests a minute per address, 120 per user, 10 join attempts an hour; then `429 RATE_LIMITED` with `Retry-After`. Counts are kept per instance | `RateLimiter`, `RateLimitFilters` |
+| Rate limits | 300 requests a minute per address, 120 per user, 10 join attempts an hour; then `429 RATE_LIMITED` with `Retry-After`. Counts are kept in memory, or in Postgres to share them between instances (`RATE_LIMIT_STORE=postgres`) | `RateLimiter`, `RateLimitFilters` |
 | Client address | `X-Forwarded-For` is believed only from trusted proxies, so the rate limit and the audit log can't be fooled | `TRUSTED_PROXIES` |
 | CORS | Only the configured web origins may call the API from a browser, without cookies | `SecurityConfig` |
 | Sort allow-list | Rejects unknown sort fields with `400` | `PageableSanitizer` |
@@ -344,6 +346,7 @@ The schema is versioned with Flyway (`src/main/resources/db/migration/`), and Hi
 | `V29` | `V29__recurring_expense_paused_members.sql` | The people a recurring expense was paused for |
 | `V30` | `V30__member_joined_audit_resource.sql` | Files earlier join audit entries under members |
 | `V31` | `V31__join_request_cancelled.sql` | Lets a join request be withdrawn (`CANCELLED`) |
+| `V32` | `V32__rate_limit_buckets.sql` | Rate limit counts shared between instances |
 
 ---
 
