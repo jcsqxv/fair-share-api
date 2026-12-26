@@ -3,7 +3,8 @@
 # It starts with only environment variables, and stops at once naming any required one that is missing
 # (see docs/DEPLOYMENT.md).
 
-FROM eclipse-temurin:25-jdk-noble AS build
+# Base images are pinned by digest, and Dependabot proposes each new one as a pull request
+FROM eclipse-temurin:25-jdk-noble@sha256:4b8048a40721206a8880e8cd3a6a699fb3d94be4afb5c8ff587bbd8b303149a1 AS build
 WORKDIR /workspace
 # The wrapper and build files first, so the dependency layer is reused until they change
 COPY gradlew settings.gradle.kts build.gradle.kts gradle.properties ./
@@ -13,7 +14,11 @@ COPY src/main src/main
 RUN --mount=type=cache,target=/root/.gradle ./gradlew --no-daemon --quiet bootJar \
     && java -Djarmode=tools -jar build/libs/fair-share-api-*.jar extract --layers --launcher --destination extracted
 
-FROM eclipse-temurin:25-jre-noble
+FROM eclipse-temurin:25-jre-noble@sha256:e1f573688f5faf6da5726c0edc3a52bfd8b160f512532ba3aa5a37a79d5c9ffb
+# Ubuntu's security fixes released since the base image was built
+RUN apt-get update \
+    && DEBIAN_FRONTEND=noninteractive apt-get upgrade -y --no-install-recommends \
+    && rm -rf /var/lib/apt/lists/*
 RUN groupadd --system --gid 10001 fairshare \
     && useradd --system --uid 10001 --gid fairshare --no-create-home --shell /usr/sbin/nologin fairshare
 WORKDIR /app
