@@ -17,10 +17,12 @@ import org.springframework.test.context.DynamicPropertyRegistry
 import org.springframework.test.context.DynamicPropertySource
 import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.get
+import java.io.File
 import java.net.InetAddress
 import java.net.InetSocketAddress
 import java.time.Instant
 import java.util.Date
+import java.util.Properties
 import java.util.UUID
 
 /**
@@ -37,6 +39,12 @@ class JwtValidationSecurityTest : BasePostgresTest() {
     lateinit var mockMvc: MockMvc
 
     companion object {
+        private const val AUDIENCES = "spring.security.oauth2.resourceserver.jwt.audiences"
+
+        private val shippedAudiences: String =
+            Properties()
+                .apply { File("src/main/resources/application.properties").reader().use { load(it) } }
+                .getProperty(AUDIENCES) ?: ""
         private val signingKey: RSAKey = RSAKeyGenerator(2048).keyID("test-key").generate()
 
         // Same key ID as the real key, so only the signature can tell them apart.
@@ -72,6 +80,8 @@ class JwtValidationSecurityTest : BasePostgresTest() {
         @DynamicPropertySource
         fun jwtProperties(registry: DynamicPropertyRegistry) {
             registry.add("spring.security.oauth2.resourceserver.jwt.issuer-uri") { issuer }
+            // The shipped setting, placeholder and all: the test copy of application.properties shadows it
+            registry.add(AUDIENCES) { shippedAudiences }
         }
     }
 
@@ -117,6 +127,27 @@ class JwtValidationSecurityTest : BasePostgresTest() {
     }
 
     @Test
+    fun `token without an audience returns 401`() {
+        mockMvc
+            .get("/api/v1/account") { header("Authorization", "Bearer ${token(audience = emptyList())}") }
+            .andExpect { status { isUnauthorized() } }
+    }
+
+    @Test
+    fun `token issued for another client of the realm returns 401`() {
+        mockMvc
+            .get("/api/v1/account") { header("Authorization", "Bearer ${token(audience = listOf("account", "other-app"))}") }
+            .andExpect { status { isUnauthorized() } }
+    }
+
+    @Test
+    fun `token naming the API among other audiences is accepted`() {
+        mockMvc
+            .get("/api/v1/account") { header("Authorization", "Bearer ${token(audience = listOf("account", "fairshare-api"))}") }
+            .andExpect { status { isOk() } }
+    }
+
+    @Test
     fun `malformed token returns 401`() {
         mockMvc
             .get("/api/v1/account") { header("Authorization", "Bearer not-a-jwt") }
@@ -128,6 +159,7 @@ class JwtValidationSecurityTest : BasePostgresTest() {
         issuedAt: Instant = Instant.now(),
         expiresAt: Instant = Instant.now().plusSeconds(300),
         key: RSAKey = signingKey,
+        audience: List<String> = listOf("fairshare-api"),
     ): String {
         val claims =
             JWTClaimsSet
@@ -139,6 +171,7 @@ class JwtValidationSecurityTest : BasePostgresTest() {
                 .claim("email", "user-${UUID.randomUUID()}@example.com")
                 .claim("email_verified", true)
                 .claim("name", "Token Test")
+                .audience(audience)
                 .build()
         val jwt = SignedJWT(JWSHeader.Builder(JWSAlgorithm.RS256).keyID(key.keyID).build(), claims)
         jwt.sign(RSASSASigner(key))

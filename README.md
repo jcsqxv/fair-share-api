@@ -197,6 +197,7 @@ Settings come from environment variables or `application.properties`. The `prod`
 | `DB_USERNAME` | `spring.datasource.username` | `postgres` | Database username |
 | `DB_PASSWORD` | `spring.datasource.password` | `postgres` | Database password |
 | `KEYCLOAK_ISSUER_URI` | `spring.security.oauth2.resourceserver.jwt.issuer-uri` | `http://localhost:8080/realms/fairshare-dev` | OIDC issuer; must match the tokens' `iss` exactly |
+| `KEYCLOAK_AUDIENCE` | `spring.security.oauth2.resourceserver.jwt.audiences` | `fairshare-api` | A token's `aud` must include it, so tokens issued to other clients of the realm are refused |
 | `S3_BUCKET` | `aws.s3.bucket` | `fair-share-dev` | S3 bucket for images |
 | `S3_REGION` | `aws.s3.region` | `us-east-1` | The bucket's region |
 | `S3_ACCESS_KEY`, `S3_SECRET_KEY` | `aws.s3.access-key`, `aws.s3.secret-key` | `test` (empty in `prod`) | Static keys; leave both empty in production to use AWS's own credential chain |
@@ -240,6 +241,11 @@ another one. It must match the token's `iss` claim exactly. `compose.yaml`
 imports a ready-made realm with the client `fairshare-api` and three test
 users (see [Testing by hand](docs/MANUAL_TESTING.md)).
 
+- Give the client an **audience** mapper (Clients > `fairshare-api` > Client
+  scopes > dedicated scope > Add mapper > By configuration > Audience) with
+  "Included Client Audience" `fairshare-api` and "Add to access token" on.
+  Without it a token has no `aud: fairshare-api` and the API answers 401. The
+  imported realm already has it.
 - Keep the built-in `email` client scope as a **default** scope on the API's
   client. Its "email verified" mapper adds `email_verified` to the access
   token by default; do not turn off "Add to access token".
