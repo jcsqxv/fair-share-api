@@ -14,6 +14,8 @@ import jakarta.persistence.JoinColumn
 import jakarta.persistence.OrderColumn
 import jakarta.persistence.Table
 import org.hibernate.annotations.BatchSize
+import org.hibernate.annotations.JdbcTypeCode
+import org.hibernate.type.SqlTypes
 import org.springframework.data.annotation.CreatedDate
 import org.springframework.data.annotation.LastModifiedDate
 import org.springframework.data.jpa.domain.support.AuditingEntityListener
@@ -87,6 +89,10 @@ class RecurringExpense(
     var status: RecurringExpenseStatus = RecurringExpenseStatus.ACTIVE,
     @Column(length = 500)
     var pausedReason: String? = null,
+    /** Who had left the group when the job paused it; its reason is written from their current names. */
+    @JdbcTypeCode(SqlTypes.ARRAY)
+    @Column(columnDefinition = "uuid[]")
+    var pausedMemberIds: List<UUID>? = null,
     @ElementCollection
     @CollectionTable(name = "recurring_expense_payers", joinColumns = [JoinColumn(name = "recurring_expense_id")])
     @OrderColumn(name = "position")
