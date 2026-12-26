@@ -58,6 +58,30 @@ leakage or hardening.
   its stored email with an unverified claim. The Keycloak realm requirements
   are documented in the README.
 - **Commits:** `aa56df4`, `de7f542` (#69).
+- **Accounts linked before the fix:** no database with real users ran the
+  code from before `aa56df4` (17 December 2026): the API has not been
+  deployed, and only development databases with test users exist. A
+  database that did run it can be checked with this query. It lists every
+  account with more than one identity, or with an identity linked more than
+  a minute after the account was made, among identities linked before the
+  fix reached that database (adjust the date to its deployment):
+
+  ```sql
+  SELECT u.id AS user_id, u.email, u.created_at, i.id AS identity_id,
+         i.provider_name, i.external_subject, i.linked_at
+  FROM users u
+  JOIN external_identities i ON i.user_id = u.id
+  WHERE i.linked_at < TIMESTAMPTZ '2026-12-18'
+    AND (u.id IN (SELECT user_id FROM external_identities GROUP BY user_id HAVING COUNT(*) > 1)
+         OR i.linked_at > u.created_at + INTERVAL '1 minute')
+  ORDER BY u.id, i.linked_at;
+  ```
+
+  For each row, check in Keycloak whether the identity's subject belongs to
+  the account's owner. To unlink one that doesn't, delete its row:
+  `DELETE FROM external_identities WHERE id = '<identity_id>';`. The account
+  and its data stay, and the next sign-in with that subject is checked under
+  the fixed rules, so an unverified email can't link it again.
 
 ### 2. File type taken from the client's claim (Medium): fixed
 
@@ -313,7 +337,7 @@ way to read or change another user's data.
 | R2 | Currency lookup was broken: **fixed in #84** | Medium (availability) | The client expected the provider's v2 format, but the default URL was v1; even v2 failed on a null field. Listing currencies, creating a group, changing the account currency and converting amounts all returned 500. Fixed by `f8e3a9a`, `1d855fe`, `36abeb7` and `51a8150`: v2 by default, only currencies the money code can convert, provider failures as 503 and never cached, and a startup warning for a non-v2 URL. ZAP run 2 created a group successfully. |
 | R3 | No audience (`aud`) check on tokens: **fixed in #191** | Medium | Tokens must name `fairshare-api` (`KEYCLOAK_AUDIENCE`) in `aud`; the dev realm's client has an audience mapper that adds it, checked against Keycloak 26.8.4. Any other realm in use needs the same mapper. |
 | R4 | Group status checked before access rights: **fixed** | Low | Archive, reactivate, role changes, removing members and leaving checked the group's status first, which revealed to anyone with a group's ID whether it was archived. Viewing or editing a group and activating an invite revealed whether it existed. Access is now checked first, so outsiders get the same 403 for an active, archived or missing group. |
-| R5 | Accounts linked before the fix to finding 1 | Medium | Identities linked through an unverified email before `aa56df4` were not reviewed or unlinked. |
+| R5 | Accounts linked before the fix to finding 1: **closed in #192** | Medium | No database with real users ran the old code, so nothing was linked that way. Finding 1 gives a query and the steps for reviewing a database that did. |
 | R6 | Upload content beyond the type check: **fixed**, small remainder | Low | Uploads were stored exactly as sent, so a phone photo's EXIF GPS position, device and time reached every member who could see it. `ImageSanitizer` now keeps only the sections that draw the image (copied byte for byte, never re-encoded) and drops EXIF, XMP, IPTC, comments, text chunks, unknown sections and anything after the image's end, which is where polyglot payloads and phones' extra images usually sit. A sideways photo keeps a new EXIF block with only its orientation. A file whose structure doesn't parse is refused with 415. The storage path is no longer a caller's string: `ImageKind` picks the folder and the owner's ID the subfolder, and the database stores keys, not client links. **Remaining:** data hidden inside a kept section, such as an ICC colour profile or the image data itself, would need re-encoding to remove. |
 | R7 | Invite code echoed in join errors: **fixed in #187** | Low | An unknown or expired code no longer appears in the error. |
 | R8 | Concurrent invite activation: **fixed in #188** | Low | Activation locks the group before reading its active invite, so simultaneous calls return the same link. |
