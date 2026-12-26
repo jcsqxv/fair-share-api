@@ -1,4 +1,4 @@
-val awsSdkVersion = "2.61.4"
+val awsSdkVersion = "2.61.6"
 val mockitoKotlinVersion = "6.4.0"
 val shedLockVersion = "6.6.1"
 
