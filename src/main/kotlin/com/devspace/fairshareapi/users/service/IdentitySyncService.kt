@@ -1,5 +1,6 @@
 package com.devspace.fairshareapi.users.service
 
+import com.devspace.fairshareapi.shared.validation.Text
 import com.devspace.fairshareapi.users.domain.ExternalIdentity
 import com.devspace.fairshareapi.users.domain.User
 import com.devspace.fairshareapi.users.repository.ExternalIdentityRepository
@@ -162,11 +163,14 @@ class IdentitySyncService(
         jwt: Jwt,
         email: String,
     ): String =
-        jwt.getClaimAsString("name")
-            ?: jwt.getClaimAsString("preferred_username")
-            ?: jwt.getClaimAsString("given_name")?.let { givenName ->
-                jwt.getClaimAsString("family_name")?.let { "$givenName $it" } ?: givenName
-            }
+        // Shown to others on one line, and Postgres can't store a NUL
+        (
+            jwt.getClaimAsString("name")
+                ?: jwt.getClaimAsString("preferred_username")
+                ?: jwt.getClaimAsString("given_name")?.let { givenName ->
+                    jwt.getClaimAsString("family_name")?.let { "$givenName $it" } ?: givenName
+                }
+        )?.let(Text::oneLine)?.ifBlank { null }
             ?: email.substringBefore('@')
 
     private fun extractProfile(jwt: Jwt): JwtProfile {
