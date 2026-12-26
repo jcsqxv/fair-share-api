@@ -18,17 +18,20 @@ import com.devspace.fairshareapi.notifications.domain.ResourceType
 import com.devspace.fairshareapi.notifications.service.NotificationService
 import com.devspace.fairshareapi.notifications.service.NotificationTexts
 import com.devspace.fairshareapi.users.domain.User
-import com.devspace.fairshareapi.users.repository.UserRepository
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Propagation
 import org.springframework.transaction.annotation.Transactional
 import java.time.LocalDate
 import java.util.UUID
 
-/** Why a recurring expense can't create its expense until someone changes it, such as a member leaving. */
+/**
+ * Why a recurring expense can't create its expense until someone changes it: a [reason] that names nobody,
+ * or the people on it who have left the group.
+ */
 class RecurringExpenseBlockedException(
-    val reason: String,
-) : RuntimeException(reason)
+    val reason: String?,
+    val membersLeft: List<UUID> = emptyList(),
+) : RuntimeException(reason ?: "Members on it have left the group: $membersLeft")
 
 /**
  * The daily job's steps for one recurring expense, each in its own transaction, so a failure
@@ -40,7 +43,6 @@ class RecurringOccurrenceService(
     private val expenseRepository: ExpenseRepository,
     private val expenseService: ExpenseService,
     private val groupService: GroupService,
-    private val userRepository: UserRepository,
     private val auditLogService: AuditLogService,
     private val notificationService: NotificationService,
 ) {
@@ -74,13 +76,14 @@ class RecurringOccurrenceService(
     }
 
     /**
-     * Pauses an active template that can't go on, with the [reason], and tells its creator, or the group's
-     * admins once the creator has left.
+     * Pauses an active template that can't go on, with the [reason] or the people on it who have left, and
+     * tells its creator, or the group's admins once the creator has left.
      */
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     fun pause(
         id: UUID,
-        reason: String,
+        reason: String?,
+        membersLeft: List<UUID> = emptyList(),
     ) {
         val template = lock(id) ?: return
         if (template.status != RecurringExpenseStatus.ACTIVE) return
@@ -88,7 +91,8 @@ class RecurringOccurrenceService(
         val before = mapOf("status" to "ACTIVE", "nextDueDate" to template.nextDueDate)
         template.status = RecurringExpenseStatus.PAUSED
         template.nextDueDate = null
-        template.pausedReason = reason.take(MAX_REASON_LENGTH)
+        template.pausedReason = if (membersLeft.isEmpty()) (reason ?: UNKNOWN_REASON).take(MAX_REASON_LENGTH) else null
+        template.pausedMemberIds = membersLeft.ifEmpty { null }
         recurringExpenseRepository.saveAndFlush(template)
         audit(template, AuditAction.RECURRING_EXPENSE_PAUSED, before)
 
@@ -99,7 +103,9 @@ class RecurringOccurrenceService(
         notificationService.notify(
             userIds = recipients,
             type = NotificationType.RECURRING_EXPENSE_PAUSED,
-            message = NotificationTexts.recurringExpensePaused(template.title, template.pausedReason!!),
+            message =
+                template.pausedReason?.let { NotificationTexts.recurringExpensePaused(template.title, it) }
+                    ?: NotificationTexts.recurringExpenseMembersLeft(template.title, membersLeft),
             groupId = template.groupId,
             resourceType = ResourceType.RECURRING_EXPENSE,
             resourceId = template.id,
@@ -124,11 +130,7 @@ class RecurringOccurrenceService(
                 ?: throw RecurringExpenseBlockedException("The person who set up this recurring expense has left the group.")
 
         val gone = (template.payers + template.splits).map { it.userId }.distinct().filterNot { it in active }
-        if (gone.isNotEmpty()) {
-            val names = userRepository.findAllById(gone).map { it.displayName }.sorted()
-            val verb = if (names.size == 1) "is" else "are"
-            throw RecurringExpenseBlockedException("${names.joinToString(", ")} $verb not an active member of the group.")
-        }
+        if (gone.isNotEmpty()) throw RecurringExpenseBlockedException(reason = null, membersLeft = gone)
         return creator
     }
 
@@ -148,6 +150,7 @@ class RecurringOccurrenceService(
                     "status" to template.status.name,
                     "nextDueDate" to template.nextDueDate,
                     "pausedReason" to template.pausedReason,
+                    "pausedMemberIds" to template.pausedMemberIds,
                     "source" to "RECURRING_EXPENSE_JOB",
                 ),
             actorId = template.createdById,
@@ -156,5 +159,6 @@ class RecurringOccurrenceService(
 
     private companion object {
         const val MAX_REASON_LENGTH = 500
+        const val UNKNOWN_REASON = "It could not create its expense."
     }
 }

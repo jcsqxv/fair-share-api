@@ -16,7 +16,10 @@ import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.test.context.bean.override.mockito.MockitoBean
 import org.springframework.test.web.servlet.get
+import org.springframework.test.web.servlet.post
 import org.springframework.transaction.support.TransactionTemplate
+import tools.jackson.core.type.TypeReference
+import tools.jackson.databind.json.JsonMapper
 import java.time.LocalDate
 import java.time.ZoneOffset
 import java.util.UUID
@@ -204,7 +207,8 @@ class RecurringExpenseJobIntegrationTest : ApiSecurityTestBase() {
         assertThat(expenses(id)).isEmpty()
         assertThat(status(id)).isEqualTo("PAUSED")
         assertThat(nextDue(id)).isNull()
-        assertThat(reason(id)).contains("not an active member")
+        assertThat(reason(id)).isEqualTo("Yaw is not an active member of the group.")
+        assertThat(pausedMembers(id)).containsExactly(yaw.id.toString())
         assertThat(pausedNotices(id)).containsExactly(kofi.id)
         assertThat(
             jdbcTemplate.queryForMap(
@@ -231,6 +235,65 @@ class RecurringExpenseJobIntegrationTest : ApiSecurityTestBase() {
     }
 
     @Test
+    fun `the reason names the people who left as they are now`() {
+        val id = weekly(startDate = today)
+        leave(group.id, yaw)
+        job.run(today)
+
+        rename(yaw, "Yaw Boateng")
+        assertThat(reason(id)).isEqualTo("Yaw Boateng is not an active member of the group.")
+        assertThat(pausedBody(id)).isEqualTo("Yaw Boateng is not an active member of the group.")
+
+        // Deleting an account leaves it named "Deleted user"
+        rename(yaw, "Deleted user")
+        assertThat(reason(id)).isEqualTo("Deleted user is not an active member of the group.")
+        assertThat(pausedBody(id)).isEqualTo("Deleted user is not an active member of the group.")
+
+        // The audit entry records who, not their names
+        assertThat(
+            jdbcTemplate.queryForObject(
+                "SELECT after::text FROM audit_logs WHERE resource_id = ? AND action = 'RECURRING_EXPENSE_PAUSED'",
+                String::class.java,
+                id,
+            ),
+        ).contains(yaw.id.toString()).doesNotContain("Yaw")
+    }
+
+    @Test
+    fun `when several people have left, the reason lists them all and the notice counts them`() {
+        val id = weekly(startDate = today)
+        leave(group.id, yaw)
+        leave(group.id, ama)
+        job.run(today)
+
+        assertThat(reason(id)).isEqualTo("Ama, Yaw are not active members of the group.")
+        assertThat(pausedMembers(id)).containsExactlyInAnyOrder(ama.id.toString(), yaw.id.toString())
+        assertThat(pausedBody(id)).isEqualTo("2 people on it are no longer members of the group.")
+
+        rename(ama, "Deleted user")
+        assertThat(reason(id)).isEqualTo("Deleted user, Yaw are not active members of the group.")
+    }
+
+    @Test
+    fun `resuming once they are back clears who it was paused for`() {
+        val id = weekly(startDate = today)
+        leave(group.id, yaw)
+        job.run(today)
+        jdbcTemplate.update(
+            "UPDATE group_members SET status = 'ACTIVE', left_at = NULL WHERE group_id = ? AND user_id = ?",
+            group.id,
+            yaw.id,
+        )
+
+        mockMvc.post("/api/v1/groups/${group.id}/recurring-expenses/$id/resume") { header("Authorization", kofi.bearer) }.andExpect {
+            status { isOk() }
+            jsonPath("$.status") { value("ACTIVE") }
+            jsonPath("$.pausedReason") { value(null) }
+            jsonPath("$.pausedMembers") { isEmpty() }
+        }
+    }
+
+    @Test
     fun `a template whose creator has left is paused and the admins are told`() {
         val id = weekly(startDate = today, splits = listOf(ama, yaw))
         leave(group.id, kofi)
@@ -239,7 +302,8 @@ class RecurringExpenseJobIntegrationTest : ApiSecurityTestBase() {
 
         assertThat(expenses(id)).isEmpty()
         assertThat(status(id)).isEqualTo("PAUSED")
-        assertThat(reason(id)).contains("set up this recurring expense has left")
+        assertThat(reason(id, ama)).isEqualTo("The person who set up this recurring expense has left the group.")
+        assertThat(pausedMembers(id, ama)).isEmpty()
         assertThat(pausedNotices(id)).containsExactly(ama.id)
     }
 
@@ -252,7 +316,8 @@ class RecurringExpenseJobIntegrationTest : ApiSecurityTestBase() {
 
         assertThat(expenses(id)).isEmpty()
         assertThat(status(id)).isEqualTo("PAUSED")
-        assertThat(reason(id)).contains("archived")
+        assertThat(reason(id)).isEqualTo("The group is archived.")
+        assertThat(pausedMembers(id)).isEmpty()
     }
 
     @Test
@@ -355,8 +420,44 @@ class RecurringExpenseJobIntegrationTest : ApiSecurityTestBase() {
     private fun nextDue(id: UUID): LocalDate? =
         jdbcTemplate.queryForObject("SELECT next_due_date FROM recurring_expenses WHERE id = ?", LocalDate::class.java, id)
 
-    private fun reason(id: UUID): String =
-        jdbcTemplate.queryForObject("SELECT paused_reason FROM recurring_expenses WHERE id = ?", String::class.java, id)!!
+    private fun rename(
+        user: TestUser,
+        name: String,
+    ) {
+        jdbcTemplate.update("UPDATE users SET display_name = ? WHERE id = ?", name, user.id)
+    }
+
+    // The recurring expense as a member sees it
+    private fun shownTo(
+        id: UUID,
+        viewer: TestUser,
+    ): Map<String, Any?> {
+        val body =
+            mockMvc
+                .get("/api/v1/groups/${group.id}/recurring-expenses/$id") { header("Authorization", viewer.bearer) }
+                .andExpect { status { isOk() } }
+                .andReturn()
+                .response.contentAsString
+        return JsonMapper.builder().build().readValue(body, object : TypeReference<Map<String, Any?>>() {})
+    }
+
+    private fun reason(
+        id: UUID,
+        viewer: TestUser = kofi,
+    ): String? = shownTo(id, viewer)["pausedReason"] as String?
+
+    @Suppress("UNCHECKED_CAST")
+    private fun pausedMembers(
+        id: UUID,
+        viewer: TestUser = kofi,
+    ): List<String> = (shownTo(id, viewer)["pausedMembers"] as List<Map<String, Any?>>?).orEmpty().map { it["id"] as String }
+
+    private fun pausedBody(id: UUID): String =
+        jdbcTemplate.queryForObject(
+            "SELECT ${shown("body")} FROM notifications WHERE resource_id = ? AND type = 'RECURRING_EXPENSE_PAUSED'",
+            String::class.java,
+            id,
+        )!!
 
     private fun pausedNotices(id: UUID): List<UUID?> =
         jdbcTemplate.queryForList(

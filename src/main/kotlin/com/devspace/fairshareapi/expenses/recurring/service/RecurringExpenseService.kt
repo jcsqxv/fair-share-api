@@ -184,6 +184,7 @@ class RecurringExpenseService(
         template.status = RecurringExpenseStatus.PAUSED
         template.nextDueDate = null
         template.pausedReason = null
+        template.pausedMemberIds = null
         return save(template, AuditAction.RECURRING_EXPENSE_PAUSED, before)
     }
 
@@ -205,6 +206,7 @@ class RecurringExpenseService(
         template.status = if (next == null) RecurringExpenseStatus.ENDED else RecurringExpenseStatus.ACTIVE
         template.nextDueDate = next
         template.pausedReason = null
+        template.pausedMemberIds = null
         val action = if (next == null) AuditAction.RECURRING_EXPENSE_ENDED else AuditAction.RECURRING_EXPENSE_RESUMED
         return save(template, action, before)
     }
@@ -220,6 +222,7 @@ class RecurringExpenseService(
         template.status = RecurringExpenseStatus.ENDED
         template.nextDueDate = null
         template.pausedReason = null
+        template.pausedMemberIds = null
         return save(template, AuditAction.RECURRING_EXPENSE_ENDED, before)
     }
 
@@ -349,7 +352,11 @@ class RecurringExpenseService(
     /** Responses for [templates], with every person on them loaded in one query. */
     private fun toDTOs(templates: List<RecurringExpense>): List<RecurringExpenseDTO> {
         if (templates.isEmpty()) return emptyList()
-        val ids = templates.flatMap { t -> listOf(t.createdById) + t.payers.map { it.userId } + t.splits.map { it.userId } }.toSet()
+        val ids =
+            templates
+                .flatMap { t ->
+                    listOf(t.createdById) + t.payers.map { it.userId } + t.splits.map { it.userId } + t.pausedMemberIds.orEmpty()
+                }.toSet()
         val users = userRepository.findAllById(ids).associate { it.id to UserSummaryDTO(it, imageUrls.avatar(it)) }
         return templates.map { it.toDTO(users) }
     }

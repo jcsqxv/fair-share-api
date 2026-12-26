@@ -75,8 +75,12 @@ class NotificationTextsTest {
             .isEqualTo(NotificationMessage("Ama reactivated Flat 4", "Expenses and payments can be added again."))
         assertThat(NotificationTexts.memberRemoved("Flat 4"))
             .isEqualTo(NotificationMessage("You were removed from Flat 4"))
-        assertThat(NotificationTexts.recurringExpensePaused("Rent", "Yaw is not an active member of the group."))
+        assertThat(NotificationTexts.recurringExpensePaused("Rent", "The group is archived."))
+            .isEqualTo(NotificationMessage("Rent stopped repeating", "The group is archived."))
+        assertThat(shown("Yaw") { NotificationTexts.recurringExpenseMembersLeft("Rent", listOf(it)) })
             .isEqualTo(NotificationMessage("Rent stopped repeating", "Yaw is not an active member of the group."))
+        assertThat(NotificationTexts.recurringExpenseMembersLeft("Rent", listOf(actor, UUID.randomUUID())))
+            .isEqualTo(NotificationMessage("Rent stopped repeating", "2 people on it are no longer members of the group."))
     }
 
     @Test

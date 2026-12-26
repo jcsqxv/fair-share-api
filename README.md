@@ -34,7 +34,7 @@ The API is complete for a first client. The only planned feature left is real-ti
 - **Sign-in through Keycloak**: OIDC tokens; the local account is created or linked by verified email on the first call.
 - **Groups**: `ADMIN` and `MEMBER` roles, archive and reactivate, invite links with four expiry presets, and optional admin approval of joins.
 - **Expenses**: `EQUAL` and `EXACT` splits, one or several payers (or "everyone paid their own share"), any supported currency converted at the expense date's market rate, receipts and payer proof photos, and safe retries with `Idempotency-Key`.
-- **Recurring expenses**: weekly or monthly; a daily job adds each one when due, and pauses it with a reason if a person in it leaves.
+- **Recurring expenses**: weekly or monthly; a daily job adds each one when due, and pauses it with a reason if a person in it leaves, naming them by their current name.
 - **Balances & debt simplification**: pairwise balances, each person's totals, and a payment plan of at most n − 1 payments.
 - **Settlements**: a payer records a payment with proof (a payment reference or a photo, required); the recipient confirms or disputes it, and the payer can cancel it while it's pending.
 - **Notifications**: stored in-app notifications with read state, and emails (SES or SMTP) with one-click unsubscribe, sent through an outbox with retries. The person a notification names is shown by their current name, filled in when it is listed or the email sent. A weekly reminder tells people with a balance what they owe or are owed.
@@ -329,6 +329,8 @@ The schema is versioned with Flyway (`src/main/resources/db/migration/`), and Hi
 | `V25` | `V25__join_requests.sql` | Join requests and the group's approval setting |
 | `V26` | `V26__account_deletion.sql` | Deleted accounts and refused identities |
 | `V27` | `V27__audit_partition_maintenance.sql` | Function that creates missing audit log partitions |
+| `V28` | `V28__notification_actors.sql` | The person each notification and queued email names |
+| `V29` | `V29__recurring_expense_paused_members.sql` | The people a recurring expense was paused for |
 
 ---
 

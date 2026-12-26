@@ -957,6 +957,12 @@
           "notes" : {
             "type" : [ "string", "null" ]
           },
+          "pausedMembers" : {
+            "items" : {
+              "$ref" : "#/components/schemas/UserSummaryDTO"
+            },
+            "type" : "array"
+          },
           "pausedReason" : {
             "type" : [ "string", "null" ]
           },
@@ -992,7 +998,7 @@
             "type" : "string"
           }
         },
-        "required" : [ "amount", "createdAt", "createdBy", "currency", "eachPaidOwnShare", "frequency", "groupId", "id", "payers", "splitType", "splits", "startDate", "status", "title", "updatedAt" ],
+        "required" : [ "amount", "createdAt", "createdBy", "currency", "eachPaidOwnShare", "frequency", "groupId", "id", "pausedMembers", "payers", "splitType", "splits", "startDate", "status", "title", "updatedAt" ],
         "type" : "object"
       },
       "RecurringExpensePartDTO" : {

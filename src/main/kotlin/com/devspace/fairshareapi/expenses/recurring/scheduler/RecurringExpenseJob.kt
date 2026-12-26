@@ -50,6 +50,10 @@ class RecurringExpenseJob(
             val created =
                 try {
                     occurrences.createNext(id, today)
+                } catch (ex: RecurringExpenseBlockedException) {
+                    logger.info("Recurring expense {} paused: {}", id, ex.message)
+                    occurrences.pause(id, ex.reason, ex.membersLeft)
+                    return
                 } catch (ex: RuntimeException) {
                     val reason = permanentReason(ex) ?: throw ex
                     logger.info("Recurring expense {} paused: {}", id, reason)
@@ -64,7 +68,6 @@ class RecurringExpenseJob(
     // A failure no retry can fix; anything else may pass by the next run
     private fun permanentReason(ex: RuntimeException): String? =
         when (ex) {
-            is RecurringExpenseBlockedException -> ex.reason
             is BadRequestException, is UnauthorizedException -> ex.message
             else -> null
         }

@@ -158,6 +158,16 @@ object NotificationTexts {
         reason: String,
     ) = NotificationMessage("${title.typed()} stopped repeating", reason.typed())
 
+    /** A recurring expense stopped because the [people] on it left the group: one is named, several counted. */
+    fun recurringExpenseMembersLeft(
+        title: String,
+        people: List<UUID>,
+    ) = if (people.size == 1) {
+        NotificationMessage("${title.typed()} stopped repeating", "$ACTOR is not an active member of the group.", people.single())
+    } else {
+        NotificationMessage("${title.typed()} stopped repeating", "${people.size} people on it are no longer members of the group.")
+    }
+
     /** What someone typed, unable to stand in for a name. */
     private fun String.typed(): String = replace(ACTOR, "")
 
