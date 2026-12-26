@@ -75,6 +75,7 @@ with `Could not resolve placeholder '<NAME>'`.
 | Variable                                          | Default            | What it is                                                                                                  |
 |---------------------------------------------------|--------------------|-------------------------------------------------------------------------------------------------------------|
 | `PORT`                                            | `8186`             | HTTP port                                                                                                   |
+| `KEYCLOAK_AUDIENCE`                               | `fairshare-api`    | Audience a token's `aud` must include. The realm's client needs an audience mapper that adds it            |
 | `S3_ACCESS_KEY`, `S3_SECRET_KEY`                  | empty              | Static keys. Leave both empty to use AWS's own credential chain: `AWS_*` env keys, or the host's role       |
 | `AWS_S3_ENDPOINT`, `S3_PUBLIC_ENDPOINT`           | AWS                | S3-compatible endpoint the API uses, and where image links point if browsers reach it elsewhere            |
 | `EMAIL_PROVIDER`                                  | `ses`              | `ses`, `smtp` or `log`                                                                                      |
