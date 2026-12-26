@@ -4,6 +4,9 @@ December 2026. Covers the security hardening work merged into `develop` in
 PRs #69, #73, #74, #75, #79 and #82, the API security testing in #83, and the
 currency fix found by it in #84.
 
+A second review on 26 December 2026 covers the work merged since (#176); see
+"Second review" below.
+
 This document records only what was actually run and found. Where a check was
 limited, the limitation is stated.
 
@@ -195,6 +198,110 @@ parameters. As a regression check, `SqlInjectionRegressionTest` sends ZAP's
 payloads and confirms they are stored as plain text and that the caller sees
 only their own group.
 
+## Second review
+
+26 December 2026, on `develop` at `0b2ed60`. It covers what was merged after
+the first review: join requests and approval, account deletion, recurring
+expenses and their daily job, the email outbox, notification emails and
+unsubscribe links, image cleaning, S3 storage, idempotency keys and rate
+limits. Local instance only; no other system was scanned.
+
+### Method
+
+| Method | What was run | Result |
+|---|---|---|
+| Gitleaks 8.30.1 | Full git history (Docker image `zricethezav/gitleaks`) | 430 commits, no leaks |
+| Dependencies | Trivy was started on the locally built image but stopped: its Java database (975 MB) would have taken over two hours to download. OSV-Scanner 2.8.1 ran instead, on the same image's OS packages and on the 172 jars it ships | Jars: all 172 identified, no known vulnerability. OS: 32 Ubuntu binary packages (from 16 source packages) with known vulnerabilities, all from the base image (R17) |
+| Code review | Access checks on every endpoint added since the first review; unsubscribe tokens; email rendering and headers; uploads and storage keys; account deletion and token revocation; idempotency replays; the recurring job acting as a member; rate-limit keys | No access-control problem found; details below |
+| Probes through the real filter chain | A temporary MockMvc test with three users in two groups and a real SMTP server (GreenMail), not committed | All cross-group requests refused; R10 confirmed again; no header injection (R18) |
+| OWASP ZAP 2.17.1 API scan (run 3) | `zap-api-scan.py` against the API on `localhost:8086`, as the realm's `dev` user | No confirmed vulnerability; two kinds of unhandled client error (R15, R16) |
+| Rate limits by hand | `curl` against the running API with limits on and the per-address limit lowered to 5 | Behaves as documented |
+
+**Run 3 set-up**, which differs from `docs/security/ZAP_SCAN.md`:
+
+- A throwaway Keycloak 26.8.4 on port 8081 with the repository's
+  `fairshare-dev` realm (token lifespan raised to 60 minutes), and a throwaway
+  Postgres on port 5433, so the scan's data went nowhere real. The API ran with
+  `KEYCLOAK_ISSUER_URI` and `DB_URL` pointing at them.
+- `RATE_LIMIT_ENABLED=false` for the scan, since 120 requests a minute per user
+  would have answered most of ZAP's requests with 429. The limits were checked
+  separately, switched on.
+- Real IDs for every path placeholder: a group administered by `dev` with a
+  second member, an expense, a recurring expense, a pending settlement and a
+  notification. 40 paths, none with a placeholder left.
+- The Docker engine restarted on its own at 11:26:35 UTC, after ZAP had written
+  its reports (11:26:19). Errors the API logged after that point came from the
+  lost database connection and are left out.
+- The reports were checked and contain no token.
+
+### Code review results
+
+- **Cross-group access.** Every new endpoint checks the caller's membership,
+  and where needed their role, before reading anything. Resources are looked up
+  by their ID together with the group's (`findByIdAndGroupId`), so a resource
+  from another group is a 404 even to that group's admin.
+- **Unsubscribe links.** `<userId>.<category>.<HMAC-SHA256>`, compared in
+  constant time, with a secret of at least 32 characters that production must
+  set. A link turns off one kind of email for one person. It never expires and
+  sits in a URL by design (RFC 8058 one-click unsubscribe).
+- **Email.** Every typed value is HTML-escaped. Links are built from IDs, not
+  from typed text.
+- **Uploads.** Only the payer or an admin can change a payer's proof, and only
+  the person who added the expense, a payer or an admin its receipt. Deleted
+  expenses are filtered out at the entity level. Storage keys come from the
+  server, not the client.
+- **Account deletion.** Tokens issued at or before the deletion are refused
+  (`deleted_identities`, keyed by a hash of provider and subject). The account
+  is anonymised and its avatar deleted after commit.
+- **Idempotency keys** are scoped to the user, and membership is checked before
+  a stored result is replayed.
+- **Recurring job.** It creates expenses as the creator only while the creator
+  and everyone on the template are still active members and the group is open.
+- **Audit log.** Admins only. It never shows IP addresses, and the recorded
+  states hold IDs and amounts, not emails.
+- **Production exposure.** Only `/actuator/health` (no details), and the API
+  docs are off.
+- **Rate limits.** The join limit matches `/api/v1/groups/join` exactly, ignoring
+  a trailing slash. Spring Security's default firewall is not overridden; by
+  default it rejects the encoded slashes, semicolons and double slashes that
+  could dodge an exact match. That was read from the configuration, not tested.
+
+### Probe results
+
+| Probe | Result |
+|---|---|
+| A member of another group reads, pauses or approves this group's recurring expense or join request, through their own group's path | 404; nothing changed |
+| The same requests through this group's path | 403 |
+| A member who isn't an admin approves a join request or reads the audit log | 403 |
+| An outsider reads a member's balance or the member list, or marks someone else's notification read | 403, 403, 404 |
+| An outsider uploads proof on this group's expense, or a member on another payer's line | 404, 403 |
+| An expense title `Rent\r\nBcc: probe@evil.test\r\nX-Probe: injected`, through a real SMTP send | The subject arrived folded onto one line; no `Bcc` or `X-Probe` header, nothing delivered to `evil.test` (R18) |
+| A token with no `email` claim | `IllegalStateException` thrown out of the security filter: a 500 (R10, still open) |
+| Unsubscribe tokens with the category swapped, another user's ID, garbage or empty | 400 each; nothing changed |
+
+### ZAP results (run 3)
+
+| Alert | ZAP risk | Instances | Assessment |
+|---|---|---|---|
+| SQL Injection [40018] | High | 2 | **False positive.** On `POST /groups`, `currency` and `description`. Repeated by hand: every `AND 1=1` / `AND 1=2` currency gets the same 400, and descriptions are stored exactly as typed. The triage from run 2 still holds. |
+| Buffer Overflow [30001] | Medium | 3 | **Not a buffer overflow; confirmed as R16.** On the avatar, receipt and payer-proof uploads, a body that can't be parsed as multipart returns 500 and Tomcat closes the connection, which is ZAP's evidence. |
+| Format String Error [30002] | Medium | 3 | **Not a format string bug; confirmed as R15.** On `/groups`, `/audit-logs` and `/recurring-expenses`, a `sort` value with a stray `%` returns 500. |
+| Server Error response [100000] | Low | 6 | **Confirmed, low.** The same 500s as R15 and R16. No body showed internal detail. |
+| Cross-Origin-Resource-Policy header missing [90004] | Low | 5 | **Accepted**, as in run 2. |
+| Client Error response [100000] | Info | 148 | Expected: 4xx responses to invalid input. |
+| Sensitive Information in URL [10024] | Info | 2 | `userId` in a settlements filter (an ID, not a secret), and the unsubscribe `token`, which is in the URL by design. |
+| Non-Storable Content [10049] | Info | 5 | Expected. |
+
+### Rate limits
+
+With a limit of 5 a minute per address, a sixth request got 429, including
+requests that failed to log in. Behind a proxy that appends the real address
+(`X-Forwarded-For: <made up>, 203.0.113.9`), the made-up values were ignored
+and the limit counted against `203.0.113.9`. From a trusted peer (here
+loopback), a single forwarded address is believed, so each made-up address
+got a fresh count. That is the documented behaviour: set `TRUSTED_PROXIES` to
+exactly the proxies in front of the API.
+
 ## Remaining risks
 
 Found during this work and deliberately left out of scope. None is a known
@@ -211,8 +318,12 @@ way to read or change another user's data.
 | R7 | Invite code echoed in join errors | Low | `join()` error messages include the code that was sent. |
 | R8 | Concurrent invite activation | Low | Two simultaneous `activate` calls can collide on the unique constraint and return 500. |
 | R9 | No CORS configuration: **fixed** | Low | No CORS configuration existed, so browsers blocked cross-origin calls by default. This was safe, but a browser frontend on another origin needed explicit CORS rules. The origins in `CORS_ALLOWED_ORIGINS` (comma-separated, `FRONTEND_URL` by default) may now call the API with the methods and headers it uses, without credentials; other origins are refused. |
-| R10 | Missing `email` claim, or a verified email change colliding with another user | Low | Both return 500 instead of a 4xx. |
+| R10 | Missing `email` claim, or a verified email change colliding with another user | Low | Both return 500 instead of a 4xx. The missing claim was confirmed again in the second review: the exception escapes the security filter. |
 | R11 | Unused WebSocket starter | Low | `spring-boot-starter-websocket` is on the classpath with no endpoints; it's unnecessary attack surface and could be removed. |
 | R12 | Invite codes in old backups | Low | V11 removes codes from the live audit log, not from backups taken before it. |
 | R13 | Dependency holds | Low | Kotlin stays on 2.3.x because ktlint 1.8.0 crashes on 2.4 and CodeQL's support lags; Dependabot ignores Kotlin minor and major updates. Revisit when both support 2.4. |
 | R14 | Expense input validation gaps: **fixed** | Low | Found by follow-up probing, not ZAP. An equal split accepted the same participant twice; `amount` had no upper limit (the maximum 64-bit value was accepted); `notes` had no length limit; and dates as old as `0001-01-01` were accepted. These affected only the caller's own group's data. Each participant is now allowed once (with a unique index behind it), amounts and shares are capped at 10^12 minor units, notes at 1,000 characters, and dates at 5 years back. |
+| R15 | A `sort` value with a stray `%` returns 500: #177 | Low | Second review. Spring Data URL-decodes `sort` and throws on an invalid escape, on every paged endpoint. No detail leaks. |
+| R16 | A malformed multipart upload returns 500: #178 | Low | Second review. A body cut short, or with no boundary, on the avatar, receipt and payer-proof uploads. Bad images (415) and oversized files (413) are already handled. |
+| R17 | Base image packages not kept up to date: #179 | Medium | Second review. OSV-Scanner found 32 vulnerable Ubuntu binary packages (16 source packages) in `eclipse-temurin:25-jre-noble`, whose layers were built on 14 December, six with fixes already released (glibc, expat, perl, shadow, dpkg). Dependabot doesn't watch the Dockerfile. No vulnerability in the application's libraries. |
+| R18 | One-line fields accept control characters: #180 | Low | Second review. Titles and names can hold line breaks. Not exploitable today: HTML is escaped, the mail library folds line breaks out of subjects, and production logs are JSON. |

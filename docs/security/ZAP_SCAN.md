@@ -46,8 +46,12 @@ The dev profile listens on port **8086** and serves the OpenAPI description
 at `/v3/api-docs`. It is off in every other profile; in dev it is served without a token.
 
 ```bash
-SPRING_PROFILES_ACTIVE=dev ./gradlew bootRun
+RATE_LIMIT_ENABLED=false SPRING_PROFILES_ACTIVE=dev ./gradlew bootRun
 ```
+
+Rate limits are off for the scan: at 120 requests a minute per user, most of
+ZAP's requests would get 429 and never reach the endpoints. Check the limits
+separately, with them on.
 
 Wait for `Started FairShareApplication`, then in a second terminal:
 
@@ -123,6 +127,11 @@ jq --arg g "$GROUP_ID" --arg u "$USER_ID" \
 jq -r '.paths | keys[]' build/zap/openapi-ids.json | grep -q '{' \
   && echo "placeholders left: check the IDs" || echo "all placeholders filled"
 ```
+
+The description has other placeholders too (`{expenseId}`, `{settlementId}`,
+`{id}` for a recurring expense, `{requestId}`, `{notificationId}`,
+`{userId}`). For a deeper scan, create one of each and add a `gsub` for it in
+the same way; the check above lists any left.
 
 Both IDs must print as UUIDs. If `GROUP_ID` is empty, creating the group
 failed: check that `EXCHANGE_RATE_API_URL` is unset or points at the
