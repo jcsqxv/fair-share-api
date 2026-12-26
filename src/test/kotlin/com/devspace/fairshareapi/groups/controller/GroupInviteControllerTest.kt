@@ -128,7 +128,7 @@ class GroupInviteControllerTest {
         val groupId = UUID.randomUUID()
         whenever(
             groupInviteService.deactivate(groupId, InviteCodeDuration.ONE_DAY),
-        ).thenThrow(InviteNotFoundException(groupId.toString()))
+        ).thenThrow(InviteNotFoundException("There is no active invite of this duration."))
 
         mockMvc
             .post("/api/v1/groups/$groupId/invites/deactivate") {
@@ -158,7 +158,7 @@ class GroupInviteControllerTest {
 
     @Test
     fun `POST join returns 404 for invalid code`() {
-        whenever(groupInviteService.join("bad-code")).thenThrow(InviteNotFoundException("bad-code"))
+        whenever(groupInviteService.join("bad-code")).thenThrow(InviteNotFoundException())
 
         mockMvc
             .post("/api/v1/groups/join") {

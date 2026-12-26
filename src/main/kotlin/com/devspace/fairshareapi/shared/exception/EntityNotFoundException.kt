@@ -9,9 +9,10 @@ class GroupNotFoundException(
     id: Any,
 ) : EntityNotFoundException("GROUP_NOT_FOUND", "Group with ID $id not found")
 
+/** Never names the code that was sent: an error shouldn't repeat a secret. */
 class InviteNotFoundException(
-    id: Any,
-) : EntityNotFoundException("INVITE_NOT_FOUND", "Invite with ID $id not found")
+    message: String = "This invite link is not valid.",
+) : EntityNotFoundException("INVITE_NOT_FOUND", message)
 
 class PayerNotFoundException(
     userId: Any,

@@ -53,6 +53,7 @@ class GroupInviteService(
     private val imageUrls: ImageUrls,
     private val notificationService: NotificationService,
     private val joinRequestRepository: GroupJoinRequestRepository,
+    private val groupService: GroupService,
     @Value($$"${app.frontend.url:http://localhost:3000}") private val frontendUrl: String,
 ) {
     private val secureRandom = SecureRandom()
@@ -78,7 +79,8 @@ class GroupInviteService(
         val now = Instant.now()
 
         validateAdminAccess(groupId, user.id)
-        val group = groupRepository.findById(groupId).orElseThrow { GroupNotFoundException(groupId) }
+        // Locked before the active invite is read, so two activations at once can't both create one
+        val group = groupService.internalLockGroup(groupId)
         group.requireNotArchived()
 
         val existingInvite = groupInviteRepository.findByGroupIdAndDurationAndActiveTrue(groupId, duration)
@@ -117,7 +119,7 @@ class GroupInviteService(
 
         val invite =
             groupInviteRepository.findByGroupIdAndDurationAndActiveTrue(groupId, duration)
-                ?: throw InviteNotFoundException(groupId.toString())
+                ?: throw InviteNotFoundException("There is no active invite of this duration.")
 
         val beforeSnapshot = invite.toSnapshot()
 
@@ -140,10 +142,10 @@ class GroupInviteService(
 
         val invite =
             groupInviteRepository.findByCodeAndActiveTrue(code)
-                ?: throw InviteNotFoundException(code)
+                ?: throw InviteNotFoundException()
 
         if (invite.expiresAt.isBefore(now)) {
-            throw InvalidInviteException("Invite code '$code' has expired.")
+            throw InvalidInviteException("This invite link has expired.")
         }
 
         invite.group.requireNotArchived()
@@ -198,6 +200,7 @@ class GroupInviteService(
             member.id,
             null,
             mapOf("userId" to user.id, "role" to member.role.name),
+            AuditResourceType.MEMBER,
         )
         notificationService.notify(
             userIds = existingActiveMembers.map { it.user.id } - setOfNotNull(approvedBy),
@@ -266,15 +269,7 @@ class GroupInviteService(
     private fun validateAdminAccess(
         groupId: UUID,
         userId: UUID,
-    ) {
-        val member =
-            groupMemberRepository.findByGroupIdAndUserIdAndStatus(groupId, userId, MemberStatus.ACTIVE)
-                ?: throw UnauthorizedException("You are not a member of this group.")
-
-        if (member.role != MemberRole.ADMIN) {
-            throw UnauthorizedException("Admin access required to manage invites.")
-        }
-    }
+    ) = groupService.internalRequireAdmin(groupId, userId, "Admin access required to manage invites.")
 
     /**
      * Deactivates an invite that is still flagged active but has expired.
