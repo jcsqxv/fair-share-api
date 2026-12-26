@@ -1725,6 +1725,239 @@
           ]
         },
         {
+          "id": "ecb6ed7e-0bf4-5618-955e-67c2b10cfd40",
+          "name": "List my join requests (as sam)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"200 OK\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"newest first, the pending one on top\", () => pm.expect(pm.response.json()[0].status).to.eql(\"PENDING\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/account/join-requests",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "account",
+                "join-requests"
+              ],
+              "query": []
+            },
+            "description": "The signed-in person's own requests to join, in every group and of every status (`PENDING`, `APPROVED`, `REJECTED`, `CANCELLED`), newest first.\n\nErrors share one shape: `{\"error\": {\"code\", \"message\", \"details\"}}`. Every call can also answer\n`401 UNAUTHORIZED` (no valid token) and `429 RATE_LIMITED` (wait for the `Retry-After` seconds)."
+          },
+          "response": [
+            {
+              "id": "ae03fbc3-cee1-5c55-8afa-b4ed2ef170c4",
+              "name": "200 OK",
+              "originalRequest": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/account/join-requests",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "account",
+                    "join-requests"
+                  ],
+                  "query": []
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "[\n  {\n    \"id\": \"01a2acbb-66da-74a2-93df-86d8e2c8fabc\",\n    \"groupId\": \"01a2acbb-65cd-74b5-b8e3-df3f01b35d50\",\n    \"groupName\": \"Flat 4B\",\n    \"user\": {\n      \"id\": \"01a2acbb-2780-7297-b506-e034e8bb4bfd\",\n      \"displayName\": \"Sam User\",\n      \"avatarUrl\": null\n    },\n    \"status\": \"PENDING\",\n    \"createdAt\": \"2026-12-25T10:24:52.442372719Z\",\n    \"decidedAt\": null\n  },\n  {\n    \"id\": \"01a2acbb-6689-7384-b53a-32f2e6eddc87\",\n    \"groupId\": \"01a2acbb-65cd-74b5-b8e3-df3f01b35d50\",\n    \"groupName\": \"Flat 4B\",\n    \"user\": {\n      \"id\": \"01a2acbb-2780-7297-b506-e034e8bb4bfd\",\n      \"displayName\": \"Sam User\",\n      \"avatarUrl\": null\n    },\n    \"status\": \"REJECTED\",\n    \"createdAt\": \"2026-12-25T10:24:52.361117Z\",\n    \"decidedAt\": \"2026-12-25T10:24:52.414879999Z\"\n  }\n]",
+              "_postman_previewlanguage": "json"
+            }
+          ]
+        },
+        {
+          "id": "51c1b0f9-7343-5d7f-9898-a33dd4f349b3",
+          "name": "Withdraw my join request (as sam)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"200 OK\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"cancelled\", () => pm.expect(pm.response.json().status).to.eql(\"CANCELLED\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/account/join-requests/{{joinRequestId}}/cancel",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "account",
+                "join-requests",
+                "{{joinRequestId}}",
+                "cancel"
+              ],
+              "query": []
+            },
+            "description": "Withdraws one of your own requests while it is still pending. It is kept as `CANCELLED`, leaves the admins' list, and you may ask again.\n\n**Errors:** `404 JOIN_REQUEST_NOT_FOUND` (unknown, or someone else's), `400 INVALID_STATE_TRANSITION` if already\ndecided or withdrawn.\n\nErrors share one shape: `{\"error\": {\"code\", \"message\", \"details\"}}`. Every call can also answer\n`401 UNAUTHORIZED` (no valid token) and `429 RATE_LIMITED` (wait for the `Retry-After` seconds)."
+          },
+          "response": [
+            {
+              "id": "07b69318-7dde-5f82-bb60-ab14f33ffa2b",
+              "name": "200 OK",
+              "originalRequest": {
+                "method": "POST",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/account/join-requests/{{joinRequestId}}/cancel",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "account",
+                    "join-requests",
+                    "{{joinRequestId}}",
+                    "cancel"
+                  ],
+                  "query": []
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"id\": \"01a2acbb-66da-74a2-93df-86d8e2c8fabc\",\n  \"groupId\": \"01a2acbb-65cd-74b5-b8e3-df3f01b35d50\",\n  \"groupName\": \"Flat 4B\",\n  \"user\": {\n    \"id\": \"01a2acbb-2780-7297-b506-e034e8bb4bfd\",\n    \"displayName\": \"Sam User\",\n    \"avatarUrl\": null\n  },\n  \"status\": \"CANCELLED\",\n  \"createdAt\": \"2026-12-25T10:24:52.442372719Z\",\n  \"decidedAt\": \"2026-12-25T10:24:52.501230Z\"\n}",
+              "_postman_previewlanguage": "json"
+            }
+          ]
+        },
+        {
+          "id": "0414e07d-1d3f-5659-b4de-5626b4d54476",
+          "name": "Ask to join once more (as sam)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"202 Accepted\", () => pm.response.to.have.status(202));",
+                  "pm.collectionVariables.set(\"joinRequestId\", pm.response.json().id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/groups/join",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "groups",
+                "join"
+              ],
+              "query": []
+            },
+            "description": "After withdrawing, joining again creates a new pending request. Saves its id as `joinRequestId` for the approval below.\n\nErrors share one shape: `{\"error\": {\"code\", \"message\", \"details\"}}`. Every call can also answer\n`401 UNAUTHORIZED` (no valid token) and `429 RATE_LIMITED` (wait for the `Retry-After` seconds).",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"code\": \"{{inviteCode}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [
+            {
+              "id": "bbaac269-59d4-53e1-95d6-d2ba4171ecb9",
+              "name": "202 Accepted",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/groups/join",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "groups",
+                    "join"
+                  ],
+                  "query": []
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"code\": \"{{inviteCode}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Accepted",
+              "code": 202,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"id\": \"01a2acbb-66da-74a2-93df-86d8e2c8fabc\",\n  \"groupId\": \"01a2acbb-65cd-74b5-b8e3-df3f01b35d50\",\n  \"groupName\": \"Flat 4B\",\n  \"user\": {\n    \"id\": \"01a2acbb-2780-7297-b506-e034e8bb4bfd\",\n    \"displayName\": \"Sam User\",\n    \"avatarUrl\": null\n  },\n  \"status\": \"PENDING\",\n  \"createdAt\": \"2026-12-25T10:24:52.442372719Z\",\n  \"decidedAt\": null\n}",
+              "_postman_previewlanguage": "json"
+            }
+          ]
+        },
+        {
           "id": "175f3e28-a91d-55d6-84ca-4d94c1b04a33",
           "name": "Approve a join request (as dev)",
           "event": [

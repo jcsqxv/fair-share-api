@@ -102,7 +102,7 @@ Group invites follow a Discord-style model:
 - **Listing** returns only live invites (active and unexpired), at most one per preset, shortest first. A preset missing from the list has no working link.
 - **No usage cap.** `useCount` is tracked for display only. `effectivelyActive` in responses is `active && expiresAt > now`.
 - Only group `ADMIN`s can list, activate or deactivate invites. Joining requires an active, unexpired invite and an `ACTIVE` group.
-- **Join approval**: with the group's `joinApprovalRequired` on, joining answers `202` with a pending request for an admin to approve or reject. Someone an admin removed always needs approval to come back; someone who left can rejoin like anyone else.
+- **Join approval**: with the group's `joinApprovalRequired` on, joining answers `202` with a pending request for an admin to approve or reject. Someone an admin removed always needs approval to come back; someone who left can rejoin like anyone else. The person who asked sees their requests under `GET /account/join-requests` and can withdraw a pending one (`CANCELLED`), then ask again.
 
 ---
 
@@ -172,7 +172,7 @@ All paths start with `/api/v1`. Money is always an integer in the currency's min
 
 | Module | Endpoints | What they do |
 | --- | --- | --- |
-| **Account** | `GET`, `PATCH`, `DELETE /account`; `POST`, `DELETE /account/avatar` | Read and change the signed-in user's name, default currency and email preferences (`activityEmails`, `reminderEmails`). Upload or remove a profile picture (JPEG, PNG or WebP, up to 5 MB); without one, the sign-in provider's picture is shown. `DELETE` deletes the account (`204`), or answers `400 ACCOUNT_DELETION_BLOCKED` listing each group where money is still owed, a settlement is pending, or the person is the only admin. |
+| **Account** | `GET`, `PATCH`, `DELETE /account`; `POST`, `DELETE /account/avatar`; `GET /account/join-requests`; `POST /account/join-requests/{requestId}/cancel` | Read and change the signed-in user's name, default currency and email preferences (`activityEmails`, `reminderEmails`). Upload or remove a profile picture (JPEG, PNG or WebP, up to 5 MB); without one, the sign-in provider's picture is shown. List your own requests to join groups, of every status, and withdraw one still pending. `DELETE` deletes the account (`204`), or answers `400 ACCOUNT_DELETION_BLOCKED` listing each group where money is still owed, a settlement is pending, or the person is the only admin. |
 | **Groups** | `GET`, `POST /groups`; `GET`, `PATCH /groups/{id}`; `POST /groups/{id}/archive`, `/reactivate`, `/leave`; `GET /groups/{id}/members`; `PATCH /groups/{id}/members/{userId}/role`; `DELETE /groups/{id}/members/{userId}` | Create groups, list your groups with your balance in each, rename them or turn join approval on, archive and reactivate them, change roles and remove members (admins), and leave. Leaving or being removed is refused while the person has a balance (`UNSETTLED_BALANCE`) or a pending settlement (`PENDING_SETTLEMENTS`). |
 | **Invites & joining** | `GET /groups/{id}/invites`; `POST /groups/{id}/invites/activate`, `/deactivate`; `POST /groups/join`; `GET /groups/{id}/join-requests`; `POST /groups/{id}/join-requests/{requestId}/approve`, `/reject` | See [Invite Links](#8-invite-links). Joining answers `200` with the group, or `202` with a pending request. |
 | **Expenses** | `GET`, `POST /groups/{id}/expenses`; `GET`, `PUT`, `DELETE /groups/{id}/expenses/{expenseId}`; `POST`, `DELETE …/{expenseId}/receipt`; `POST`, `DELETE …/{expenseId}/payers/{userId}/proof` | Add, list (filter by category, payer and date), view, replace and soft-delete expenses. Each needs `payers` (amounts must add up) or `eachPaidOwnShare: true`. An expense in another currency is converted once at the market rate for its date, and both amounts are kept. `POST` accepts an `Idempotency-Key` header (UUID): a retry returns the first `201` with `Idempotent-Replayed: true`; the same key with another body gets `422 IDEMPOTENCY_KEY_REUSED`. Editing or deleting is refused if it would change the balance of someone who has left. Limits: 10^12 minor units per amount, notes up to 1,000 characters, dates from 5 years ago to tomorrow (UTC). |
@@ -343,6 +343,7 @@ The schema is versioned with Flyway (`src/main/resources/db/migration/`), and Hi
 | `V28` | `V28__notification_actors.sql` | The person each notification and queued email names |
 | `V29` | `V29__recurring_expense_paused_members.sql` | The people a recurring expense was paused for |
 | `V30` | `V30__member_joined_audit_resource.sql` | Files earlier join audit entries under members |
+| `V31` | `V31__join_request_cancelled.sql` | Lets a join request be withdrawn (`CANCELLED`) |
 
 ---
 
