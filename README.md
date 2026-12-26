@@ -81,7 +81,9 @@ See [Security Controls](#security-controls) for the full list.
 `StorageService` stores images through **AWS SDK v2 (S3)** and works with LocalStack locally and in tests. The database keeps each image's storage key, never a link, under a folder chosen by the kind of image: `avatars/`, `receipts/`, `payment-proofs/` and `settlement-proofs/`. Responses carry a presigned link made fresh for each response, valid for an hour. `ImageUploads` uploads before the database transaction and deletes the old file only after the new key is saved, or the new file if the save fails.
 
 ### 5. Input Sanitization & SQL Defense
-Paging and sorting go through `PageableSanitizer`, which caps the page size and accepts only an allow-list of sort fields per endpoint. Any other field gets `400` with code `INVALID_SORT`. Query values are always bound as parameters.
+Paging and sorting go through `PageableSanitizer`, which caps the page size and accepts only an allow-list of sort fields per endpoint. Any other field, or a sort value holding a `%`, gets `400` with code `INVALID_SORT`. Query values are always bound as parameters.
+
+Text people type is shown to others, in the app and in emails. One-line values (titles, categories, group and display names, payment references) refuse every control character, line breaks included (`@SingleLine`); notes, descriptions and dispute reasons keep line breaks and tabs but refuse other control characters (`@NoControlCharacters`). A name from the sign-in token has its control characters turned into spaces.
 
 ### 6. Scheduled Jobs, Locking & Caching
 - **ShedLock** makes each job run on one instance at a time, using a JDBC lock table. The jobs: recurring expenses (daily), the email outbox (every minute), balance reminders (weekly), expired idempotency keys (hourly), and audit log partitions (at startup and monthly).
@@ -100,7 +102,7 @@ Group invites follow a Discord-style model:
 - **Listing** returns only live invites (active and unexpired), at most one per preset, shortest first. A preset missing from the list has no working link.
 - **No usage cap.** `useCount` is tracked for display only. `effectivelyActive` in responses is `active && expiresAt > now`.
 - Only group `ADMIN`s can list, activate or deactivate invites. Joining requires an active, unexpired invite and an `ACTIVE` group.
-- **Join approval**: with the group's `joinApprovalRequired` on, joining answers `202` with a pending request for an admin to approve or reject. Someone an admin removed always needs approval to come back; someone who left can rejoin like anyone else.
+- **Join approval**: with the group's `joinApprovalRequired` on, joining answers `202` with a pending request for an admin to approve or reject. Someone an admin removed always needs approval to come back; someone who left can rejoin like anyone else. The person who asked sees their requests under `GET /account/join-requests` and can withdraw a pending one (`CANCELLED`), then ask again.
 
 ---
 
@@ -115,7 +117,7 @@ Group invites follow a Discord-style model:
 | **Migrations** | Flyway | Versioned SQL scripts (`db/migration`) |
 | **Security** | Spring Security OAuth2 | Keycloak / OIDC Resource Server |
 | **Storage & Email** | AWS SDK v2 | `2.61.4`: S3 (LocalStack compatible) and SES v2 |
-| **Rate Limiting** | Bucket4j | `8.23.0`, in memory |
+| **Rate Limiting** | Bucket4j | `8.23.0`, in memory or in Postgres |
 | **API Description** | springdoc-openapi | `3.3.0`, with Swagger UI in development |
 | **Caching** | Caffeine | Managed by Spring Boot |
 | **Distributed Lock** | ShedLock | `6.6.1` (JDBC template provider) |
@@ -170,7 +172,7 @@ All paths start with `/api/v1`. Money is always an integer in the currency's min
 
 | Module | Endpoints | What they do |
 | --- | --- | --- |
-| **Account** | `GET`, `PATCH`, `DELETE /account`; `POST`, `DELETE /account/avatar` | Read and change the signed-in user's name, default currency and email preferences (`activityEmails`, `reminderEmails`). Upload or remove a profile picture (JPEG, PNG or WebP, up to 5 MB); without one, the sign-in provider's picture is shown. `DELETE` deletes the account (`204`), or answers `400 ACCOUNT_DELETION_BLOCKED` listing each group where money is still owed, a settlement is pending, or the person is the only admin. |
+| **Account** | `GET`, `PATCH`, `DELETE /account`; `POST`, `DELETE /account/avatar`; `GET /account/join-requests`; `POST /account/join-requests/{requestId}/cancel` | Read and change the signed-in user's name, default currency and email preferences (`activityEmails`, `reminderEmails`). Upload or remove a profile picture (JPEG, PNG or WebP, up to 5 MB); without one, the sign-in provider's picture is shown. List your own requests to join groups, of every status, and withdraw one still pending. `DELETE` deletes the account (`204`), or answers `400 ACCOUNT_DELETION_BLOCKED` listing each group where money is still owed, a settlement is pending, or the person is the only admin. |
 | **Groups** | `GET`, `POST /groups`; `GET`, `PATCH /groups/{id}`; `POST /groups/{id}/archive`, `/reactivate`, `/leave`; `GET /groups/{id}/members`; `PATCH /groups/{id}/members/{userId}/role`; `DELETE /groups/{id}/members/{userId}` | Create groups, list your groups with your balance in each, rename them or turn join approval on, archive and reactivate them, change roles and remove members (admins), and leave. Leaving or being removed is refused while the person has a balance (`UNSETTLED_BALANCE`) or a pending settlement (`PENDING_SETTLEMENTS`). |
 | **Invites & joining** | `GET /groups/{id}/invites`; `POST /groups/{id}/invites/activate`, `/deactivate`; `POST /groups/join`; `GET /groups/{id}/join-requests`; `POST /groups/{id}/join-requests/{requestId}/approve`, `/reject` | See [Invite Links](#8-invite-links). Joining answers `200` with the group, or `202` with a pending request. |
 | **Expenses** | `GET`, `POST /groups/{id}/expenses`; `GET`, `PUT`, `DELETE /groups/{id}/expenses/{expenseId}`; `POST`, `DELETE …/{expenseId}/receipt`; `POST`, `DELETE …/{expenseId}/payers/{userId}/proof` | Add, list (filter by category, payer and date), view, replace and soft-delete expenses. Each needs `payers` (amounts must add up) or `eachPaidOwnShare: true`. An expense in another currency is converted once at the market rate for its date, and both amounts are kept. `POST` accepts an `Idempotency-Key` header (UUID): a retry returns the first `201` with `Idempotent-Replayed: true`; the same key with another body gets `422 IDEMPOTENCY_KEY_REUSED`. Editing or deleting is refused if it would change the balance of someone who has left. Limits: 10^12 minor units per amount, notes up to 1,000 characters, dates from 5 years ago to tomorrow (UTC). |
@@ -195,6 +197,7 @@ Settings come from environment variables or `application.properties`. The `prod`
 | `DB_USERNAME` | `spring.datasource.username` | `postgres` | Database username |
 | `DB_PASSWORD` | `spring.datasource.password` | `postgres` | Database password |
 | `KEYCLOAK_ISSUER_URI` | `spring.security.oauth2.resourceserver.jwt.issuer-uri` | `http://localhost:8080/realms/fairshare-dev` | OIDC issuer; must match the tokens' `iss` exactly |
+| `KEYCLOAK_AUDIENCE` | `spring.security.oauth2.resourceserver.jwt.audiences` | `fairshare-api` | A token's `aud` must include it, so tokens issued to other clients of the realm are refused |
 | `S3_BUCKET` | `aws.s3.bucket` | `fair-share-dev` | S3 bucket for images |
 | `S3_REGION` | `aws.s3.region` | `us-east-1` | The bucket's region |
 | `S3_ACCESS_KEY`, `S3_SECRET_KEY` | `aws.s3.access-key`, `aws.s3.secret-key` | `test` (empty in `prod`) | Static keys; leave both empty in production to use AWS's own credential chain |
@@ -214,6 +217,7 @@ Settings come from environment variables or `application.properties`. The `prod`
 | `RATE_LIMIT_IP_PER_MINUTE` | `app.rate-limit.ip-per-minute` | `300` | Requests per minute per client address |
 | `RATE_LIMIT_USER_PER_MINUTE` | `app.rate-limit.user-per-minute` | `120` | Requests per minute per signed-in user |
 | `RATE_LIMIT_JOIN_PER_HOUR` | `app.rate-limit.join-per-hour` | `10` | Join attempts per hour per user |
+| `RATE_LIMIT_STORE` | `app.rate-limit.store` | `memory` | `memory` for one instance; `postgres` to share the counts between instances |
 | `EXCHANGE_RATE_API_URL` | `app.exchange-rates.provider-url` | `https://api.frankfurter.dev/v2` | Exchange-rate source (Frankfurter v2; v1 is not compatible) |
 | `EXCHANGE_RATE_CACHE_TTL_MIN` | `app.exchange-rates.cache-ttl-minutes` | `60` | Exchange-rate cache lifetime (minutes) |
 | `IDEMPOTENCY_TTL` | `app.idempotency.ttl` | `PT24H` | How long an `Idempotency-Key` is remembered (ISO-8601 duration) |
@@ -222,6 +226,7 @@ Settings come from environment variables or `application.properties`. The `prod`
 | `BALANCE_REMINDER_CRON` | `app.scheduler.balance-reminder.cron` | `0 0 0 * * 0` | Weekly balance reminders (Sunday, 00:00 UTC) |
 | `IDEMPOTENCY_CLEANUP_CRON` | `app.scheduler.idempotency-cleanup.cron` | `0 0 * * * *` | Deletes expired idempotency keys (hourly) |
 | `AUDIT_PARTITIONS_CRON` | `app.scheduler.audit-partitions.cron` | `0 0 3 1 * *` | Creates audit log partitions three years ahead (monthly, and at startup) |
+| `RATE_LIMIT_CLEANUP_CRON` | `app.scheduler.rate-limit-cleanup.cron` | `0 */10 * * * *` | Removes shared rate limit buckets that are full again (every 10 minutes; only with `RATE_LIMIT_STORE=postgres`) |
 
 ### Keycloak Realm Requirements
 
@@ -238,6 +243,11 @@ another one. It must match the token's `iss` claim exactly. `compose.yaml`
 imports a ready-made realm with the client `fairshare-api` and three test
 users (see [Testing by hand](docs/MANUAL_TESTING.md)).
 
+- Give the client an **audience** mapper (Clients > `fairshare-api` > Client
+  scopes > dedicated scope > Add mapper > By configuration > Audience) with
+  "Included Client Audience" `fairshare-api` and "Add to access token" on.
+  Without it a token has no `aud: fairshare-api` and the API answers 401. The
+  imported realm already has it.
 - Keep the built-in `email` client scope as a **default** scope on the API's
   client. Its "email verified" mapper adds `email_verified` to the access
   token by default; do not turn off "Add to access token".
@@ -270,7 +280,7 @@ users (see [Testing by hand](docs/MANUAL_TESTING.md)).
 | Group access | Group data is limited to active members, and managing the group, its members, invites and audit log to admins; other requests are refused, normally with `403` | `GroupService`, `GroupInviteService`, `ExpenseService`, `SettlementService` |
 | Upload checks | 5 MB limit; JPEG, PNG or WebP, detected from the file's content rather than the client's claim; metadata such as the GPS position removed without re-encoding, and damaged files refused; stored under a folder the server picks, and shown only through short-lived presigned links | `StorageService`, `ImageSanitizer`, `ImageUrls` |
 | Invite codes | Random 128-bit codes that expire and can be revoked, and are kept out of the audit log | `GroupInviteService` |
-| Rate limits | 300 requests a minute per address, 120 per user, 10 join attempts an hour; then `429 RATE_LIMITED` with `Retry-After`. Counts are kept per instance | `RateLimiter`, `RateLimitFilters` |
+| Rate limits | 300 requests a minute per address, 120 per user, 10 join attempts an hour; then `429 RATE_LIMITED` with `Retry-After`. Counts are kept in memory, or in Postgres to share them between instances (`RATE_LIMIT_STORE=postgres`) | `RateLimiter`, `RateLimitFilters` |
 | Client address | `X-Forwarded-For` is believed only from trusted proxies, so the rate limit and the audit log can't be fooled | `TRUSTED_PROXIES` |
 | CORS | Only the configured web origins may call the API from a browser, without cookies | `SecurityConfig` |
 | Sort allow-list | Rejects unknown sort fields with `400` | `PageableSanitizer` |
@@ -334,6 +344,9 @@ The schema is versioned with Flyway (`src/main/resources/db/migration/`), and Hi
 | `V27` | `V27__audit_partition_maintenance.sql` | Function that creates missing audit log partitions |
 | `V28` | `V28__notification_actors.sql` | The person each notification and queued email names |
 | `V29` | `V29__recurring_expense_paused_members.sql` | The people a recurring expense was paused for |
+| `V30` | `V30__member_joined_audit_resource.sql` | Files earlier join audit entries under members |
+| `V31` | `V31__join_request_cancelled.sql` | Lets a join request be withdrawn (`CANCELLED`) |
+| `V32` | `V32__rate_limit_buckets.sql` | Rate limit counts shared between instances |
 
 ---
 

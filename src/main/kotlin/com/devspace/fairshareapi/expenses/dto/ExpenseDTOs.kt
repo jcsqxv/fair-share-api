@@ -6,6 +6,8 @@ import com.devspace.fairshareapi.expenses.domain.ExpenseSplit
 import com.devspace.fairshareapi.expenses.domain.SplitType
 import com.devspace.fairshareapi.shared.openapi.MINOR_UNITS
 import com.devspace.fairshareapi.shared.storage.ImageUrls
+import com.devspace.fairshareapi.shared.validation.NoControlCharacters
+import com.devspace.fairshareapi.shared.validation.SingleLine
 import io.swagger.v3.oas.annotations.media.Schema
 import jakarta.validation.Valid
 import jakarta.validation.constraints.Max
@@ -33,6 +35,7 @@ data class ExpenseFilterRequest(
 )
 
 data class ExpenseRequest(
+    @field:SingleLine
     @field:NotBlank(message = "Title is required.")
     @field:Size(min = 1, max = 120, message = "Title must be between 1 and 120 characters.")
     val title: String,
@@ -56,8 +59,10 @@ data class ExpenseRequest(
     val expenseDate: LocalDate,
     @field:NotNull(message = "Split type is required.")
     val splitType: SplitType,
+    @field:SingleLine
     @field:Size(max = 50, message = "Category cannot exceed 50 characters.")
     val category: String? = null,
+    @field:NoControlCharacters
     @field:Size(max = 1000, message = "Notes cannot exceed 1000 characters.")
     val notes: String? = null,
     @field:Valid

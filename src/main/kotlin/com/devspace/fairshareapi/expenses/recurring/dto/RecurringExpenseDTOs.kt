@@ -8,6 +8,8 @@ import com.devspace.fairshareapi.expenses.recurring.domain.Frequency
 import com.devspace.fairshareapi.expenses.recurring.domain.RecurringExpense
 import com.devspace.fairshareapi.expenses.recurring.domain.RecurringExpenseStatus
 import com.devspace.fairshareapi.shared.openapi.MINOR_UNITS
+import com.devspace.fairshareapi.shared.validation.NoControlCharacters
+import com.devspace.fairshareapi.shared.validation.SingleLine
 import com.devspace.fairshareapi.users.dto.UserSummaryDTO
 import io.swagger.v3.oas.annotations.media.Schema
 import jakarta.validation.Valid
@@ -28,6 +30,7 @@ import java.util.UUID
  * is today or later, and [endDate], if any, is the last day an expense can fall on.
  */
 data class RecurringExpenseRequest(
+    @field:SingleLine
     @field:NotBlank(message = "Title is required.")
     @field:Size(min = 1, max = 120, message = "Title must be between 1 and 120 characters.")
     val title: String,
@@ -42,8 +45,10 @@ data class RecurringExpenseRequest(
     val eachPaidOwnShare: Boolean = false,
     @field:NotNull(message = "Split type is required.")
     val splitType: SplitType,
+    @field:SingleLine
     @field:Size(max = 50, message = "Category cannot exceed 50 characters.")
     val category: String? = null,
+    @field:NoControlCharacters
     @field:Size(max = 1000, message = "Notes cannot exceed 1000 characters.")
     val notes: String? = null,
     @field:Valid

@@ -32,7 +32,6 @@ dependencies {
     implementation("org.springframework.boot:spring-boot-starter-webmvc")
     implementation("org.springframework.boot:spring-boot-starter-security")
     implementation("org.springframework.boot:spring-boot-starter-mail")
-    implementation("org.springframework.boot:spring-boot-starter-websocket")
 
     // --- API description and Swagger UI (served only in the dev profile) ---
     implementation("org.springdoc:springdoc-openapi-starter-webmvc-ui:3.3.0")
@@ -59,6 +58,7 @@ dependencies {
     // --- Caffeine ---
     implementation("com.github.ben-manes.caffeine:caffeine")
     implementation("com.bucket4j:bucket4j_jdk17-core:8.23.0")
+    implementation("com.bucket4j:bucket4j_jdk17-postgresql:8.23.0")
 
     // --- ShedLock ---
     implementation("net.javacrumbs.shedlock:shedlock-spring:$shedLockVersion")

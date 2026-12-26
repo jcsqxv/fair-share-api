@@ -12,7 +12,8 @@ import java.time.LocalDate
 
 /**
  * The expenses list is a native query, so a sort value becomes part of its
- * ORDER BY clause. Only known fields may be used; anything else is a 400.
+ * ORDER BY clause. Only known fields may be used; anything else is a 400,
+ * on every list.
  */
 class SortParameterSecurityTest : ApiSecurityTestBase() {
     private lateinit var admin: TestUser
@@ -63,6 +64,30 @@ class SortParameterSecurityTest : ApiSecurityTestBase() {
         listExpenses(sort).andExpect {
             status { isBadRequest() }
             jsonPath("$.error.code") { value("INVALID_SORT") }
+        }
+    }
+
+    // Sort values arrive decoded; Spring Data decodes them again, so a '%' left over broke that step
+    @ParameterizedTest
+    @ValueSource(strings = ["%", "ZAP%n%s%n%s", "type %SYSTEMROOT%\\win.ini", "%61mount", "amount%2Cdesc"])
+    fun `a sort value with a percent sign is a 400 on every paged list`(sort: String) {
+        listOf(
+            "/api/v1/groups/${group.id}/expenses",
+            "/api/v1/groups/${group.id}/recurring-expenses",
+            "/api/v1/groups/${group.id}/settlements",
+            "/api/v1/groups/${group.id}/audit-logs",
+            "/api/v1/groups",
+            "/api/v1/notifications",
+        ).forEach { path ->
+            mockMvc
+                .get(path) {
+                    header("Authorization", admin.bearer)
+                    param("sort", sort)
+                }.andExpect {
+                    status { isBadRequest() }
+                    jsonPath("$.error.code") { value("INVALID_SORT") }
+                    jsonPath("$.error.message") { value("Sort values can't contain '%'.") }
+                }
         }
     }
 

@@ -4,7 +4,7 @@
       "AuditLogDTO" : {
         "properties" : {
           "action" : {
-            "enum" : [ "EXPENSE_CREATED", "EXPENSE_UPDATED", "EXPENSE_DELETED", "RECURRING_EXPENSE_CREATED", "RECURRING_EXPENSE_UPDATED", "RECURRING_EXPENSE_PAUSED", "RECURRING_EXPENSE_RESUMED", "RECURRING_EXPENSE_ENDED", "SETTLEMENT_INITIATED", "SETTLEMENT_CONFIRMED", "SETTLEMENT_DISPUTED", "SETTLEMENT_CANCELLED", "MEMBER_JOINED", "MEMBER_LEFT", "MEMBER_REMOVED", "MEMBER_ROLE_CHANGED", "GROUP_CREATED", "GROUP_UPDATED", "GROUP_ARCHIVED", "GROUP_REACTIVATED", "INVITE_CREATED", "INVITE_DEACTIVATED", "INVITE_DELETED", "JOIN_REQUESTED", "JOIN_REQUEST_APPROVED", "JOIN_REQUEST_REJECTED", "ACCOUNT_DELETED" ],
+            "enum" : [ "EXPENSE_CREATED", "EXPENSE_UPDATED", "EXPENSE_DELETED", "RECURRING_EXPENSE_CREATED", "RECURRING_EXPENSE_UPDATED", "RECURRING_EXPENSE_PAUSED", "RECURRING_EXPENSE_RESUMED", "RECURRING_EXPENSE_ENDED", "SETTLEMENT_INITIATED", "SETTLEMENT_CONFIRMED", "SETTLEMENT_DISPUTED", "SETTLEMENT_CANCELLED", "MEMBER_JOINED", "MEMBER_LEFT", "MEMBER_REMOVED", "MEMBER_ROLE_CHANGED", "GROUP_CREATED", "GROUP_UPDATED", "GROUP_ARCHIVED", "GROUP_REACTIVATED", "INVITE_CREATED", "INVITE_DEACTIVATED", "INVITE_DELETED", "JOIN_REQUESTED", "JOIN_REQUEST_APPROVED", "JOIN_REQUEST_REJECTED", "JOIN_REQUEST_CANCELLED", "ACCOUNT_DELETED" ],
             "type" : "string"
           },
           "actor" : {
@@ -707,7 +707,7 @@
             "type" : "string"
           },
           "status" : {
-            "enum" : [ "PENDING", "APPROVED", "REJECTED" ],
+            "enum" : [ "PENDING", "APPROVED", "REJECTED", "CANCELLED" ],
             "type" : "string"
           },
           "user" : {
@@ -1689,6 +1689,154 @@
           }
         },
         "tags" : [ "user-controller" ]
+      }
+    },
+    "/api/v1/account/join-requests" : {
+      "get" : {
+        "operationId" : "getMyJoinRequests",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "items" : {
+                    "$ref" : "#/components/schemas/JoinRequestDTO"
+                  },
+                  "type" : "array"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "The request breaks a rule: `VALIDATION_ERROR` lists the fields in `details`; other codes name the rule, such as `ARCHIVED_GROUP`, `UNSETTLED_BALANCE` or `INVALID_STATE_TRANSITION`."
+          },
+          "401" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "No valid access token: `UNAUTHORIZED`."
+          },
+          "403" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "Not allowed for this person, such as a non-member or non-admin: `ACCESS_DENIED`."
+          },
+          "404" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "Not found, or not visible to this person: a `*_NOT_FOUND` code."
+          },
+          "429" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "Too many requests: `RATE_LIMITED`. The `Retry-After` header gives the seconds to wait."
+          }
+        },
+        "tags" : [ "account-join-request-controller" ]
+      }
+    },
+    "/api/v1/account/join-requests/{requestId}/cancel" : {
+      "post" : {
+        "operationId" : "cancelMyJoinRequest",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "requestId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/JoinRequestDTO"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "The request breaks a rule: `VALIDATION_ERROR` lists the fields in `details`; other codes name the rule, such as `ARCHIVED_GROUP`, `UNSETTLED_BALANCE` or `INVALID_STATE_TRANSITION`."
+          },
+          "401" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "No valid access token: `UNAUTHORIZED`."
+          },
+          "403" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "Not allowed for this person, such as a non-member or non-admin: `ACCESS_DENIED`."
+          },
+          "404" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "Not found, or not visible to this person: a `*_NOT_FOUND` code."
+          },
+          "429" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "Too many requests: `RATE_LIMITED`. The `Retry-After` header gives the seconds to wait."
+          }
+        },
+        "tags" : [ "account-join-request-controller" ]
       }
     },
     "/api/v1/currencies/supported" : {

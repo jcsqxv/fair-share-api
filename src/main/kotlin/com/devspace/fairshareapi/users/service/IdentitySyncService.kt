@@ -1,5 +1,6 @@
 package com.devspace.fairshareapi.users.service
 
+import com.devspace.fairshareapi.shared.validation.Text
 import com.devspace.fairshareapi.users.domain.ExternalIdentity
 import com.devspace.fairshareapi.users.domain.User
 import com.devspace.fairshareapi.users.repository.ExternalIdentityRepository
@@ -129,8 +130,13 @@ class IdentitySyncService(
         var dirty = false
 
         if (profile.emailVerified && profile.email != user.email) {
-            user.email = profile.email
-            dirty = true
+            // Another account already has it: keep this one's, rather than fail every request
+            if (userRepository.findByEmail(profile.email)?.let { it.id != user.id } == true) {
+                logger.warn("Kept the email of user id={}: the token's email belongs to another account", user.id)
+            } else {
+                user.email = profile.email
+                dirty = true
+            }
         }
 
         if (user.profileLastUpdatedBy != "USER" && profile.displayName != user.displayName) {
@@ -154,19 +160,27 @@ class IdentitySyncService(
         return user
     }
 
+    /** An account needs an email it can store; a token without one is refused like any other bad token. */
     private fun extractEmail(jwt: Jwt): String =
-        jwt.getClaimAsString("email")?.lowercase()?.trim()
-            ?: throw IllegalStateException("JWT from issuer=${jwt.issuer} is missing the 'email' claim")
+        jwt
+            .getClaimAsString("email")
+            ?.lowercase()
+            ?.trim()
+            ?.takeIf { it.isNotEmpty() && Text.isSingleLine(it) }
+            ?: throw InvalidBearerTokenException("Token has no usable email address")
 
     private fun extractDisplayName(
         jwt: Jwt,
         email: String,
     ): String =
-        jwt.getClaimAsString("name")
-            ?: jwt.getClaimAsString("preferred_username")
-            ?: jwt.getClaimAsString("given_name")?.let { givenName ->
-                jwt.getClaimAsString("family_name")?.let { "$givenName $it" } ?: givenName
-            }
+        // Shown to others on one line, and Postgres can't store a NUL
+        (
+            jwt.getClaimAsString("name")
+                ?: jwt.getClaimAsString("preferred_username")
+                ?: jwt.getClaimAsString("given_name")?.let { givenName ->
+                    jwt.getClaimAsString("family_name")?.let { "$givenName $it" } ?: givenName
+                }
+        )?.let(Text::oneLine)?.ifBlank { null }
             ?: email.substringBefore('@')
 
     private fun extractProfile(jwt: Jwt): JwtProfile {

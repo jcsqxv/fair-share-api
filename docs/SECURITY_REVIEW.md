@@ -58,6 +58,30 @@ leakage or hardening.
   its stored email with an unverified claim. The Keycloak realm requirements
   are documented in the README.
 - **Commits:** `aa56df4`, `de7f542` (#69).
+- **Accounts linked before the fix:** no database with real users ran the
+  code from before `aa56df4` (17 December 2026): the API has not been
+  deployed, and only development databases with test users exist. A
+  database that did run it can be checked with this query. It lists every
+  account with more than one identity, or with an identity linked more than
+  a minute after the account was made, among identities linked before the
+  fix reached that database (adjust the date to its deployment):
+
+  ```sql
+  SELECT u.id AS user_id, u.email, u.created_at, i.id AS identity_id,
+         i.provider_name, i.external_subject, i.linked_at
+  FROM users u
+  JOIN external_identities i ON i.user_id = u.id
+  WHERE i.linked_at < TIMESTAMPTZ '2026-12-18'
+    AND (u.id IN (SELECT user_id FROM external_identities GROUP BY user_id HAVING COUNT(*) > 1)
+         OR i.linked_at > u.created_at + INTERVAL '1 minute')
+  ORDER BY u.id, i.linked_at;
+  ```
+
+  For each row, check in Keycloak whether the identity's subject belongs to
+  the account's owner. To unlink one that doesn't, delete its row:
+  `DELETE FROM external_identities WHERE id = '<identity_id>';`. The account
+  and its data stay, and the next sign-in with that subject is checked under
+  the fixed rules, so an unverified email can't link it again.
 
 ### 2. File type taken from the client's claim (Medium): fixed
 
@@ -311,19 +335,19 @@ way to read or change another user's data.
 |---|---|---|---|
 | R1 | Unknown paths and malformed requests returned 500 instead of 404 or 400: **fixed** | Low | The catch-all handler also caught Spring's `NoResourceFoundException` and `HttpMessageNotReadableException`. No details leaked, but it hid client errors in monitoring and confused scanners. `GlobalExceptionHandler` now extends `ResponseEntityExceptionHandler`, so every error Spring raises itself keeps its 4xx status in the usual error format. An unreadable body is a 400 `VALIDATION_ERROR` naming the field, and client errors are logged as warnings without the body. |
 | R2 | Currency lookup was broken: **fixed in #84** | Medium (availability) | The client expected the provider's v2 format, but the default URL was v1; even v2 failed on a null field. Listing currencies, creating a group, changing the account currency and converting amounts all returned 500. Fixed by `f8e3a9a`, `1d855fe`, `36abeb7` and `51a8150`: v2 by default, only currencies the money code can convert, provider failures as 503 and never cached, and a startup warning for a non-v2 URL. ZAP run 2 created a group successfully. |
-| R3 | No audience (`aud`) check on tokens | Medium | Any client's token from the `fairshare-dev` realm is accepted. Fixing it needs an audience mapper in Keycloak plus `jwt.audiences` in the API. |
+| R3 | No audience (`aud`) check on tokens: **fixed in #191** | Medium | Tokens must name `fairshare-api` (`KEYCLOAK_AUDIENCE`) in `aud`; the dev realm's client has an audience mapper that adds it, checked against Keycloak 26.8.4. Any other realm in use needs the same mapper. |
 | R4 | Group status checked before access rights: **fixed** | Low | Archive, reactivate, role changes, removing members and leaving checked the group's status first, which revealed to anyone with a group's ID whether it was archived. Viewing or editing a group and activating an invite revealed whether it existed. Access is now checked first, so outsiders get the same 403 for an active, archived or missing group. |
-| R5 | Accounts linked before the fix to finding 1 | Medium | Identities linked through an unverified email before `aa56df4` were not reviewed or unlinked. |
+| R5 | Accounts linked before the fix to finding 1: **closed in #192** | Medium | No database with real users ran the old code, so nothing was linked that way. Finding 1 gives a query and the steps for reviewing a database that did. |
 | R6 | Upload content beyond the type check: **fixed**, small remainder | Low | Uploads were stored exactly as sent, so a phone photo's EXIF GPS position, device and time reached every member who could see it. `ImageSanitizer` now keeps only the sections that draw the image (copied byte for byte, never re-encoded) and drops EXIF, XMP, IPTC, comments, text chunks, unknown sections and anything after the image's end, which is where polyglot payloads and phones' extra images usually sit. A sideways photo keeps a new EXIF block with only its orientation. A file whose structure doesn't parse is refused with 415. The storage path is no longer a caller's string: `ImageKind` picks the folder and the owner's ID the subfolder, and the database stores keys, not client links. **Remaining:** data hidden inside a kept section, such as an ICC colour profile or the image data itself, would need re-encoding to remove. |
-| R7 | Invite code echoed in join errors | Low | `join()` error messages include the code that was sent. |
-| R8 | Concurrent invite activation | Low | Two simultaneous `activate` calls can collide on the unique constraint and return 500. |
+| R7 | Invite code echoed in join errors: **fixed in #187** | Low | An unknown or expired code no longer appears in the error. |
+| R8 | Concurrent invite activation: **fixed in #188** | Low | Activation locks the group before reading its active invite, so simultaneous calls return the same link. |
 | R9 | No CORS configuration: **fixed** | Low | No CORS configuration existed, so browsers blocked cross-origin calls by default. This was safe, but a browser frontend on another origin needed explicit CORS rules. The origins in `CORS_ALLOWED_ORIGINS` (comma-separated, `FRONTEND_URL` by default) may now call the API with the methods and headers it uses, without credentials; other origins are refused. |
-| R10 | Missing `email` claim, or a verified email change colliding with another user | Low | Both return 500 instead of a 4xx. The missing claim was confirmed again in the second review: the exception escapes the security filter. |
-| R11 | Unused WebSocket starter | Low | `spring-boot-starter-websocket` is on the classpath with no endpoints; it's unnecessary attack surface and could be removed. |
+| R10 | Missing `email` claim, or a verified email change colliding with another user: **fixed in #190** | Low | Both returned 500. A token without a usable email (missing, blank or with control characters) is now refused with 401 like any other bad token; an email change to an address another account has is skipped with a warning, so the person can still sign in. |
+| R11 | Unused WebSocket starter: **fixed in #193** | Low | Removed; live push (#57) adds it back together with its endpoints and their security. |
 | R12 | Invite codes in old backups | Low | V11 removes codes from the live audit log, not from backups taken before it. |
 | R13 | Dependency holds | Low | Kotlin stays on 2.3.x because ktlint 1.8.0 crashes on 2.4 and CodeQL's support lags; Dependabot ignores Kotlin minor and major updates. Revisit when both support 2.4. |
 | R14 | Expense input validation gaps: **fixed** | Low | Found by follow-up probing, not ZAP. An equal split accepted the same participant twice; `amount` had no upper limit (the maximum 64-bit value was accepted); `notes` had no length limit; and dates as old as `0001-01-01` were accepted. These affected only the caller's own group's data. Each participant is now allowed once (with a unique index behind it), amounts and shares are capped at 10^12 minor units, notes at 1,000 characters, and dates at 5 years back. |
-| R15 | A `sort` value with a stray `%` returns 500: #177 | Low | Second review. Spring Data URL-decodes `sort` and throws on an invalid escape, on every paged endpoint. No detail leaks. |
-| R16 | A malformed multipart upload returns 500: #178 | Low | Second review. A body cut short, or with no boundary, on the avatar, receipt and payer-proof uploads. Bad images (415) and oversized files (413) are already handled. |
+| R15 | A `sort` value with a stray `%` returned 500: **fixed in #177** | Low | Second review. Spring Data URL-decodes `sort` a second time and threw on an invalid escape, on every paged endpoint; the second decoding also let an encoded value such as `%61mount` through as `amount`. A `sort` value holding a `%` is now refused with 400 `INVALID_SORT` before any list reads it. |
+| R16 | A malformed multipart upload returned 500: **fixed in #178** | Low | Second review. A body cut short, or with no boundary, on the avatar, receipt and payer-proof uploads. It is now a 400 `INVALID_UPLOAD`, logged as a client error; an upload over the size limit is still a 413. |
 | R17 | Base image packages not kept up to date: **fixed in #179** | Medium | Second review. OSV-Scanner found 32 vulnerable Ubuntu binary packages (16 source packages) in `eclipse-temurin:25-jre-noble`, six with fixes already released (glibc, expat, perl, shadow, dpkg), and Dependabot didn't watch the Dockerfile. The base images are now pinned by digest and Dependabot proposes new ones; the runtime stage applies Ubuntu's released fixes at build time; and a container scan (Trivy, OS packages, every pull request and weekly) fails on high or critical vulnerabilities that have a fix. Its first run, on the image as it was, failed on CVE-2026-150246 in shadow; with the fix it passes. Vulnerabilities Ubuntu hasn't fixed yet are listed but don't fail it. No vulnerability in the application's libraries. |
-| R18 | One-line fields accept control characters: #180 | Low | Second review. Titles and names can hold line breaks. Not exploitable today: HTML is escaped, the mail library folds line breaks out of subjects, and production logs are JSON. |
+| R18 | One-line fields accepted control characters: **fixed in #180** | Low | Second review. Titles and names could hold line breaks; not exploitable for email headers, since the mail library folds them, but a NUL from the sign-in token's name made account creation fail with 500, as Postgres can't store it. One-line values now refuse every control character (`@SingleLine`), text meant to span lines keeps only line breaks and tabs (`@NoControlCharacters`), and a token's name has its control characters turned into spaces. |

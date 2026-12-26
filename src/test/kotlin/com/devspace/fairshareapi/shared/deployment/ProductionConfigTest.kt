@@ -49,6 +49,11 @@ class ProductionConfigTest {
     }
 
     @Test
+    fun `tokens must name the API as their audience`() {
+        assertThat(effective("spring.security.oauth2.resourceserver.jwt.audiences")).isEqualTo("\${KEYCLOAK_AUDIENCE:fairshare-api}")
+    }
+
+    @Test
     fun `prod logs JSON and shuts down gracefully`() {
         assertThat(prod.getProperty("logging.structured.format.console")).isEqualTo("ecs")
         assertThat(effective("server.shutdown")).isEqualTo("graceful")

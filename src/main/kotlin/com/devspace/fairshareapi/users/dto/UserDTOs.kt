@@ -1,5 +1,6 @@
 package com.devspace.fairshareapi.users.dto
 
+import com.devspace.fairshareapi.shared.validation.SingleLine
 import com.devspace.fairshareapi.users.domain.User
 import jakarta.validation.constraints.Size
 import java.time.Instant
@@ -42,6 +43,7 @@ data class UserSummaryDTO(
 }
 
 data class UpdateAccountRequest(
+    @field:SingleLine
     @field:Size(min = 3, max = 60)
     val displayName: String?,
     @field:Size(min = 3, max = 3)

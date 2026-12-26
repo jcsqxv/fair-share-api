@@ -7,6 +7,8 @@ import com.devspace.fairshareapi.groups.domain.MemberRole
 import com.devspace.fairshareapi.groups.domain.MemberStatus
 import com.devspace.fairshareapi.shared.openapi.MINOR_UNITS
 import com.devspace.fairshareapi.shared.storage.ImageUrls
+import com.devspace.fairshareapi.shared.validation.NoControlCharacters
+import com.devspace.fairshareapi.shared.validation.SingleLine
 import com.devspace.fairshareapi.users.dto.UserSummaryDTO
 import io.swagger.v3.oas.annotations.media.Schema
 import jakarta.validation.constraints.Future
@@ -86,8 +88,10 @@ fun GroupMember.toDTO(imageUrls: ImageUrls) =
 
 data class CreateGroupRequest(
     @field:NotBlank(message = "Group name is required.")
+    @field:SingleLine
     @field:Size(min = 1, max = 80, message = "Group name must be between 1 and 80 characters.")
     val name: String,
+    @field:NoControlCharacters
     @field:Size(max = 300, message = "Description cannot exceed 300 characters.")
     val description: String?,
     @field:NotBlank(message = "Currency is required.")
@@ -98,8 +102,10 @@ data class CreateGroupRequest(
 )
 
 data class UpdateGroupRequest(
+    @field:SingleLine
     @field:Size(min = 1, max = 80, message = "Group name must be between 1 and 80 characters.")
     val name: String?,
+    @field:NoControlCharacters
     @field:Size(max = 300, message = "Description cannot exceed 300 characters.")
     val description: String?,
     @field:Future(message = "End date must be in the future.")

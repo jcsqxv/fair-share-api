@@ -25,7 +25,7 @@ import kotlin.random.Random
         "app.rate-limit.join-per-hour=10",
     ],
 )
-class RateLimitIntegrationTest : ApiSecurityTestBase() {
+open class RateLimitIntegrationTest : ApiSecurityTestBase() {
     private val ip = "10.${Random.nextInt(256)}.${Random.nextInt(256)}.${Random.nextInt(1, 255)}"
 
     @Test
