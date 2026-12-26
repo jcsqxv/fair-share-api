@@ -1,35 +1,37 @@
 # FairShare API
 
+[![CI](https://github.com/jcsqxv/fair-share-api/actions/workflows/ci.yml/badge.svg?branch=develop)](https://github.com/jcsqxv/fair-share-api/actions/workflows/ci.yml)
+[![Security](https://github.com/jcsqxv/fair-share-api/actions/workflows/security.yml/badge.svg?branch=develop)](https://github.com/jcsqxv/fair-share-api/actions/workflows/security.yml)
+![Kotlin 2.3](https://img.shields.io/badge/Kotlin-2.3-7F52FF?logo=kotlin&logoColor=white)
+![Spring Boot 4.2](https://img.shields.io/badge/Spring%20Boot-4.2-6DB33F?logo=springboot&logoColor=white)
+![Java 25](https://img.shields.io/badge/Java-25-ED8B00)
+
 > Kotlin / Spring Boot backend for sharing expenses in small groups: multi-currency expenses, balances, debt simplification, settlements with proof, and notifications by app and email.
 
----
+**Status:** the API is complete for a first client and has not been released yet. The `develop` branch holds the current work.
 
-## Table of Contents
+## Table of contents
 
 - [Overview](#overview)
-- [Key Features](#key-features)
-- [Architecture & Design Patterns](#architecture--design-patterns)
-- [Tech Stack](#tech-stack)
-- [Project Structure](#project-structure)
-- [Domain Modules & API Overview](#domain-modules--api-overview)
-- [Configuration & Environment Variables](#configuration--environment-variables)
-- [Security Controls](#security-controls)
-- [Database Migrations](#database-migrations)
-- [Development Workflow](#development-workflow)
-- [Quick Start & Verification](#quick-start--verification)
+- [Features](#features)
+- [Getting started](#getting-started)
+- [API overview](#api-overview)
+- [Configuration](#configuration)
+- [Architecture](#architecture)
+- [Tech stack](#tech-stack)
+- [Project structure](#project-structure)
+- [Database migrations](#database-migrations)
+- [Testing](#testing)
+- [Security](#security)
+- [Contributing](#contributing)
+- [Roadmap](#roadmap)
 - [License](#license)
-
----
 
 ## Overview
 
 **FairShare API** is for small, trusted groups (households, trips, dinner circles) to split expenses, track who owes whom, and confirm when debts are paid. The money itself changes hands outside the app; the API keeps the balances, suggests the fewest payments to settle a group, and keeps an audit trail.
 
-The API is complete for a first client. The only planned feature left is real-time push over WebSocket ([#57](https://github.com/jcsqxv/fair-share-api/issues/57)); until then, clients poll the notification endpoints.
-
----
-
-## Key Features
+## Features
 
 - **Sign-in through Keycloak**: OIDC tokens; the local account is created or linked by verified email on the first call.
 - **Groups**: `ADMIN` and `MEMBER` roles, archive and reactivate, invite links with four expiry presets, and optional admin approval of joins.
@@ -42,131 +44,47 @@ The API is complete for a first client. The only planned feature left is real-ti
 - **Account deletion**: once the person has settled up everywhere, the account is anonymised and its old tokens stop working. Expenses, settlements and the notifications others received then show them as "Deleted user".
 - **Protection**: per-address and per-user rate limits, CORS for the web client, upload checks, and an OpenAPI description in development.
 
-Not built: `PERCENTAGE` and `SHARES` split types (no issue open), and WebSocket push (#57).
+## Getting started
 
----
+### Prerequisites
 
-## Architecture & Design Patterns
+- **Java 25**
+- **Docker**, for the local stack and the tests
+- `curl` and `jq`, for the manual walkthrough
 
-### 1. Feature-Based Modular Monolith
-The code is organised by feature (`users`, `groups`, `expenses`, `settlements`, `notifications`, `currencies`, `audit`, `shared`) rather than by layer. Each feature keeps its own controllers, services, repositories and DTOs.
+### Run from source
 
-```
-com.devspace.fairshareapi
-├── audit
-├── currencies
-├── expenses        # with balances/ and recurring/
-├── groups
-├── notifications
-├── settlements
-├── shared
-└── users
+```bash
+# Postgres, Keycloak, LocalStack S3 and Mailpit, on 127.0.0.1 only
+docker compose up -d --wait
+
+# The API on http://localhost:8086
+SPRING_PROFILES_ACTIVE=dev S3_ENDPOINT=http://localhost:4566 EMAIL_PROVIDER=smtp ./gradlew bootRun
 ```
 
-### 2. Primary Key Strategy (UUID v7)
-Entities use time-ordered **UUID v7** (`UUIDv7.kt`) primary keys, which keep PostgreSQL's B-tree indexes compact compared with random UUID v4 while staying globally unique.
+- Swagger UI: <http://localhost:8086/swagger-ui/index.html>
+- Emails: Mailpit at <http://localhost:8025>
+- Keycloak admin console: <http://localhost:8080> (`admin` / `admin`)
 
-### 3. Security & OAuth2 JWT Synchronization
-- Built on **Spring Security OAuth2 Resource Server**.
-- `InternalJwtAuthenticationConverter` syncs the token's claims into the local `User` and `ExternalIdentity` on every request.
-- Every endpoint needs a bearer token except the health probes, the email unsubscribe link, and the API description where it is switched on. The signature, expiry and issuer are checked against the configured Keycloak realm, and a token without a subject (`sub`) is rejected.
-- Unknown identities are linked to an existing account by email, or provisioned, only when the token carries `email_verified: true`; otherwise the request gets `401`. See [Keycloak Realm Requirements](#keycloak-realm-requirements).
-- `401` means the token is missing or was rejected. `403` means the user is signed in but not allowed to do this, for example because they aren't a member of the group.
-- Sessions are stateless and the token is read only from the `Authorization` header, so CSRF protection is off. It must be turned back on if authentication ever moves to cookies.
-- Known gap: the token's audience (`aud`) is not checked, so a token issued to another client in the same realm is accepted.
+### Run with Docker
 
-See [Security Controls](#security-controls) for the full list.
-
-### 4. Storage Abstraction
-`StorageService` stores images through **AWS SDK v2 (S3)** and works with LocalStack locally and in tests. The database keeps each image's storage key, never a link, under a folder chosen by the kind of image: `avatars/`, `receipts/`, `payment-proofs/` and `settlement-proofs/`. Responses carry a presigned link made fresh for each response, valid for an hour. `ImageUploads` uploads before the database transaction and deletes the old file only after the new key is saved, or the new file if the save fails.
-
-### 5. Input Sanitization & SQL Defense
-Paging and sorting go through `PageableSanitizer`, which caps the page size and accepts only an allow-list of sort fields per endpoint. Any other field, or a sort value holding a `%`, gets `400` with code `INVALID_SORT`. Query values are always bound as parameters.
-
-Text people type is shown to others, in the app and in emails. One-line values (titles, categories, group and display names, payment references) refuse every control character, line breaks included (`@SingleLine`); notes, descriptions and dispute reasons keep line breaks and tabs but refuse other control characters (`@NoControlCharacters`). A name from the sign-in token has its control characters turned into spaces.
-
-### 6. Scheduled Jobs, Locking & Caching
-- **ShedLock** makes each job run on one instance at a time, using a JDBC lock table. The jobs: recurring expenses (daily), the email outbox (every minute), balance reminders (weekly), expired idempotency keys (hourly), and audit log partitions (at startup and monthly).
-- **Outbox**: emails are written to `email_outbox` in the same transaction as the change, then sent by the job with retries (1, 2, 4, 8 and 16 minutes). A failed send never undoes the change.
-- **Caffeine** caches exchange rates and the supported currency list.
-
-### 7. Unified Error Handling
-`GlobalExceptionHandler` turns every error into the same JSON shape, `{"error": {"code", "message", "details"}}`, with field-level `details` for validation errors. Errors Spring raises before a controller runs keep their 4xx status: a body that can't be read is a 400 `VALIDATION_ERROR` naming the field (for example `splits[1].amount`), and an unknown path, wrong method or wrong content type is a 404 `NOT_FOUND`, 405 `METHOD_NOT_ALLOWED` or 415 `UNSUPPORTED_MEDIA_TYPE`. Responses never include parser messages, and client errors are logged as warnings.
-
-### 8. Invite Links
-Group invites follow a Discord-style model:
-- **Four duration presets** (`InviteCodeDuration`): `SIX_HOURS`, `ONE_DAY`, `SEVEN_DAYS`, `THIRTY_DAYS`.
-- **At most one active invite per `(groupId, duration)`**, enforced by a partial unique index (`WHERE active = true`). Each preset is switched on or off independently.
-- **Codes** are 22-character base64url strings (16 random bytes from `SecureRandom`), stored in plaintext so they can be displayed and shared. The shareable URL is `{FRONTEND_URL}/join/{code}`.
-- **Activating** a preset returns the existing live invite if there is one; otherwise it creates a new invite with a new code. **Deactivating** permanently revokes the invite (`active = false`); re-activating always issues a new code. Revoked and expired records are kept for the audit trail.
-- **Listing** returns only live invites (active and unexpired), at most one per preset, shortest first. A preset missing from the list has no working link.
-- **No usage cap.** `useCount` is tracked for display only. `effectivelyActive` in responses is `active && expiresAt > now`.
-- Only group `ADMIN`s can list, activate or deactivate invites. Joining requires an active, unexpired invite and an `ACTIVE` group.
-- **Join approval**: with the group's `joinApprovalRequired` on, joining answers `202` with a pending request for an admin to approve or reject. Someone an admin removed always needs approval to come back; someone who left can rejoin like anyone else. The person who asked sees their requests under `GET /account/join-requests` and can withdraw a pending one (`CANCELLED`), then ask again.
-
----
-
-## Tech Stack
-
-| Layer | Technology | Version / Details |
-| --- | --- | --- |
-| **Language** | Kotlin | `2.3.21` |
-| **Framework** | Spring Boot | `4.2.1` |
-| **Java Toolchain** | OpenJDK / Java | `25` |
-| **Database** | PostgreSQL | 16 (15+ works) |
-| **Migrations** | Flyway | Versioned SQL scripts (`db/migration`) |
-| **Security** | Spring Security OAuth2 | Keycloak / OIDC Resource Server |
-| **Storage & Email** | AWS SDK v2 | `2.61.4`: S3 (LocalStack compatible) and SES v2 |
-| **Rate Limiting** | Bucket4j | `8.23.0`, in memory or in Postgres |
-| **API Description** | springdoc-openapi | `3.3.0`, with Swagger UI in development |
-| **Caching** | Caffeine | Managed by Spring Boot |
-| **Distributed Lock** | ShedLock | `6.6.1` (JDBC template provider) |
-| **Exchange Rates** | Frankfurter API | v2 |
-| **Linting & Format** | Ktlint | `1.8.0` (`org.jlleitschuh.gradle.ktlint` `15.0.1`) |
-| **Testing** | JUnit 5, Mockito Kotlin `6.4.0`, Testcontainers, GreenMail | PostgreSQL & LocalStack containers |
-| **Container** | Docker | Eclipse Temurin 25 JRE image, pinned by digest, with Ubuntu's security fixes applied at build time; runs as a non-root user |
-
----
-
-## Project Structure
-
-```
-fair-share-api/
-├── build.gradle.kts
-├── Dockerfile                      # Production image
-├── compose.yaml                    # Local stack: Postgres, Keycloak, LocalStack, Mailpit
-├── docker/                         # Keycloak dev realm, LocalStack bucket script
-├── docs/
-│   ├── api/openapi.json            # Committed API description, checked by a test
-│   ├── DEPLOYMENT.md               # Running the stack and the image
-│   ├── MANUAL_TESTING.md           # Walkthrough of the API by hand
-│   ├── SECURITY_REVIEW.md
-│   └── security/ZAP_SCAN.md
-├── postman/                        # Postman collection and environment for the Docker stack
-└── src/
-    ├── main/
-    │   ├── kotlin/com/devspace/fairshareapi/
-    │   │   ├── audit/              # Audit log, group audit endpoint, partition job
-    │   │   ├── currencies/         # Supported currencies, exchange rates and cache
-    │   │   ├── expenses/           # Expenses, receipts, payer proof
-    │   │   │   ├── balances/       # Balances, debt simplification, reminder job
-    │   │   │   └── recurring/      # Recurring expenses and their daily job
-    │   │   ├── groups/             # Groups, members, invites, join requests
-    │   │   ├── notifications/      # In-app notifications, email outbox, senders, unsubscribe
-    │   │   ├── settlements/        # Settlements and their proof
-    │   │   ├── shared/             # Config, errors, idempotency, OpenAPI, rate limits, security, storage
-    │   │   └── users/              # Account, identity sync, account deletion
-    │   └── resources/
-    │       ├── application.properties
-    │       ├── application-dev.properties
-    │       ├── application-prod.properties
-    │       └── db/migration/       # Flyway SQL migrations
-    └── test/                       # Unit and containerised integration tests
+```bash
+# The whole stack, with the API built from the Dockerfile and run with the prod profile
+docker compose --profile app up -d --build --wait
 ```
 
----
+The API is then on <http://localhost:8186/api/v1>. [Running FairShare with Docker](docs/DEPLOYMENT.md) covers the image, its settings and production use.
 
-## Domain Modules & API Overview
+### Test users
+
+The imported Keycloak realm has three verified users, `dev`, `alex` and `sam`, all with the password `dev-password`. An account is created on a person's first API call. A token for local use:
+
+```bash
+curl -s http://localhost:8080/realms/fairshare-dev/protocol/openid-connect/token \
+  -d grant_type=password -d client_id=fairshare-api -d username=dev -d password=dev-password | jq -r .access_token
+```
+
+## API overview
 
 All paths start with `/api/v1`. Money is always an integer in the currency's minor units: GHS 2375.79 is `237579`, JPY 1500 is `1500`. Lists are paged (`page`, `size`) with a fixed or allow-listed order. The full request and response shapes are in [`docs/api/openapi.json`](docs/api/openapi.json), or in Swagger UI when running with the `dev` profile.
 
@@ -174,7 +92,7 @@ All paths start with `/api/v1`. Money is always an integer in the currency's min
 | --- | --- | --- |
 | **Account** | `GET`, `PATCH`, `DELETE /account`; `POST`, `DELETE /account/avatar`; `GET /account/join-requests`; `POST /account/join-requests/{requestId}/cancel` | Read and change the signed-in user's name, default currency and email preferences (`activityEmails`, `reminderEmails`). Upload or remove a profile picture (JPEG, PNG or WebP, up to 5 MB); without one, the sign-in provider's picture is shown. List your own requests to join groups, of every status, and withdraw one still pending. `DELETE` deletes the account (`204`), or answers `400 ACCOUNT_DELETION_BLOCKED` listing each group where money is still owed, a settlement is pending, or the person is the only admin. |
 | **Groups** | `GET`, `POST /groups`; `GET`, `PATCH /groups/{id}`; `POST /groups/{id}/archive`, `/reactivate`, `/leave`; `GET /groups/{id}/members`; `PATCH /groups/{id}/members/{userId}/role`; `DELETE /groups/{id}/members/{userId}` | Create groups, list your groups with your balance in each, rename them or turn join approval on, archive and reactivate them, change roles and remove members (admins), and leave. Leaving or being removed is refused while the person has a balance (`UNSETTLED_BALANCE`) or a pending settlement (`PENDING_SETTLEMENTS`). |
-| **Invites & joining** | `GET /groups/{id}/invites`; `POST /groups/{id}/invites/activate`, `/deactivate`; `POST /groups/join`; `GET /groups/{id}/join-requests`; `POST /groups/{id}/join-requests/{requestId}/approve`, `/reject` | See [Invite Links](#8-invite-links). Joining answers `200` with the group, or `202` with a pending request. |
+| **Invites & joining** | `GET /groups/{id}/invites`; `POST /groups/{id}/invites/activate`, `/deactivate`; `POST /groups/join`; `GET /groups/{id}/join-requests`; `POST /groups/{id}/join-requests/{requestId}/approve`, `/reject` | See [Invite links](#8-invite-links). Joining answers `200` with the group, or `202` with a pending request. |
 | **Expenses** | `GET`, `POST /groups/{id}/expenses`; `GET`, `PUT`, `DELETE /groups/{id}/expenses/{expenseId}`; `POST`, `DELETE …/{expenseId}/receipt`; `POST`, `DELETE …/{expenseId}/payers/{userId}/proof` | Add, list (filter by category, payer and date), view, replace and soft-delete expenses. Each needs `payers` (amounts must add up) or `eachPaidOwnShare: true`. An expense in another currency is converted once at the market rate for its date, and both amounts are kept. `POST` accepts an `Idempotency-Key` header (UUID): a retry returns the first `201` with `Idempotent-Replayed: true`; the same key with another body gets `422 IDEMPOTENCY_KEY_REUSED`. Editing or deleting is refused if it would change the balance of someone who has left. Limits: 10^12 minor units per amount, notes up to 1,000 characters, dates from 5 years ago to tomorrow (UTC). |
 | **Recurring expenses** | `GET`, `POST /groups/{id}/recurring-expenses`; `GET`, `PUT …/{recurringId}`; `POST …/{recurringId}/pause`, `/resume`, `/end` | `WEEKLY` (on the start date's weekday) or `MONTHLY` (day 1–28). Its creator or an admin manages it. A daily job adds each due expense as the creator, at that date's rate. |
 | **Balances** | `GET /groups/{id}/balances`; `GET /groups/{id}/balances/{userId}` | The group summary: your totals owed and owing, the raw pairwise balances, and the simplified payment plan. The second gives the balance between you and one other person: positive means you owe them. |
@@ -184,9 +102,13 @@ All paths start with `/api/v1`. Money is always an integer in the currency's min
 | **Audit** | `GET /groups/{id}/audit-logs` | The group's change history for its admins, filtered by resource type. IP addresses are never returned. |
 | **Currencies** | `GET /currencies/supported` | The currencies an expense or group can use. |
 
----
+More ways in:
 
-## Configuration & Environment Variables
+- [`docs/api/openapi.json`](docs/api/openapi.json): the committed API description, kept current by a test.
+- [Postman collection](postman/README.md): every endpoint, documented, with example responses; it runs as one story against the Docker stack.
+- [Testing by hand](docs/MANUAL_TESTING.md): three test users through a shared flat, with the expected result of each step.
+
+## Configuration
 
 Settings come from environment variables or `application.properties`. The `prod` profile has no defaults for the [required values](docs/DEPLOYMENT.md#required) and stops at startup if one is missing; the defaults below are for local development.
 
@@ -228,14 +150,15 @@ Settings come from environment variables or `application.properties`. The `prod`
 | `AUDIT_PARTITIONS_CRON` | `app.scheduler.audit-partitions.cron` | `0 0 3 1 * *` | Creates audit log partitions three years ahead (monthly, and at startup) |
 | `RATE_LIMIT_CLEANUP_CRON` | `app.scheduler.rate-limit-cleanup.cron` | `0 */10 * * * *` | Removes shared rate limit buckets that are full again (every 10 minutes; only with `RATE_LIMIT_STORE=postgres`) |
 
-### Keycloak Realm Requirements
+### Keycloak realm requirements
 
 The API links a Keycloak identity to an existing account by email, or creates
 a new account, only when the access token carries `email_verified: true`. A
 token for an unknown identity with a missing or false `email_verified` claim
 gets `401`. An already-linked identity can still sign in with an unverified
-email, but the stored email is not changed. The token must also contain an
-`email` claim.
+email, but the stored email is not changed. A token without a usable `email`
+claim gets `401`. A verified email change to an address another account
+already has is skipped, and the account keeps its email.
 
 For local development the API expects the realm `fairshare-dev` at
 `http://localhost:8080/realms/fairshare-dev`; set `KEYCLOAK_ISSUER_URI` to use
@@ -260,58 +183,118 @@ users (see [Testing by hand](docs/MANUAL_TESTING.md)).
   address arrive verified without extra settings.
 - Keep **Direct access grants** off on a real realm's client. The local
   realm turns it on so test tokens can be fetched with `curl`.
-- Recommended hardening, not enforced yet: add an audience mapper for the API
-  in Keycloak, then set
-  `spring.security.oauth2.resourceserver.jwt.audiences`. Add the mapper first,
-  or the API will reject every token.
 - Deleting a FairShare account leaves the Keycloak account in place; the API
   refuses that identity's older tokens and creates a fresh, empty account if
   the person signs in again later.
 
----
+## Architecture
 
-## Security Controls
+### 1. Feature-based modular monolith
+The code is organised by feature (`users`, `groups`, `expenses`, `settlements`, `notifications`, `currencies`, `audit`, `shared`) rather than by layer. Each feature keeps its own controllers, services, repositories and DTOs.
 
-| Control | What it does | Where |
+### 2. Primary keys (UUID v7)
+Entities use time-ordered **UUID v7** (`UUIDv7.kt`) primary keys, which keep PostgreSQL's B-tree indexes compact compared with random UUID v4 while staying globally unique.
+
+### 3. Security and token sync
+- Built on **Spring Security OAuth2 Resource Server**.
+- `InternalJwtAuthenticationConverter` syncs the token's claims into the local `User` and `ExternalIdentity` on every request.
+- Every endpoint needs a bearer token except the health probes, the email unsubscribe link, and the API description where it is switched on. The signature, expiry, issuer and audience (`aud` must include `fairshare-api`) are checked against the configured Keycloak realm, and a token without a subject (`sub`) or a usable email is rejected.
+- Unknown identities are linked to an existing account by email, or provisioned, only when the token carries `email_verified: true`; otherwise the request gets `401`. See [Keycloak realm requirements](#keycloak-realm-requirements).
+- `401` means the token is missing or was rejected. `403` means the user is signed in but not allowed to do this, for example because they aren't a member of the group.
+- Sessions are stateless and the token is read only from the `Authorization` header, so CSRF protection is off. It must be turned back on if authentication ever moves to cookies.
+
+See [Security](#security) for the full list.
+
+### 4. Storage
+`StorageService` stores images through **AWS SDK v2 (S3)** and works with LocalStack locally and in tests. The database keeps each image's storage key, never a link, under a folder chosen by the kind of image: `avatars/`, `receipts/`, `payment-proofs/` and `settlement-proofs/`. Responses carry a presigned link made fresh for each response, valid for an hour. `ImageUploads` uploads before the database transaction and deletes the old file only after the new key is saved, or the new file if the save fails.
+
+### 5. Input checks and SQL safety
+Paging and sorting go through `PageableSanitizer`, which caps the page size and accepts only an allow-list of sort fields per endpoint. Any other field, or a sort value holding a `%`, gets `400` with code `INVALID_SORT`. Query values are always bound as parameters.
+
+Text people type is shown to others, in the app and in emails. One-line values (titles, categories, group and display names, payment references) refuse every control character, line breaks included (`@SingleLine`); notes, descriptions and dispute reasons keep line breaks and tabs but refuse other control characters (`@NoControlCharacters`). A name from the sign-in token has its control characters turned into spaces.
+
+### 6. Scheduled jobs, locking and caching
+- **ShedLock** makes each job run on one instance at a time, using a JDBC lock table. The jobs: recurring expenses (daily), the email outbox (every minute), balance reminders (weekly), expired idempotency keys (hourly), audit log partitions (at startup and monthly), and shared rate limit buckets (every 10 minutes, with `RATE_LIMIT_STORE=postgres`).
+- **Outbox**: emails are written to `email_outbox` in the same transaction as the change, then sent by the job with retries (1, 2, 4, 8 and 16 minutes). A failed send never undoes the change.
+- **Caffeine** caches exchange rates and the supported currency list.
+
+### 7. Error handling
+`GlobalExceptionHandler` turns every error into the same JSON shape, `{"error": {"code", "message", "details"}}`, with field-level `details` for validation errors. Errors Spring raises before a controller runs keep their 4xx status: a body that can't be read is a 400 `VALIDATION_ERROR` naming the field (for example `splits[1].amount`), and an unknown path, wrong method or wrong content type is a 404 `NOT_FOUND`, 405 `METHOD_NOT_ALLOWED` or 415 `UNSUPPORTED_MEDIA_TYPE`. Responses never include parser messages, and client errors are logged as warnings.
+
+### 8. Invite links
+Group invites follow a Discord-style model:
+- **Four duration presets** (`InviteCodeDuration`): `SIX_HOURS`, `ONE_DAY`, `SEVEN_DAYS`, `THIRTY_DAYS`.
+- **At most one active invite per `(groupId, duration)`**, enforced by a partial unique index (`WHERE active = true`). Each preset is switched on or off independently.
+- **Codes** are 22-character base64url strings (16 random bytes from `SecureRandom`), stored in plaintext so they can be displayed and shared. The shareable URL is `{FRONTEND_URL}/join/{code}`.
+- **Activating** a preset returns the existing live invite if there is one; otherwise it creates a new invite with a new code. **Deactivating** permanently revokes the invite (`active = false`); re-activating always issues a new code. Revoked and expired records are kept for the audit trail.
+- **Listing** returns only live invites (active and unexpired), at most one per preset, shortest first. A preset missing from the list has no working link.
+- **No usage cap.** `useCount` is tracked for display only. `effectivelyActive` in responses is `active && expiresAt > now`.
+- Only group `ADMIN`s can list, activate or deactivate invites. Joining requires an active, unexpired invite and an `ACTIVE` group.
+- **Join approval**: with the group's `joinApprovalRequired` on, joining answers `202` with a pending request for an admin to approve or reject. Someone an admin removed always needs approval to come back; someone who left can rejoin like anyone else. The person who asked sees their requests under `GET /account/join-requests` and can withdraw a pending one (`CANCELLED`), then ask again.
+
+## Tech stack
+
+| Layer | Technology | Version / Details |
 | --- | --- | --- |
-| Token validation | Checks signature, expiry, issuer and subject; failures get `401` | `SecurityConfig`, `IdentitySyncService` |
-| Verified email linking | Stops someone from taking over an account by registering its email address | `IdentitySyncService` |
-| Deleted accounts | Tokens issued before an account was deleted are refused; only a hash of the identity is kept | `DeletedIdentities` |
-| Group access | Group data is limited to active members, and managing the group, its members, invites and audit log to admins; other requests are refused, normally with `403` | `GroupService`, `GroupInviteService`, `ExpenseService`, `SettlementService` |
-| Upload checks | 5 MB limit; JPEG, PNG or WebP, detected from the file's content rather than the client's claim; metadata such as the GPS position removed without re-encoding, and damaged files refused; stored under a folder the server picks, and shown only through short-lived presigned links | `StorageService`, `ImageSanitizer`, `ImageUrls` |
-| Invite codes | Random 128-bit codes that expire and can be revoked, and are kept out of the audit log | `GroupInviteService` |
-| Rate limits | 300 requests a minute per address, 120 per user, 10 join attempts an hour; then `429 RATE_LIMITED` with `Retry-After`. Counts are kept in memory, or in Postgres to share them between instances (`RATE_LIMIT_STORE=postgres`) | `RateLimiter`, `RateLimitFilters` |
-| Client address | `X-Forwarded-For` is believed only from trusted proxies, so the rate limit and the audit log can't be fooled | `TRUSTED_PROXIES` |
-| CORS | Only the configured web origins may call the API from a browser, without cookies | `SecurityConfig` |
-| Sort allow-list | Rejects unknown sort fields with `400` | `PageableSanitizer` |
-| Email links | Unsubscribe tokens are signed with HMAC-SHA256 and say which kind of email they turn off | `UnsubscribeTokens` |
-| API description | `/v3/api-docs` and Swagger UI exist only with the `dev` profile, without a token there; in other profiles they don't exist (`401` without a token, `404` with one) | `application-dev.properties` |
-| Actuator | Only health is exposed, with no details; liveness and readiness probes are public | `application.properties` |
+| **Language** | Kotlin | `2.3.21` |
+| **Framework** | Spring Boot | `4.2.1` |
+| **Java Toolchain** | OpenJDK / Java | `25` |
+| **Database** | PostgreSQL | 16 (15+ works) |
+| **Migrations** | Flyway | Versioned SQL scripts (`db/migration`) |
+| **Security** | Spring Security OAuth2 | Keycloak / OIDC Resource Server |
+| **Storage & Email** | AWS SDK v2 | `2.61.6`: S3 (LocalStack compatible) and SES v2 |
+| **Rate Limiting** | Bucket4j | `8.23.0`, in memory or in Postgres |
+| **API Description** | springdoc-openapi | `3.3.0`, with Swagger UI in development |
+| **Caching** | Caffeine | Managed by Spring Boot |
+| **Distributed Lock** | ShedLock | `6.6.1` (JDBC template provider) |
+| **Exchange Rates** | Frankfurter API | v2 |
+| **Linting & Format** | Ktlint | `1.8.0` (`org.jlleitschuh.gradle.ktlint` `15.0.1`) |
+| **Testing** | JUnit 6, Mockito Kotlin `6.4.0`, Testcontainers, GreenMail | PostgreSQL & LocalStack containers |
+| **Container** | Docker | Eclipse Temurin 25 JRE image, pinned by digest, with Ubuntu's security fixes applied at build time; runs as a non-root user |
 
-Automated checks on GitHub:
+## Project structure
 
-- **CodeQL** analyzes the production Kotlin code, and **Gitleaks** and
-  **GitGuardian** scan for secrets, on every pull request; CodeQL and
-  Gitleaks also run weekly.
-- The **image** job builds the Docker image and checks that it runs as a
-  non-root user and stops at once when a required setting is missing.
-- The **container scan** builds the image without cache and runs **Trivy** on
-  its OS packages, on every pull request and weekly. It lists every known
-  vulnerability and fails on high or critical ones that already have a fix.
-- **Dependabot** proposes Gradle, GitHub Actions and Docker base image updates
-  weekly. Kotlin minor and major versions are upgraded by hand.
-- `develop` accepts changes only through pull requests with signed commits
-  and passing build, CodeQL, Gitleaks and GitGuardian checks.
+```
+fair-share-api/
+├── build.gradle.kts
+├── Dockerfile                      # Production image
+├── compose.yaml                    # Local stack: Postgres, Keycloak, LocalStack, Mailpit
+├── docker/                         # Keycloak dev realm, LocalStack bucket script
+├── docs/
+│   ├── api/openapi.json            # Committed API description, checked by a test
+│   ├── DEPLOYMENT.md               # Running the stack and the image
+│   ├── MANUAL_TESTING.md           # Walkthrough of the API by hand
+│   ├── SECURITY_REVIEW.md
+│   └── security/ZAP_SCAN.md
+├── postman/                        # Postman collection and environment for the Docker stack
+├── SECURITY.md                     # How to report a vulnerability
+└── src/
+    ├── main/
+    │   ├── kotlin/com/devspace/fairshareapi/
+    │   │   ├── audit/              # Audit log, group audit endpoint, partition job
+    │   │   ├── currencies/         # Supported currencies, exchange rates and cache
+    │   │   ├── expenses/           # Expenses, receipts, payer proof
+    │   │   │   ├── balances/       # Balances, debt simplification, reminder job
+    │   │   │   └── recurring/      # Recurring expenses and their daily job
+    │   │   ├── groups/             # Groups, members, invites, join requests
+    │   │   ├── notifications/      # In-app notifications, email outbox, senders, unsubscribe
+    │   │   ├── settlements/        # Settlements and their proof
+    │   │   ├── shared/             # Config, errors, idempotency, OpenAPI, rate limits, security, storage
+    │   │   └── users/              # Account, identity sync, account deletion
+    │   └── resources/
+    │       ├── application.properties
+    │       ├── application-dev.properties
+    │       ├── application-prod.properties
+    │       └── db/migration/       # Flyway SQL migrations
+    └── test/                       # Unit and containerised integration tests
+```
 
-The [security review](docs/SECURITY_REVIEW.md) lists what was tested, what was
-found and fixed, and the remaining risks. To scan a local instance with OWASP
-ZAP, follow the [ZAP guide](docs/security/ZAP_SCAN.md).
+## Database migrations
 
----
+The schema is versioned with Flyway (`src/main/resources/db/migration/`), and Hibernate only validates it. There are 32 migrations, `V1` to `V32`.
 
-## Database Migrations
-
-The schema is versioned with Flyway (`src/main/resources/db/migration/`), and Hibernate only validates it.
+<details>
+<summary>Every migration</summary>
 
 | Version | Migration Script | Scope / Target Schema |
 | --- | --- | --- |
@@ -348,62 +331,9 @@ The schema is versioned with Flyway (`src/main/resources/db/migration/`), and Hi
 | `V31` | `V31__join_request_cancelled.sql` | Lets a join request be withdrawn (`CANCELLED`) |
 | `V32` | `V32__rate_limit_buckets.sql` | Rate limit counts shared between instances |
 
----
+</details>
 
-## Development Workflow
-
-### Git Branching Model
-- `main`: Production release branch.
-- `develop`: Primary integration branch. All feature branches cut from and merged back to `develop`.
-- Branch naming convention:
-  - Feature: `feature/FS-xxx-short-description`
-  - Bugfix: `bugfix/FS-xxx-short-description`
-  - Refactor: `refactor/FS-xxx-short-description`
-- Commit messages follow [`.github/git-commit-instructions.md`](.github/git-commit-instructions.md).
-
-### Status
-
-Work is tracked as GitHub issues. Everything planned for the first release is built, except:
-
-| Issue | Scope | Status |
-| --- | --- | --- |
-| [#57](https://github.com/jcsqxv/fair-share-api/issues/57) | WebSocket (STOMP) push for notifications | Waiting for a client |
-| — | `PERCENTAGE` and `SHARES` split types | Not planned yet |
-| — | Shared rate-limit store for more than one instance | Not planned yet |
-
----
-
-## Quick Start & Verification
-
-### Prerequisites
-- **Java 25**
-- **Docker**, for the local stack and the tests
-- `curl` and `jq`, for the manual walkthrough
-
-### Local Build & Run
-
-```bash
-# Postgres, Keycloak, LocalStack S3 and Mailpit, on 127.0.0.1 only
-docker compose up -d --wait
-
-# The API on http://localhost:8086
-SPRING_PROFILES_ACTIVE=dev S3_ENDPOINT=http://localhost:4566 EMAIL_PROVIDER=smtp ./gradlew bootRun
-```
-
-- Swagger UI: <http://localhost:8086/swagger-ui/index.html>
-- Emails: Mailpit at <http://localhost:8025>
-- Keycloak admin console: <http://localhost:8080> (`admin` / `admin`)
-
-To run the production image instead, see [Running FairShare with Docker](docs/DEPLOYMENT.md).
-
-### Code Formatting & Linting
-
-```bash
-./gradlew ktlintCheck   # check
-./gradlew ktlintFormat  # fix
-```
-
-### Testing
+## Testing
 
 ```bash
 # Unit and integration tests against real Postgres and LocalStack containers (Docker must be running)
@@ -416,17 +346,84 @@ To run the production image instead, see [Running FairShare with Docker](docs/DE
 UPDATE_OPENAPI=true ./gradlew test --tests '*ApiDocsIntegrationTest'
 ```
 
-To check the API by hand, [Testing by hand](docs/MANUAL_TESTING.md) walks three test users through a shared flat: joining, expenses, balances, settlements, notifications, email and the limits, with the expected result of each step.
-
-The [Postman collection](postman/README.md) has every endpoint, documented, with an example response, and runs the same story against the Docker image. Sign-in is automatic. From the command line:
+To run the Postman collection against the Docker stack from the command line (sign-in is automatic):
 
 ```bash
 npx newman run postman/FairShare.postman_collection.json \
   -e postman/FairShare-Docker.postman_environment.json --working-dir postman
 ```
 
----
+### Code formatting and linting
+
+```bash
+./gradlew ktlintCheck   # check
+./gradlew ktlintFormat  # fix
+```
+
+## Security
+
+| Control | What it does | Where |
+| --- | --- | --- |
+| Token validation | Checks signature, expiry, issuer, audience, subject and email; failures get `401` | `SecurityConfig`, `IdentitySyncService` |
+| Verified email linking | Stops someone from taking over an account by registering its email address | `IdentitySyncService` |
+| Deleted accounts | Tokens issued before an account was deleted are refused; only a hash of the identity is kept | `DeletedIdentities` |
+| Group access | Group data is limited to active members, and managing the group, its members, invites and audit log to admins; other requests are refused, normally with `403` | `GroupService`, `GroupInviteService`, `ExpenseService`, `SettlementService` |
+| Upload checks | 5 MB limit; JPEG, PNG or WebP, detected from the file's content rather than the client's claim; metadata such as the GPS position removed without re-encoding, and damaged files refused; stored under a folder the server picks, and shown only through short-lived presigned links | `StorageService`, `ImageSanitizer`, `ImageUrls` |
+| Invite codes | Random 128-bit codes that expire and can be revoked, and are kept out of the audit log | `GroupInviteService` |
+| Rate limits | 300 requests a minute per address, 120 per user, 10 join attempts an hour; then `429 RATE_LIMITED` with `Retry-After`. Counts are kept in memory, or in Postgres to share them between instances (`RATE_LIMIT_STORE=postgres`) | `RateLimiter`, `RateLimitFilters` |
+| Client address | `X-Forwarded-For` is believed only from trusted proxies, so the rate limit and the audit log can't be fooled | `TRUSTED_PROXIES` |
+| CORS | Only the configured web origins may call the API from a browser, without cookies | `SecurityConfig` |
+| Sort allow-list | Rejects unknown sort fields, and any sort value holding a `%`, with `400 INVALID_SORT` | `PageableSanitizer`, `SortParameterGuard` |
+| Email links | Unsubscribe tokens are signed with HMAC-SHA256 and say which kind of email they turn off | `UnsubscribeTokens` |
+| API description | `/v3/api-docs` and Swagger UI exist only with the `dev` profile, without a token there; in other profiles they don't exist (`401` without a token, `404` with one) | `application-dev.properties` |
+| Actuator | Only health is exposed, with no details; liveness and readiness probes are public | `application.properties` |
+
+Automated checks on GitHub:
+
+- **CodeQL** analyzes the production Kotlin code, and **Gitleaks** and
+  **GitGuardian** scan for secrets, on every pull request; CodeQL and
+  Gitleaks also run weekly.
+- The **image** job builds the Docker image and checks that it runs as a
+  non-root user and stops at once when a required setting is missing.
+- The **container scan** builds the image without cache and runs **Trivy** on
+  its OS packages, on every pull request and weekly. It lists every known
+  vulnerability and fails on high or critical ones that already have a fix.
+- **Dependabot** proposes Gradle, GitHub Actions and Docker base image updates
+  weekly. Kotlin minor and major versions are upgraded by hand.
+- `develop` and `main` accept changes only through pull requests with signed
+  commits and passing build, CodeQL, Gitleaks and GitGuardian checks.
+
+The [security review](docs/SECURITY_REVIEW.md) lists what was tested, what was
+found and fixed, and the remaining risks. To report a vulnerability, see
+[SECURITY.md](SECURITY.md). To scan a local instance with OWASP
+ZAP, follow the [ZAP guide](docs/security/ZAP_SCAN.md).
+
+## Contributing
+
+Work is tracked as GitHub issues, and every change goes through a pull request into `develop`.
+
+- `main`: Production release branch.
+- `develop`: Primary integration branch. All feature branches cut from and merged back to `develop`.
+- Branch naming convention:
+  - Feature: `feature/FS-xxx-short-description`
+  - Bugfix: `bugfix/FS-xxx-short-description`
+  - Refactor: `refactor/FS-xxx-short-description`
+  - Housekeeping: `chore/short-description`
+- Commit messages follow [`.github/git-commit-instructions.md`](.github/git-commit-instructions.md).
+- One branch and pull request per issue; the pull request closes it.
+- Before pushing, run `./gradlew ktlintCheck test`. Fixes start with a test that fails without them.
+- Pull requests need signed commits and passing checks; see [Security](#security).
+
+## Roadmap
+
+Everything planned for the first release is built. Still open:
+
+| Issue | Scope | Status |
+| --- | --- | --- |
+| [#57](https://github.com/jcsqxv/fair-share-api/issues/57) | WebSocket (STOMP) push for notifications; clients poll until then | Waiting for a client |
+| — | `PERCENTAGE` and `SHARES` split types | Not planned yet |
+| — | Data export for an account | Open question |
 
 ## License
 
-Private — All Rights Reserved.
+Copyright © 2026 Jacobs Agyei. All rights reserved. No license is granted to use, copy, modify or distribute this code.
