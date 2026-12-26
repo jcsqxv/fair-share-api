@@ -267,6 +267,7 @@ fair-share-api/
 │   ├── SECURITY_REVIEW.md
 │   └── security/ZAP_SCAN.md
 ├── postman/                        # Postman collection and environment for the Docker stack
+├── SECURITY.md                     # How to report a vulnerability
 └── src/
     ├── main/
     │   ├── kotlin/com/devspace/fairshareapi/
