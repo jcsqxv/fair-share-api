@@ -32,6 +32,7 @@ import org.mockito.Mock
 import org.mockito.junit.jupiter.MockitoExtension
 import org.mockito.kotlin.any
 import org.mockito.kotlin.anyOrNull
+import org.mockito.kotlin.doThrow
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
@@ -40,7 +41,6 @@ import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 import java.time.Instant
 import java.time.temporal.ChronoUnit
-import java.util.Optional
 
 @ExtendWith(MockitoExtension::class)
 class GroupInviteServiceTest {
@@ -58,6 +58,9 @@ class GroupInviteServiceTest {
 
     @Mock
     private lateinit var userService: UserService
+
+    @Mock
+    private lateinit var groupService: GroupService
 
     private lateinit var service: GroupInviteService
 
@@ -81,6 +84,7 @@ class GroupInviteServiceTest {
                 ImageUrls(mock()),
                 mock(),
                 mock(),
+                groupService,
                 frontendUrl,
             )
 
@@ -127,8 +131,6 @@ class GroupInviteServiceTest {
     @Test
     fun `getInvites returns list of invites for admin`() {
         whenever(userService.getAuthenticatedUserId()).thenReturn(adminUser.id)
-        whenever(groupMemberRepository.findByGroupIdAndUserIdAndStatus(group.id, adminUser.id, MemberStatus.ACTIVE))
-            .thenReturn(adminMember)
         whenever(groupInviteRepository.findAllByGroupIdAndActiveTrueAndExpiresAtAfter(eq(group.id), any()))
             .thenReturn(listOf(activeInvite))
 
@@ -142,8 +144,9 @@ class GroupInviteServiceTest {
     @Test
     fun `getInvites throws UnauthorizedException for non-admin`() {
         whenever(userService.getAuthenticatedUserId()).thenReturn(user.id)
-        whenever(groupMemberRepository.findByGroupIdAndUserIdAndStatus(group.id, user.id, MemberStatus.ACTIVE))
-            .thenReturn(null)
+        doThrow(UnauthorizedException("Admin access required to manage invites."))
+            .whenever(groupService)
+            .internalRequireAdmin(eq(group.id), eq(user.id), any())
 
         assertThrows<UnauthorizedException> {
             service.getInvites(group.id)
@@ -155,9 +158,7 @@ class GroupInviteServiceTest {
     @Test
     fun `activate creates new invite if none exists`() {
         whenever(userService.getAuthenticatedUser()).thenReturn(adminUser)
-        whenever(groupRepository.findById(group.id)).thenReturn(Optional.of(group))
-        whenever(groupMemberRepository.findByGroupIdAndUserIdAndStatus(group.id, adminUser.id, MemberStatus.ACTIVE))
-            .thenReturn(adminMember)
+        whenever(groupService.internalLockGroup(group.id)).thenReturn(group)
         whenever(groupInviteRepository.findByGroupIdAndDurationAndActiveTrue(group.id, InviteCodeDuration.ONE_DAY))
             .thenReturn(null)
 
@@ -184,9 +185,7 @@ class GroupInviteServiceTest {
     @Test
     fun `activate returns existing invite if one is already active`() {
         whenever(userService.getAuthenticatedUser()).thenReturn(adminUser)
-        whenever(groupRepository.findById(group.id)).thenReturn(Optional.of(group))
-        whenever(groupMemberRepository.findByGroupIdAndUserIdAndStatus(group.id, adminUser.id, MemberStatus.ACTIVE))
-            .thenReturn(adminMember)
+        whenever(groupService.internalLockGroup(group.id)).thenReturn(group)
         whenever(groupInviteRepository.findByGroupIdAndDurationAndActiveTrue(group.id, InviteCodeDuration.ONE_DAY))
             .thenReturn(activeInvite)
 
@@ -201,9 +200,7 @@ class GroupInviteServiceTest {
     fun `activate throws ArchivedGroupException if group archived`() {
         group.status = GroupStatus.ARCHIVED
         whenever(userService.getAuthenticatedUser()).thenReturn(adminUser)
-        whenever(groupRepository.findById(group.id)).thenReturn(Optional.of(group))
-        whenever(groupMemberRepository.findByGroupIdAndUserIdAndStatus(group.id, adminUser.id, MemberStatus.ACTIVE))
-            .thenReturn(adminMember)
+        whenever(groupService.internalLockGroup(group.id)).thenReturn(group)
 
         assertThrows<ArchivedGroupException> {
             service.activate(group.id, InviteCodeDuration.ONE_DAY)
@@ -215,8 +212,6 @@ class GroupInviteServiceTest {
     @Test
     fun `deactivate successfully deactivates active invite`() {
         whenever(userService.getAuthenticatedUserId()).thenReturn(adminUser.id)
-        whenever(groupMemberRepository.findByGroupIdAndUserIdAndStatus(group.id, adminUser.id, MemberStatus.ACTIVE))
-            .thenReturn(adminMember)
         whenever(groupInviteRepository.findByGroupIdAndDurationAndActiveTrue(group.id, InviteCodeDuration.ONE_DAY))
             .thenReturn(activeInvite)
         whenever(groupInviteRepository.save(any<GroupInvite>())).thenAnswer { it.arguments[0] as GroupInvite }
@@ -241,9 +236,7 @@ class GroupInviteServiceTest {
     @Test
     fun `activate does not write the invite code to the audit log`() {
         whenever(userService.getAuthenticatedUser()).thenReturn(adminUser)
-        whenever(groupRepository.findById(group.id)).thenReturn(Optional.of(group))
-        whenever(groupMemberRepository.findByGroupIdAndUserIdAndStatus(group.id, adminUser.id, MemberStatus.ACTIVE))
-            .thenReturn(adminMember)
+        whenever(groupService.internalLockGroup(group.id)).thenReturn(group)
         whenever(groupInviteRepository.findByGroupIdAndDurationAndActiveTrue(group.id, InviteCodeDuration.ONE_DAY))
             .thenReturn(null)
         whenever(groupInviteRepository.save(any<GroupInvite>())).thenAnswer { it.arguments[0] as GroupInvite }
@@ -268,8 +261,6 @@ class GroupInviteServiceTest {
     @Test
     fun `deactivate does not write the invite code to the audit log`() {
         whenever(userService.getAuthenticatedUserId()).thenReturn(adminUser.id)
-        whenever(groupMemberRepository.findByGroupIdAndUserIdAndStatus(group.id, adminUser.id, MemberStatus.ACTIVE))
-            .thenReturn(adminMember)
         whenever(groupInviteRepository.findByGroupIdAndDurationAndActiveTrue(group.id, InviteCodeDuration.ONE_DAY))
             .thenReturn(activeInvite)
         whenever(groupInviteRepository.save(any<GroupInvite>())).thenAnswer { it.arguments[0] as GroupInvite }
@@ -303,8 +294,6 @@ class GroupInviteServiceTest {
     @Test
     fun `deactivate throws InviteNotFoundException if no active invite`() {
         whenever(userService.getAuthenticatedUserId()).thenReturn(adminUser.id)
-        whenever(groupMemberRepository.findByGroupIdAndUserIdAndStatus(group.id, adminUser.id, MemberStatus.ACTIVE))
-            .thenReturn(adminMember)
         whenever(groupInviteRepository.findByGroupIdAndDurationAndActiveTrue(group.id, InviteCodeDuration.ONE_DAY))
             .thenReturn(null)
 
@@ -339,7 +328,7 @@ class GroupInviteServiceTest {
         ).log(
             eq(group.id),
             eq(com.devspace.fairshareapi.audit.domain.AuditAction.MEMBER_JOINED),
-            eq(com.devspace.fairshareapi.audit.domain.AuditResourceType.INVITE),
+            eq(com.devspace.fairshareapi.audit.domain.AuditResourceType.MEMBER),
             any(),
             anyOrNull(),
             anyOrNull(),

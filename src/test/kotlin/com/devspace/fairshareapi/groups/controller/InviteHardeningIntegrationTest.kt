@@ -10,6 +10,9 @@ import org.springframework.http.MediaType
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.test.web.servlet.post
 import java.util.UUID
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 
 /** Invite links: what their errors give away, activating one twice at once, and how a join is audited. */
 class InviteHardeningIntegrationTest : ApiSecurityTestBase() {
@@ -66,6 +69,51 @@ class InviteHardeningIntegrationTest : ApiSecurityTestBase() {
                 .andReturn()
                 .response.contentAsString
         assertThat(expiredBody).contains("INVALID_INVITE").doesNotContain(code)
+    }
+
+    @Test
+    fun `activating the same invite at once from several requests gives everyone the same link`() {
+        val requests = 8
+        val ready = CountDownLatch(requests)
+        val go = CountDownLatch(1)
+        val pool = Executors.newFixedThreadPool(requests)
+        val results =
+            (1..requests).map {
+                pool.submit<Pair<Int, String>> {
+                    ready.countDown()
+                    go.await()
+                    val response = activate().andReturn().response
+                    response.status to response.contentAsString
+                }
+            }
+        ready.await()
+        go.countDown()
+        val answers = results.map { it.get(30, TimeUnit.SECONDS) }
+        pool.shutdown()
+
+        assertThat(answers.map { it.first }).`as`(answers.toString()).containsOnly(200)
+        assertThat(answers.map { Regex("\"url\"\\s*:\\s*\"([^\"]+)\"").find(it.second)!!.groupValues[1] }.distinct()).hasSize(1)
+        assertThat(
+            jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM group_invites WHERE group_id = ? AND active",
+                Long::class.java,
+                group.id,
+            ),
+        ).isEqualTo(1)
+    }
+
+    @Test
+    fun `a join is audited as a membership`() {
+        val yaw = createUser("Yaw")
+        join(yaw, inviteCode()).andExpect { status { isOk() } }
+
+        assertThat(
+            jdbcTemplate.queryForObject(
+                "SELECT resource_type FROM audit_logs WHERE group_id = ? AND action = 'MEMBER_JOINED'",
+                String::class.java,
+                group.id,
+            ),
+        ).isEqualTo("MEMBER")
     }
 
     @Test
