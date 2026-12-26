@@ -122,7 +122,7 @@ Group invites follow a Discord-style model:
 | **Exchange Rates** | Frankfurter API | v2 |
 | **Linting & Format** | Ktlint | `1.8.0` (`org.jlleitschuh.gradle.ktlint` `15.0.1`) |
 | **Testing** | JUnit 5, Mockito Kotlin `6.4.0`, Testcontainers, GreenMail | PostgreSQL & LocalStack containers |
-| **Container** | Docker | Eclipse Temurin 25 JRE image, runs as a non-root user |
+| **Container** | Docker | Eclipse Temurin 25 JRE image, pinned by digest, with Ubuntu's security fixes applied at build time; runs as a non-root user |
 
 ---
 
@@ -285,8 +285,11 @@ Automated checks on GitHub:
   Gitleaks also run weekly.
 - The **image** job builds the Docker image and checks that it runs as a
   non-root user and stops at once when a required setting is missing.
-- **Dependabot** proposes Gradle and GitHub Actions updates weekly. Kotlin
-  minor and major versions are upgraded by hand.
+- The **container scan** builds the image without cache and runs **Trivy** on
+  its OS packages, on every pull request and weekly. It lists every known
+  vulnerability and fails on high or critical ones that already have a fix.
+- **Dependabot** proposes Gradle, GitHub Actions and Docker base image updates
+  weekly. Kotlin minor and major versions are upgraded by hand.
 - `develop` accepts changes only through pull requests with signed commits
   and passing build, CodeQL, Gitleaks and GitGuardian checks.
 
