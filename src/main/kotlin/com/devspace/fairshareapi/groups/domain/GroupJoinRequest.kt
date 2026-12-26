@@ -9,7 +9,8 @@ import jakarta.persistence.Table
 import java.time.Instant
 import java.util.UUID
 
-enum class JoinRequestStatus { PENDING, APPROVED, REJECTED }
+/** CANCELLED: the person who asked withdrew it before an admin decided. */
+enum class JoinRequestStatus { PENDING, APPROVED, REJECTED, CANCELLED }
 
 /** Someone asking, through an invite link, to join a group that needs an admin's approval. */
 @Entity

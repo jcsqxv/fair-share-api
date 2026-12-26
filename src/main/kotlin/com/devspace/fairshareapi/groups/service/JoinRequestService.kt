@@ -24,7 +24,7 @@ import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import java.util.UUID
 
-/** Admins deciding who may join a group that asks for approval, or who was removed. */
+/** Admins deciding who may join a group that asks for approval, or who was removed; and people withdrawing their own requests. */
 @Service
 class JoinRequestService(
     private val joinRequestRepository: GroupJoinRequestRepository,
@@ -107,6 +107,33 @@ class JoinRequestService(
         return groupInviteService.internalToRequestDTO(request, group.name, user)
     }
 
+    /** The caller's own requests to join, in any group and of any status, newest first. */
+    @Transactional(readOnly = true)
+    fun getMine(): List<JoinRequestDTO> {
+        val user = userService.getAuthenticatedUser()
+        val requests = joinRequestRepository.findAllByUserIdOrderByCreatedAtDesc(user.id)
+        // Every group's name in one query
+        val names = groupRepository.findAllById(requests.map { it.groupId }.toSet()).associate { it.id to it.name }
+        return requests.mapNotNull { request ->
+            names[request.groupId]?.let { groupInviteService.internalToRequestDTO(request, it, user) }
+        }
+    }
+
+    /**
+     * Withdraws one of the caller's requests while it is still pending. Someone else's request is
+     * not found, so nobody learns of it. The group's lock keeps an admin from deciding it at the same time.
+     */
+    @Transactional
+    fun cancelMine(requestId: UUID): JoinRequestDTO {
+        val user = userService.getAuthenticatedUser()
+        val groupId = joinRequestRepository.findByIdAndUserId(requestId, user.id)?.groupId ?: throw JoinRequestNotFoundException(requestId)
+        val group = groupService.internalLockGroup(groupId)
+        val request = pendingRequest(groupId, requestId)
+
+        decide(request, JoinRequestStatus.CANCELLED, user.id, AuditAction.JOIN_REQUEST_CANCELLED)
+        return groupInviteService.internalToRequestDTO(request, group.name, user)
+    }
+
     private fun requireAdmin(groupId: UUID): UUID {
         val userId = userService.getAuthenticatedUserId()
         groupService.internalRequireAdmin(groupId, userId, "Admin access required to manage join requests.")
@@ -128,10 +155,10 @@ class JoinRequestService(
     private fun decide(
         request: GroupJoinRequest,
         decision: JoinRequestStatus,
-        adminId: UUID,
+        decidedBy: UUID,
         action: AuditAction,
     ) {
-        request.decide(decision, adminId)
+        request.decide(decision, decidedBy)
         joinRequestRepository.save(request)
         auditLogService.log(
             groupId = request.groupId,

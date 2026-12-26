@@ -17,6 +17,13 @@ interface GroupJoinRequestRepository : JpaRepository<GroupJoinRequest, UUID> {
         status: JoinRequestStatus,
     ): List<GroupJoinRequest>
 
+    fun findAllByUserIdOrderByCreatedAtDesc(userId: UUID): List<GroupJoinRequest>
+
+    fun findByIdAndUserId(
+        id: UUID,
+        userId: UUID,
+    ): GroupJoinRequest?
+
     fun findByIdAndGroupId(
         id: UUID,
         groupId: UUID,
