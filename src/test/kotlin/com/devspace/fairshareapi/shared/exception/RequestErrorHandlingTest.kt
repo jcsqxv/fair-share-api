@@ -35,6 +35,7 @@ import org.springframework.web.bind.annotation.RequestParam
 import org.springframework.web.bind.annotation.RequestPart
 import org.springframework.web.bind.annotation.RestController
 import org.springframework.web.multipart.MaxUploadSizeExceededException
+import org.springframework.web.multipart.MultipartException
 import org.springframework.web.multipart.MultipartFile
 import java.time.LocalDate
 import java.util.UUID
@@ -101,6 +102,10 @@ class RequestErrorHandlingTest {
 
         @PostMapping("/too-large")
         fun tooLarge(): String = throw MaxUploadSizeExceededException(5L * 1024 * 1024)
+
+        // What the server raises for a multipart body it can't read
+        @PostMapping("/unreadable-upload")
+        fun unreadableUpload(): String = throw MultipartException("Failed to parse multipart servlet request")
     }
 
     @TestConfiguration
@@ -296,6 +301,17 @@ class RequestErrorHandlingTest {
             status { isContentTooLarge() }
             jsonPath("$.error.code") { value("FILE_TOO_LARGE") }
         }
+    }
+
+    @Test
+    fun `an upload that can't be read as multipart is a 400, logged as a client error`(output: CapturedOutput) {
+        mockMvc.post("/test/unreadable-upload").andExpect {
+            status { isBadRequest() }
+            jsonPath("$.error.code") { value("INVALID_UPLOAD") }
+            jsonPath("$.error.message") { value("The upload could not be read. Send it as multipart/form-data.") }
+        }
+        assertFalse(output.out.contains("Unhandled exception"), "A client error was logged as unhandled")
+        assertTrue(output.out.contains("Client error 400 (MultipartException)"), "It should be logged as a client error")
     }
 
     @Test

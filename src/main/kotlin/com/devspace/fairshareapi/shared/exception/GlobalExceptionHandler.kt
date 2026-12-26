@@ -15,6 +15,7 @@ import org.springframework.web.bind.annotation.RestControllerAdvice
 import org.springframework.web.context.request.WebRequest
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException
 import org.springframework.web.multipart.MaxUploadSizeExceededException
+import org.springframework.web.multipart.MultipartException
 import org.springframework.web.multipart.support.MissingServletRequestPartException
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler
 
@@ -92,6 +93,15 @@ class GlobalExceptionHandler : ResponseEntityExceptionHandler() {
         logClientError(HttpStatus.CONTENT_TOO_LARGE, ex, "upload over ${ex.maxUploadSize} bytes")
         return ResponseEntity.status(HttpStatus.CONTENT_TOO_LARGE).headers(headers).body(
             ErrorResponse(ErrorBody(code = "FILE_TOO_LARGE", message = FileTooLargeException().message ?: "File too large")),
+        )
+    }
+
+    /** A multipart body the server can't parse, such as one cut short; one over the size limit stays a 413. */
+    @ExceptionHandler(MultipartException::class)
+    fun handleUnreadableUpload(ex: MultipartException): ResponseEntity<ErrorResponse> {
+        logClientError(HttpStatus.BAD_REQUEST, ex, "unreadable multipart body")
+        return ResponseEntity.badRequest().body(
+            ErrorResponse(ErrorBody(code = "INVALID_UPLOAD", message = "The upload could not be read. Send it as multipart/form-data.")),
         )
     }
 
