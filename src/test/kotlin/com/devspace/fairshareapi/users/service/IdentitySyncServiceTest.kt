@@ -182,10 +182,10 @@ class IdentitySyncServiceTest {
             .thenReturn(null)
 
         val ex =
-            assertThrows<IllegalStateException> {
+            assertThrows<InvalidBearerTokenException> {
                 service.syncUser(jwt)
             }
-        assertThat(ex.message).contains("missing the 'email' claim")
+        assertThat(ex.message).contains("no usable email")
     }
 
     @Test
