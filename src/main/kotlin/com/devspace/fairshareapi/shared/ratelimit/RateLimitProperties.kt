@@ -18,6 +18,10 @@ data class RateLimitProperties(
     val userPerMinute: Long = 120,
     /** Attempts an hour to join a group by invite code, right or wrong: the code is the only secret. */
     val joinPerHour: Long = 10,
-    /** Buckets kept per kind; the idle ones are dropped first. */
+    /** Buckets kept per kind in memory; the idle ones are dropped first. */
     val maxTrackedKeys: Long = 100_000,
+    /** Where the counts are kept: MEMORY for one instance, POSTGRES to share them between several. */
+    val store: RateLimitStore = RateLimitStore.MEMORY,
 )
+
+enum class RateLimitStore { MEMORY, POSTGRES }
