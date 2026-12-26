@@ -336,6 +336,7 @@ The schema is versioned with Flyway (`src/main/resources/db/migration/`), and Hi
 | `V27` | `V27__audit_partition_maintenance.sql` | Function that creates missing audit log partitions |
 | `V28` | `V28__notification_actors.sql` | The person each notification and queued email names |
 | `V29` | `V29__recurring_expense_paused_members.sql` | The people a recurring expense was paused for |
+| `V30` | `V30__member_joined_audit_resource.sql` | Files earlier join audit entries under members |
 
 ---
 
