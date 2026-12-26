@@ -6,6 +6,8 @@ import com.devspace.fairshareapi.settlements.domain.Settlement
 import com.devspace.fairshareapi.settlements.domain.SettlementStatus
 import com.devspace.fairshareapi.shared.openapi.MINOR_UNITS
 import com.devspace.fairshareapi.shared.storage.ImageUrls
+import com.devspace.fairshareapi.shared.validation.NoControlCharacters
+import com.devspace.fairshareapi.shared.validation.SingleLine
 import com.devspace.fairshareapi.users.domain.User
 import com.devspace.fairshareapi.users.dto.UserSummaryDTO
 import io.swagger.v3.oas.annotations.media.Schema
@@ -26,6 +28,7 @@ data class SettlementFilterRequest(
 
 /** Why the recipient disputes a settlement; told to the payer and kept on the settlement. */
 data class DisputeRequest(
+    @field:NoControlCharacters
     @field:NotBlank
     @field:Size(max = 500)
     val reason: String?,
@@ -43,8 +46,10 @@ data class SettlementRequest(
     @field:Max(value = ExpenseRequest.MAX_AMOUNT, message = "Amount cannot exceed 1,000,000,000,000 minor units.")
     @field:Schema(description = MINOR_UNITS)
     val amount: Long,
+    @field:SingleLine
     @field:Size(max = 200, message = "Payment reference cannot exceed 200 characters.")
     val proofReference: String? = null,
+    @field:NoControlCharacters
     @field:Size(max = 500, message = "Note cannot exceed 500 characters.")
     val note: String? = null,
     /** When the payment was made; today if left out. */

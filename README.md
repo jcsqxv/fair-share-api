@@ -81,7 +81,9 @@ See [Security Controls](#security-controls) for the full list.
 `StorageService` stores images through **AWS SDK v2 (S3)** and works with LocalStack locally and in tests. The database keeps each image's storage key, never a link, under a folder chosen by the kind of image: `avatars/`, `receipts/`, `payment-proofs/` and `settlement-proofs/`. Responses carry a presigned link made fresh for each response, valid for an hour. `ImageUploads` uploads before the database transaction and deletes the old file only after the new key is saved, or the new file if the save fails.
 
 ### 5. Input Sanitization & SQL Defense
-Paging and sorting go through `PageableSanitizer`, which caps the page size and accepts only an allow-list of sort fields per endpoint. Any other field gets `400` with code `INVALID_SORT`. Query values are always bound as parameters.
+Paging and sorting go through `PageableSanitizer`, which caps the page size and accepts only an allow-list of sort fields per endpoint. Any other field, or a sort value holding a `%`, gets `400` with code `INVALID_SORT`. Query values are always bound as parameters.
+
+Text people type is shown to others, in the app and in emails. One-line values (titles, categories, group and display names, payment references) refuse every control character, line breaks included (`@SingleLine`); notes, descriptions and dispute reasons keep line breaks and tabs but refuse other control characters (`@NoControlCharacters`). A name from the sign-in token has its control characters turned into spaces.
 
 ### 6. Scheduled Jobs, Locking & Caching
 - **ShedLock** makes each job run on one instance at a time, using a JDBC lock table. The jobs: recurring expenses (daily), the email outbox (every minute), balance reminders (weekly), expired idempotency keys (hourly), and audit log partitions (at startup and monthly).
