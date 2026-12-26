@@ -34,10 +34,18 @@ class ExchangeRateService(
         targetCurrency: String,
         date: LocalDate,
     ): ExchangeRateResponse {
-        if (!date.isBefore(LocalDate.now(ZoneOffset.UTC))) {
+        val today = LocalDate.now(ZoneOffset.UTC)
+        if (!date.isBefore(today)) {
             return getConversionRate(baseCurrency, targetCurrency)
         }
-        return withStaleFallback("${baseCurrency}_${targetCurrency}_$date") {
+        val key = "${baseCurrency}_${targetCurrency}_$date"
+        // A recent day's rate may not be published or settled yet; an older one never changes
+        if (date.isBefore(today.minusDays(RECENT_DAYS))) {
+            return withStaleFallback(key, cache = "historicalRates") {
+                exchangeRateCacheService.getCachedHistoricalRate(baseCurrency, targetCurrency, date)
+            }
+        }
+        return withStaleFallback(key) {
             exchangeRateCacheService.getCachedConversionRateOn(baseCurrency, targetCurrency, date)
         }
     }
@@ -60,21 +68,25 @@ class ExchangeRateService(
      */
     private fun withStaleFallback(
         cacheKey: String,
+        cache: String = "exchangeRates",
         fetch: () -> ExchangeRateResponse,
     ): ExchangeRateResponse =
         try {
             fetch()
         } catch (ex: RestClientException) {
-            staleFallback(cacheKey)
+            staleFallback(cache, cacheKey)
                 ?: throw ServiceUnavailableException(message = "Exchange rates are temporarily unavailable.")
         } catch (ex: ServiceUnavailableException) {
-            staleFallback(cacheKey) ?: throw ex
+            staleFallback(cache, cacheKey) ?: throw ex
         }
 
-    private fun staleFallback(cacheKey: String): ExchangeRateResponse? {
+    private fun staleFallback(
+        cache: String,
+        cacheKey: String,
+    ): ExchangeRateResponse? {
         val cached =
             cacheManager
-                .getCache("exchangeRates")
+                .getCache(cache)
                 ?.get<ExchangeRateResponse>(cacheKey)
 
         return cached?.copy(stale = true)
@@ -91,5 +103,10 @@ class ExchangeRateService(
         if (!isCurrencySupported(code)) {
             throw UnsupportedCurrencyException(code)
         }
+    }
+
+    private companion object {
+        // Days before today whose rates still use the short-lived cache
+        const val RECENT_DAYS = 2L
     }
 }

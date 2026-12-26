@@ -52,6 +52,14 @@ class ExchangeRateCacheService(
         date: LocalDate,
     ): ExchangeRateResponse = fetchFromProvider(baseCurrency, targetCurrency, date)
 
+    /** [getCachedConversionRateOn] for a date long enough ago that its rate can no longer change: kept for weeks. */
+    @Cacheable(value = ["historicalRates"], key = "#baseCurrency + '_' + #targetCurrency + '_' + #date")
+    fun getCachedHistoricalRate(
+        baseCurrency: String,
+        targetCurrency: String,
+        date: LocalDate,
+    ): ExchangeRateResponse = fetchFromProvider(baseCurrency, targetCurrency, date)
+
     private fun fetchFromProvider(
         baseCurrency: String,
         targetCurrency: String,

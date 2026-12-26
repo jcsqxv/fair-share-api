@@ -158,7 +158,7 @@ class ExchangeRateServiceTest {
     fun `getRateOn asks for a past date's rate`() {
         val date = LocalDate.now(ZoneOffset.UTC).minusDays(30)
         val dated = ExchangeRateResponse("EUR", "USD", BigDecimal("1.08"), stale = false, date = date)
-        whenever(exchangeRateCacheService.getCachedConversionRateOn("EUR", "USD", date)).thenReturn(dated)
+        whenever(exchangeRateCacheService.getCachedHistoricalRate("EUR", "USD", date)).thenReturn(dated)
 
         assertThat(service.getRateOn("EUR", "USD", date)).isEqualTo(dated)
     }
@@ -166,9 +166,9 @@ class ExchangeRateServiceTest {
     @Test
     fun `a network error with nothing cached becomes a 503`() {
         val date = LocalDate.now(ZoneOffset.UTC).minusDays(30)
-        whenever(exchangeRateCacheService.getCachedConversionRateOn("EUR", "USD", date))
+        whenever(exchangeRateCacheService.getCachedHistoricalRate("EUR", "USD", date))
             .thenThrow(ResourceAccessException("timed out"))
-        whenever(cacheManager.getCache("exchangeRates")).thenReturn(cache)
+        whenever(cacheManager.getCache("historicalRates")).thenReturn(cache)
 
         assertThrows<ServiceUnavailableException> { service.getRateOn("EUR", "USD", date) }
     }
@@ -176,7 +176,7 @@ class ExchangeRateServiceTest {
     @Test
     fun `getMinorUnitMultiplier scales a dated market rate to minor units`() {
         val date = LocalDate.now(ZoneOffset.UTC).minusDays(30)
-        whenever(exchangeRateCacheService.getCachedConversionRateOn("USD", "JPY", date))
+        whenever(exchangeRateCacheService.getCachedHistoricalRate("USD", "JPY", date))
             .thenReturn(ExchangeRateResponse("USD", "JPY", BigDecimal("149.5"), stale = false, date = date))
 
         // One cent is 1.495 yen

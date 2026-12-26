@@ -1,8 +1,6 @@
 package com.devspace.fairshareapi.shared.config
 
-import com.devspace.fairshareapi.currencies.dto.Currency
 import com.github.benmanes.caffeine.cache.Caffeine
-import com.github.benmanes.caffeine.cache.Expiry
 import jakarta.servlet.http.HttpServletRequest
 import net.javacrumbs.shedlock.provider.jdbctemplate.JdbcTemplateLockProvider
 import net.javacrumbs.shedlock.spring.annotation.EnableSchedulerLock
@@ -21,9 +19,6 @@ import org.springframework.web.client.RestClient
 import org.springframework.web.context.WebApplicationContext
 import java.net.http.HttpClient
 import java.time.Duration
-import java.time.Instant
-import java.time.LocalTime
-import java.time.ZoneOffset
 import java.util.TimeZone
 
 @Configuration
@@ -62,54 +57,31 @@ class AppConfig(
     @Bean
     fun cacheManager(): CacheManager {
         val caffeineCacheManager = CaffeineCacheManager()
+        // Today's and recent rates: the provider publishes once a working day
         caffeineCacheManager.registerCustomCache(
             "exchangeRates",
             Caffeine
                 .newBuilder()
                 .expireAfterWrite(Duration.ofMinutes(exchangeRateCacheTTLMins))
+                .maximumSize(1_000)
                 .build(),
         )
+        // Rates for dates long past, which never change
+        caffeineCacheManager.registerCustomCache(
+            "historicalRates",
+            Caffeine
+                .newBuilder()
+                .expireAfterWrite(Duration.ofDays(30))
+                .maximumSize(10_000)
+                .build(),
+        )
+        // The currencies the provider converts change only when one is withdrawn
         caffeineCacheManager.registerCustomCache(
             "supportedCurrencies",
             Caffeine
                 .newBuilder()
-                .expireAfter(
-                    object : Expiry<Any, Any> {
-                        override fun expireAfterCreate(
-                            key: Any,
-                            value: Any,
-                            currentTime: Long,
-                        ): Long {
-                            if (value is List<*>) {
-                                val firstCurrency = value.firstOrNull() as? Currency
-                                if (firstCurrency != null) {
-                                    val expiration =
-                                        firstCurrency.endDate
-                                            .atTime(LocalTime.MAX)
-                                            .toInstant(ZoneOffset.UTC)
-
-                                    val duration = Duration.between(Instant.now(), expiration)
-                                    return if (duration.isNegative) Duration.ofHours(1).toNanos() else duration.toNanos()
-                                }
-                            }
-                            return Duration.ofHours(24).toNanos()
-                        }
-
-                        override fun expireAfterUpdate(
-                            key: Any,
-                            value: Any,
-                            currentTime: Long,
-                            currentDuration: Long,
-                        ) = expireAfterCreate(key, value, currentTime)
-
-                        override fun expireAfterRead(
-                            key: Any,
-                            value: Any,
-                            currentTime: Long,
-                            currentDuration: Long,
-                        ) = currentDuration
-                    },
-                ).build(),
+                .expireAfterWrite(Duration.ofHours(24))
+                .build(),
         )
 
         return caffeineCacheManager
