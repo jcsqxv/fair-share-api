@@ -39,3 +39,12 @@ updates:
       interval: weekly
     commit-message:
       prefix: build(ci)
+
+  # The Dockerfile's base images, pinned by digest: a new digest arrives when Temurin republishes a tag
+  - package-ecosystem: docker
+    directory: /
+    target-branch: develop
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: build(infra)
