@@ -116,13 +116,17 @@ data class RecurringExpenseDTO(
     val endDate: LocalDate?,
     val nextDueDate: LocalDate?,
     val status: RecurringExpenseStatus,
+    /** Why the daily job paused it; empty when a person paused it. Names the people who left as they are now. */
     val pausedReason: String?,
+    /** The people on it who had left the group when the job paused it, sorted by name. */
+    val pausedMembers: List<UserSummaryDTO>,
     val createdAt: Instant,
     val updatedAt: Instant,
 )
 
-fun RecurringExpense.toDTO(users: Map<UUID, UserSummaryDTO>) =
-    RecurringExpenseDTO(
+fun RecurringExpense.toDTO(users: Map<UUID, UserSummaryDTO>): RecurringExpenseDTO {
+    val membersLeft = pausedMemberIds.orEmpty().mapNotNull { users[it] }.sortedBy { it.displayName }
+    return RecurringExpenseDTO(
         id = id,
         groupId = groupId,
         createdBy = users.getValue(createdById),
@@ -141,7 +145,17 @@ fun RecurringExpense.toDTO(users: Map<UUID, UserSummaryDTO>) =
         endDate = endDate,
         nextDueDate = nextDueDate,
         status = status,
-        pausedReason = pausedReason,
+        pausedReason = if (membersLeft.isEmpty()) pausedReason else membersLeftReason(membersLeft.map { it.displayName }),
+        pausedMembers = membersLeft,
         createdAt = createdAt,
         updatedAt = updatedAt,
     )
+}
+
+/** Why a recurring expense paused when the people [names] had left the group. */
+fun membersLeftReason(names: List<String>): String =
+    if (names.size == 1) {
+        "${names.single()} is not an active member of the group."
+    } else {
+        "${names.joinToString(", ")} are not active members of the group."
+    }
