@@ -65,6 +65,7 @@ SPRING_PROFILES_ACTIVE=dev S3_ENDPOINT=http://localhost:4566 EMAIL_PROVIDER=smtp
 - Swagger UI: <http://localhost:8086/swagger-ui/index.html>
 - Emails: Mailpit at <http://localhost:8025>
 - Keycloak admin console: <http://localhost:8080> (`admin` / `admin`)
+- To see each SQL statement or security check in the log, add `SQL_LOG_LEVEL=debug` or `SECURITY_LOG_LEVEL=debug` to the command.
 
 ### Run with Docker
 
@@ -149,6 +150,8 @@ Settings come from environment variables or `application.properties`. The `prod`
 | `IDEMPOTENCY_CLEANUP_CRON` | `app.scheduler.idempotency-cleanup.cron` | `0 0 * * * *` | Deletes expired idempotency keys (hourly) |
 | `AUDIT_PARTITIONS_CRON` | `app.scheduler.audit-partitions.cron` | `0 0 3 1 * *` | Creates audit log partitions three years ahead (monthly, and at startup) |
 | `RATE_LIMIT_CLEANUP_CRON` | `app.scheduler.rate-limit-cleanup.cron` | `0 */10 * * * *` | Removes shared rate limit buckets that are full again (every 10 minutes; only with `RATE_LIMIT_STORE=postgres`) |
+| `SQL_LOG_LEVEL` | `logging.level.org.hibernate.SQL` | `info` (`dev` profile) | `debug` logs every SQL statement |
+| `SECURITY_LOG_LEVEL` | `logging.level.org.springframework.security` | `info` (`dev` profile) | `debug` logs each security check, such as why a request got `401` |
 
 ### Keycloak realm requirements
 
