@@ -117,7 +117,7 @@ class GroupInviteService(
 
         val invite =
             groupInviteRepository.findByGroupIdAndDurationAndActiveTrue(groupId, duration)
-                ?: throw InviteNotFoundException(groupId.toString())
+                ?: throw InviteNotFoundException("There is no active invite of this duration.")
 
         val beforeSnapshot = invite.toSnapshot()
 
@@ -140,10 +140,10 @@ class GroupInviteService(
 
         val invite =
             groupInviteRepository.findByCodeAndActiveTrue(code)
-                ?: throw InviteNotFoundException(code)
+                ?: throw InviteNotFoundException()
 
         if (invite.expiresAt.isBefore(now)) {
-            throw InvalidInviteException("Invite code '$code' has expired.")
+            throw InvalidInviteException("This invite link has expired.")
         }
 
         invite.group.requireNotArchived()
