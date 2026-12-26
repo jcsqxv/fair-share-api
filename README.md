@@ -141,7 +141,8 @@ Settings come from environment variables or `application.properties`. The `prod`
 | `RATE_LIMIT_JOIN_PER_HOUR` | `app.rate-limit.join-per-hour` | `10` | Join attempts per hour per user |
 | `RATE_LIMIT_STORE` | `app.rate-limit.store` | `memory` | `memory` for one instance; `postgres` to share the counts between instances |
 | `EXCHANGE_RATE_API_URL` | `app.exchange-rates.provider-url` | `https://api.frankfurter.dev/v2` | Exchange-rate source (Frankfurter v2; v1 is not compatible) |
-| `EXCHANGE_RATE_CACHE_TTL_MIN` | `app.exchange-rates.cache-ttl-minutes` | `60` | Exchange-rate cache lifetime (minutes) |
+| `EXCHANGE_RATE_CACHE_TTL_MIN` | `app.exchange-rates.cache-ttl-minutes` | `60` | How long today's and recent rates are kept (minutes); rates for older dates are kept 30 days |
+| `EXCHANGE_RATE_WARM_UP` | `app.exchange-rates.warm-up` | `true` | Load the supported-currency list in the background at startup |
 | `IDEMPOTENCY_TTL` | `app.idempotency.ttl` | `PT24H` | How long an `Idempotency-Key` is remembered (ISO-8601 duration) |
 | `RECURRING_EXPENSES_CRON` | `app.scheduler.recurring-expenses.cron` | `0 0 2 * * *` | Adds due recurring expenses (daily, 02:00 UTC) |
 | `EMAIL_OUTBOX_CRON` | `app.scheduler.email-outbox.cron` | `0 * * * * *` | Sends queued emails (every minute) |
@@ -216,7 +217,7 @@ Text people type is shown to others, in the app and in emails. One-line values (
 ### 6. Scheduled jobs, locking and caching
 - **ShedLock** makes each job run on one instance at a time, using a JDBC lock table. The jobs: recurring expenses (daily), the email outbox (every minute), balance reminders (weekly), expired idempotency keys (hourly), audit log partitions (at startup and monthly), and shared rate limit buckets (every 10 minutes, with `RATE_LIMIT_STORE=postgres`).
 - **Outbox**: emails are written to `email_outbox` in the same transaction as the change, then sent by the job with retries (1, 2, 4, 8 and 16 minutes). A failed send never undoes the change.
-- **Caffeine** caches exchange rates and the supported currency list.
+- **Caffeine** caches exchange rates and the supported currency list. Today's and recent rates are kept for `EXCHANGE_RATE_CACHE_TTL_MIN`; a rate for a date more than two days ago never changes, so it's kept 30 days. The currency list is kept 24 hours and loaded at startup.
 
 ### 7. Error handling
 `GlobalExceptionHandler` turns every error into the same JSON shape, `{"error": {"code", "message", "details"}}`, with field-level `details` for validation errors. Errors Spring raises before a controller runs keep their 4xx status: a body that can't be read is a 400 `VALIDATION_ERROR` naming the field (for example `splits[1].amount`), and an unknown path, wrong method or wrong content type is a 404 `NOT_FOUND`, 405 `METHOD_NOT_ALLOWED` or 415 `UNSUPPORTED_MEDIA_TYPE`. Responses never include parser messages, and client errors are logged as warnings.
