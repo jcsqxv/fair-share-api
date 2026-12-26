@@ -69,11 +69,10 @@ Entities use time-ordered **UUID v7** (`UUIDv7.kt`) primary keys, which keep Pos
 ### 3. Security & OAuth2 JWT Synchronization
 - Built on **Spring Security OAuth2 Resource Server**.
 - `InternalJwtAuthenticationConverter` syncs the token's claims into the local `User` and `ExternalIdentity` on every request.
-- Every endpoint needs a bearer token except the health probes, the email unsubscribe link, and the API description where it is switched on. The signature, expiry and issuer are checked against the configured Keycloak realm, and a token without a subject (`sub`) is rejected.
+- Every endpoint needs a bearer token except the health probes, the email unsubscribe link, and the API description where it is switched on. The signature, expiry, issuer and audience (`aud` must include `fairshare-api`) are checked against the configured Keycloak realm, and a token without a subject (`sub`) or a usable email is rejected.
 - Unknown identities are linked to an existing account by email, or provisioned, only when the token carries `email_verified: true`; otherwise the request gets `401`. See [Keycloak Realm Requirements](#keycloak-realm-requirements).
 - `401` means the token is missing or was rejected. `403` means the user is signed in but not allowed to do this, for example because they aren't a member of the group.
 - Sessions are stateless and the token is read only from the `Authorization` header, so CSRF protection is off. It must be turned back on if authentication ever moves to cookies.
-- Known gap: the token's audience (`aud`) is not checked, so a token issued to another client in the same realm is accepted.
 
 See [Security Controls](#security-controls) for the full list.
 
@@ -86,7 +85,7 @@ Paging and sorting go through `PageableSanitizer`, which caps the page size and 
 Text people type is shown to others, in the app and in emails. One-line values (titles, categories, group and display names, payment references) refuse every control character, line breaks included (`@SingleLine`); notes, descriptions and dispute reasons keep line breaks and tabs but refuse other control characters (`@NoControlCharacters`). A name from the sign-in token has its control characters turned into spaces.
 
 ### 6. Scheduled Jobs, Locking & Caching
-- **ShedLock** makes each job run on one instance at a time, using a JDBC lock table. The jobs: recurring expenses (daily), the email outbox (every minute), balance reminders (weekly), expired idempotency keys (hourly), and audit log partitions (at startup and monthly).
+- **ShedLock** makes each job run on one instance at a time, using a JDBC lock table. The jobs: recurring expenses (daily), the email outbox (every minute), balance reminders (weekly), expired idempotency keys (hourly), audit log partitions (at startup and monthly), and shared rate limit buckets (every 10 minutes, with `RATE_LIMIT_STORE=postgres`).
 - **Outbox**: emails are written to `email_outbox` in the same transaction as the change, then sent by the job with retries (1, 2, 4, 8 and 16 minutes). A failed send never undoes the change.
 - **Caffeine** caches exchange rates and the supported currency list.
 
@@ -116,7 +115,7 @@ Group invites follow a Discord-style model:
 | **Database** | PostgreSQL | 16 (15+ works) |
 | **Migrations** | Flyway | Versioned SQL scripts (`db/migration`) |
 | **Security** | Spring Security OAuth2 | Keycloak / OIDC Resource Server |
-| **Storage & Email** | AWS SDK v2 | `2.61.4`: S3 (LocalStack compatible) and SES v2 |
+| **Storage & Email** | AWS SDK v2 | `2.61.6`: S3 (LocalStack compatible) and SES v2 |
 | **Rate Limiting** | Bucket4j | `8.23.0`, in memory or in Postgres |
 | **API Description** | springdoc-openapi | `3.3.0`, with Swagger UI in development |
 | **Caching** | Caffeine | Managed by Spring Boot |
@@ -234,8 +233,9 @@ The API links a Keycloak identity to an existing account by email, or creates
 a new account, only when the access token carries `email_verified: true`. A
 token for an unknown identity with a missing or false `email_verified` claim
 gets `401`. An already-linked identity can still sign in with an unverified
-email, but the stored email is not changed. The token must also contain an
-`email` claim.
+email, but the stored email is not changed. A token without a usable `email`
+claim gets `401`. A verified email change to an address another account
+already has is skipped, and the account keeps its email.
 
 For local development the API expects the realm `fairshare-dev` at
 `http://localhost:8080/realms/fairshare-dev`; set `KEYCLOAK_ISSUER_URI` to use
@@ -260,10 +260,6 @@ users (see [Testing by hand](docs/MANUAL_TESTING.md)).
   address arrive verified without extra settings.
 - Keep **Direct access grants** off on a real realm's client. The local
   realm turns it on so test tokens can be fetched with `curl`.
-- Recommended hardening, not enforced yet: add an audience mapper for the API
-  in Keycloak, then set
-  `spring.security.oauth2.resourceserver.jwt.audiences`. Add the mapper first,
-  or the API will reject every token.
 - Deleting a FairShare account leaves the Keycloak account in place; the API
   refuses that identity's older tokens and creates a fresh, empty account if
   the person signs in again later.
@@ -274,7 +270,7 @@ users (see [Testing by hand](docs/MANUAL_TESTING.md)).
 
 | Control | What it does | Where |
 | --- | --- | --- |
-| Token validation | Checks signature, expiry, issuer and subject; failures get `401` | `SecurityConfig`, `IdentitySyncService` |
+| Token validation | Checks signature, expiry, issuer, audience, subject and email; failures get `401` | `SecurityConfig`, `IdentitySyncService` |
 | Verified email linking | Stops someone from taking over an account by registering its email address | `IdentitySyncService` |
 | Deleted accounts | Tokens issued before an account was deleted are refused; only a hash of the identity is kept | `DeletedIdentities` |
 | Group access | Group data is limited to active members, and managing the group, its members, invites and audit log to admins; other requests are refused, normally with `403` | `GroupService`, `GroupInviteService`, `ExpenseService`, `SettlementService` |
@@ -283,7 +279,7 @@ users (see [Testing by hand](docs/MANUAL_TESTING.md)).
 | Rate limits | 300 requests a minute per address, 120 per user, 10 join attempts an hour; then `429 RATE_LIMITED` with `Retry-After`. Counts are kept in memory, or in Postgres to share them between instances (`RATE_LIMIT_STORE=postgres`) | `RateLimiter`, `RateLimitFilters` |
 | Client address | `X-Forwarded-For` is believed only from trusted proxies, so the rate limit and the audit log can't be fooled | `TRUSTED_PROXIES` |
 | CORS | Only the configured web origins may call the API from a browser, without cookies | `SecurityConfig` |
-| Sort allow-list | Rejects unknown sort fields with `400` | `PageableSanitizer` |
+| Sort allow-list | Rejects unknown sort fields, and any sort value holding a `%`, with `400 INVALID_SORT` | `PageableSanitizer`, `SortParameterGuard` |
 | Email links | Unsubscribe tokens are signed with HMAC-SHA256 and say which kind of email they turn off | `UnsubscribeTokens` |
 | API description | `/v3/api-docs` and Swagger UI exist only with the `dev` profile, without a token there; in other profiles they don't exist (`401` without a token, `404` with one) | `application-dev.properties` |
 | Actuator | Only health is exposed, with no details; liveness and readiness probes are public | `application.properties` |
@@ -369,7 +365,6 @@ Work is tracked as GitHub issues. Everything planned for the first release is bu
 | --- | --- | --- |
 | [#57](https://github.com/jcsqxv/fair-share-api/issues/57) | WebSocket (STOMP) push for notifications | Waiting for a client |
 | — | `PERCENTAGE` and `SHARES` split types | Not planned yet |
-| — | Shared rate-limit store for more than one instance | Not planned yet |
 
 ---
 
