@@ -743,7 +743,7 @@
       "InviteDurationRequest" : {
         "properties" : {
           "duration" : {
-            "enum" : [ "SIX_HOURS", "ONE_DAY", "SEVEN_DAYS", "THIRTY_DAYS" ],
+            "enum" : [ "SIX_HOURS", "ONE_DAY", "SEVEN_DAYS", "THIRTY_DAYS", null ],
             "type" : [ "string", "null" ]
           }
         },
@@ -896,7 +896,7 @@
             "type" : [ "string", "null" ]
           },
           "resourceType" : {
-            "enum" : [ "EXPENSE", "SETTLEMENT", "GROUP", "MEMBER", "RECURRING_EXPENSE", "JOIN_REQUEST" ],
+            "enum" : [ "EXPENSE", "SETTLEMENT", "GROUP", "MEMBER", "RECURRING_EXPENSE", "JOIN_REQUEST", null ],
             "type" : [ "string", "null" ]
           },
           "title" : {
@@ -1187,7 +1187,7 @@
             "type" : [ "string", "null" ]
           },
           "frequency" : {
-            "enum" : [ "WEEKLY", "MONTHLY" ],
+            "enum" : [ "WEEKLY", "MONTHLY", null ],
             "type" : [ "string", "null" ]
           },
           "notes" : {
