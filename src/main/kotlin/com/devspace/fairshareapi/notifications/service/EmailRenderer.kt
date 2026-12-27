@@ -99,7 +99,10 @@ class EmailRenderer(
         val openGroup = Action("Open the group", group ?: frontendUrl)
 
         return when (email.notificationType) {
-            NotificationType.EXPENSE_ADDED, NotificationType.EXPENSE_EDITED -> Action("View the expense", resource ?: frontendUrl)
+            NotificationType.EXPENSE_ADDED,
+            NotificationType.EXPENSE_EDITED,
+            NotificationType.EXPENSE_RESTORED,
+            -> Action("View the expense", resource ?: frontendUrl)
 
             // Its page is gone
             NotificationType.EXPENSE_DELETED -> openGroup

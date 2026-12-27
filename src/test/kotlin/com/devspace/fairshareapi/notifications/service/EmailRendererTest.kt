@@ -39,6 +39,8 @@ class EmailRendererTest {
             .contains("Confirm or dispute it: https://app.example/groups/$groupId/settlements/$resourceId")
         assertThat(linkOf(NotificationType.RECURRING_EXPENSE_PAUSED, ResourceType.RECURRING_EXPENSE))
             .contains("https://app.example/groups/$groupId/recurring-expenses/$resourceId")
+        assertThat(linkOf(NotificationType.EXPENSE_RESTORED, ResourceType.EXPENSE))
+            .contains("View the expense: https://app.example/groups/$groupId/expenses/$resourceId")
         // A deleted expense has no page left, so the group opens
         assertThat(linkOf(NotificationType.EXPENSE_DELETED, ResourceType.EXPENSE)).contains("https://app.example/groups/$groupId\n")
         assertThat(linkOf(NotificationType.MEMBER_LEFT, ResourceType.MEMBER)).contains("https://app.example/groups/$groupId\n")
