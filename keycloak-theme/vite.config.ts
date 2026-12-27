@@ -2,9 +2,15 @@ import react from '@vitejs/plugin-react'
 import { keycloakify } from 'keycloakify/vite-plugin'
 import { defineConfig } from 'vitest/config'
 
+import { stylesheetLast } from './src/stylesheetLast'
+
 export default defineConfig({
   plugins: [
     react(),
+    {
+      name: 'stylesheet-last',
+      transformIndexHtml: { order: 'post', handler: stylesheetLast },
+    },
     keycloakify({
       themeName: 'fairshare',
       accountThemeImplementation: 'none',
