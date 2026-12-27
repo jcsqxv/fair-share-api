@@ -46,6 +46,11 @@ interface GroupMemberRepository : JpaRepository<GroupMember, UUID> {
         @Param("groupId") groupId: UUID,
     ): List<GroupMember>
 
+    fun countByGroupIdAndStatus(
+        groupId: UUID,
+        status: MemberStatus,
+    ): Int
+
     fun existsByGroupIdAndUserIdAndStatus(
         groupId: UUID,
         userId: UUID,
