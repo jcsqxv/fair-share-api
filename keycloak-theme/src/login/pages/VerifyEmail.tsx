@@ -1,12 +1,22 @@
+import { useCallback, useEffect } from 'react'
+
+import { goTo } from '../../components/goTo'
 import { Html } from '../../components/Html'
 import { Notice } from '../../components/Notice'
 import { Page } from '../../components/Page'
 import type { PageContext } from '../KcContext'
+import { useWaitForLink } from '../signUpTabs'
 
 type VerifyEmailProps = { kcContext: PageContext<'login-verify-email.ftl'> }
 
 export function VerifyEmail({ kcContext }: VerifyEmailProps) {
   const { message, url, user } = kcContext
+
+  useEffect(() => {
+    // Loading this page again then shows the step Keycloak is on, too.
+    window.history.replaceState(window.history.state, '', currentStep())
+  }, [])
+  useWaitForLink(useCallback(() => goTo(currentStep()), []))
 
   return (
     <Page
@@ -15,7 +25,7 @@ export function VerifyEmail({ kcContext }: VerifyEmailProps) {
       lead={
         <>
           We sent a link to <b>{user?.email ?? 'your address'}</b>. Open it to
-          choose a password.
+          confirm your email, then carry on here.
         </>
       }
     >

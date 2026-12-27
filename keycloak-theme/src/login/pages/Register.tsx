@@ -54,7 +54,8 @@ export function Register({ kcContext }: { kcContext: RegisterContext }) {
           autoFocus={startAtEmail}
         />
         <p className="help">
-          We’ll send you a link. You choose a password after you open it.
+          We’ll send you a link to confirm your email. Then you choose a
+          password.
         </p>
         <button type="submit" className="button is-main">
           Create account

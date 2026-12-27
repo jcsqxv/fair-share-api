@@ -1,9 +1,10 @@
 import { Field } from '../../components/Field'
 import { Html } from '../../components/Html'
 import { Notice } from '../../components/Notice'
-import { Page } from '../../components/Page'
+import { Frame, Page } from '../../components/Page'
 import type { PageContext } from '../KcContext'
 import type { I18n } from '../i18n'
+import { useWhereToFinish } from '../signUpTabs'
 
 type UpdatePasswordProps = {
   kcContext: PageContext<'login-update-password.ftl'>
@@ -17,6 +18,21 @@ export function UpdatePassword({ kcContext, i18n }: UpdatePasswordProps) {
   const error = messagesPerField.getFirstError('password')
   const confirmError = messagesPerField.getFirstError('password-confirm')
   const length = passwordPolicies?.length
+  const place = useWhereToFinish({
+    isSignUp: !isNew,
+    isFirstLook: message?.summary === i18n.msgStr('updatePasswordMessage'),
+  })
+
+  if (!place) return null
+  if (place === 'elsewhere')
+    // Without Keycloak's scripts, which would open the app here as well once
+    // the person has finished in the other tab.
+    return (
+      <Frame
+        title="Email confirmed"
+        lead="You can close this tab. Carry on where you signed up."
+      />
+    )
 
   return (
     <Page
