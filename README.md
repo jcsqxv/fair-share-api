@@ -87,7 +87,7 @@ curl -s http://localhost:8080/realms/fairshare-dev/protocol/openid-connect/token
 
 ## API overview
 
-All paths start with `/api/v1`. Money is always an integer in the currency's minor units: GHS 2375.79 is `237579`, JPY 1500 is `1500`. Lists are paged (`page`, `size`) with a fixed or allow-listed order. The full request and response shapes are in [`docs/api/openapi.json`](docs/api/openapi.json), or in Swagger UI when running with the `dev` profile.
+All paths start with `/api/v1`. Money is always an integer in the currency's minor units: GHS 2375.79 is `237579`, JPY 1500 is `1500`. `GET /currencies/supported` gives each currency's `decimals`. Lists are paged (`page`, `size`) with a fixed or allow-listed order. The full request and response shapes are in [`docs/api/openapi.json`](docs/api/openapi.json), or in Swagger UI when running with the `dev` profile.
 
 | Module | Endpoints | What they do |
 | --- | --- | --- |
@@ -101,7 +101,7 @@ All paths start with `/api/v1`. Money is always an integer in the currency's min
 | **Notifications** | `GET /notifications`; `GET /notifications/unread-count`; `PATCH /notifications/{id}/read`; `PATCH /notifications/read-all` | Your notifications, newest first, filtered by read state or group. Nobody is told about their own action. Each type goes in-app, by email, or both. |
 | **Email** | `POST /email/unsubscribe?token=…` | The one-click unsubscribe link in each email (RFC 8058), signed with HMAC. No token needed. |
 | **Audit** | `GET /groups/{id}/audit-logs` | The group's change history for its admins, filtered by resource type. IP addresses are never returned. |
-| **Currencies** | `GET /currencies/supported` | The currencies an expense or group can use. |
+| **Currencies** | `GET /currencies/supported` | The currencies an expense or group can use, each with the number of `decimals` its amounts are counted in. Use that figure rather than a browser's: they differ for some currencies, such as HUF and IQD. |
 
 More ways in:
 
