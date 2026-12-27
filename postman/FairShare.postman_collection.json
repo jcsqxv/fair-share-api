@@ -1203,6 +1203,76 @@
           ]
         },
         {
+          "id": "b446e9f6-0be3-4c4c-bcc7-5b439b58fa0d",
+          "name": "Look at an invite (as alex)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"200 OK\", () => pm.response.to.have.status(200));",
+                  "const invite = pm.response.json();",
+                  "pm.test(\"Says who is in the group so far\", () => pm.expect(invite.memberCount).to.eql(1));",
+                  "pm.test(\"No approval needed\", () => pm.expect(invite.approvalRequired).to.be.false);",
+                  "pm.test(\"No group id for someone who isn't a member\", () => pm.expect(invite.groupId).to.be.null);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/invites/{{inviteCode}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "invites",
+                "{{inviteCode}}"
+              ],
+              "query": []
+            },
+            "description": "Which group a link is for, before joining it. Anyone signed in who has the code can look.\n\n- `groupName`, and `memberCount` for its active members.\n- `approvalRequired`: whether joining needs an admin's approval. Always true for someone who was removed from the group.\n- `groupId`: only when the caller is already a member, to go straight to the group; otherwise null.\n\nLooking doesn't use the link or count towards the 10 joins an hour.\n\n**Errors:** the same as for joining: `404 INVITE_NOT_FOUND` (unknown or turned-off code), `400 INVALID_INVITE`\n(expired), `400 ARCHIVED_GROUP`.\n\nErrors share one shape: `{\"error\": {\"code\", \"message\", \"details\"}}`. Every call can also answer\n`401 UNAUTHORIZED` (no valid token) and `429 RATE_LIMITED` (wait for the `Retry-After` seconds)."
+          },
+          "response": [
+            {
+              "id": "940e964a-ab2b-49c6-ba09-793dd1591a2d",
+              "name": "200 OK",
+              "originalRequest": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/invites/{{inviteCode}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "invites",
+                    "{{inviteCode}}"
+                  ],
+                  "query": []
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"groupName\": \"Flat 4B\",\n  \"memberCount\": 1,\n  \"approvalRequired\": false,\n  \"groupId\": null\n}",
+              "_postman_previewlanguage": "json"
+            }
+          ]
+        },
+        {
           "id": "0f55286d-ae3e-52f8-8e4f-74b0fe2ac4bb",
           "name": "Join with an invite code (as alex)",
           "event": [

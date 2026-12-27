@@ -1,6 +1,6 @@
 # Postman collection
 
-`FairShare.postman_collection.json` holds every endpoint of the API (56, in 79 requests), each with
+`FairShare.postman_collection.json` holds every endpoint of the API (57, in 80 requests), each with
 what it does, who may call it, its fields, its errors and an example response. It runs against the
 Docker stack.
 
