@@ -2728,6 +2728,15 @@
             "type" : "string"
           }
         }, {
+          "description" : "Only what this person did.",
+          "in" : "query",
+          "name" : "actorId",
+          "required" : false,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
           "description" : "Zero-based page index (0..N)",
           "in" : "query",
           "name" : "page",

@@ -32,6 +32,7 @@ class GroupAuditLogService(
     fun getAuditLogs(
         groupId: UUID,
         resourceType: AuditResourceType?,
+        actorId: UUID?,
         pageable: Pageable,
     ): Page<AuditLogDTO> {
         val userId = userService.getAuthenticatedUserId()
@@ -39,12 +40,7 @@ class GroupAuditLogService(
 
         val page =
             PageableSanitizer.sanitize(pageable, allowedSorts = SORTABLE, maxPageSize = MAX_PAGE_SIZE, tiebreakerColumn = "id")
-        val entries =
-            if (resourceType == null) {
-                auditLogRepository.findAllByGroupId(groupId, page)
-            } else {
-                auditLogRepository.findAllByGroupIdAndResourceType(groupId, resourceType, page)
-            }
+        val entries = auditLogRepository.findForGroup(groupId, resourceType, actorId, page)
 
         // Every actor on the page in one query
         val actors =
