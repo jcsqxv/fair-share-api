@@ -101,7 +101,7 @@ class GroupService(
         // At most three queries however many groups: the page, its total (skipped when the page holds them all) and the caller's balance in each group on it
         val rows = groupListQueries.findPage(userId, page.pageSize, page.offset)
         val balances = balanceService.deriveCallerBalances(userId, rows.map { it.id })
-        val content = rows.map { it.toDTO(yourBalance = balances[it.id] ?: 0L) }
+        val content = rows.map { it.toDTO(yourBalance = balances[it.id] ?: 0L, imageUrls) }
         return PageableExecutionUtils.getPage(content, page) { groupListQueries.countForUser(userId) }
     }
 

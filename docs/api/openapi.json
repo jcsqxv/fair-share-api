@@ -648,6 +648,9 @@
             "format" : "date-time",
             "type" : "string"
           },
+          "createdBy" : {
+            "$ref" : "#/components/schemas/UserSummaryDTO"
+          },
           "currency" : {
             "type" : "string"
           },
@@ -675,7 +678,7 @@
             "type" : "integer"
           }
         },
-        "required" : [ "activeMembers", "createdAt", "currency", "id", "lastActivityAt", "name", "status", "yourBalance" ],
+        "required" : [ "activeMembers", "createdAt", "createdBy", "currency", "id", "lastActivityAt", "name", "status", "yourBalance" ],
         "type" : "object"
       },
       "InviteDurationRequest" : {

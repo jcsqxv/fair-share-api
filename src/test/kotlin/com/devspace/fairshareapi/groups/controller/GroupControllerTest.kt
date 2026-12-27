@@ -298,6 +298,7 @@ class GroupControllerTest {
             status = GroupStatus.ACTIVE,
             activeMembers = 2,
             yourBalance = -250,
+            createdBy = UserSummaryDTO(UUID.randomUUID(), "Ama", null),
             createdAt = Instant.now(),
             lastActivityAt = Instant.now(),
         )

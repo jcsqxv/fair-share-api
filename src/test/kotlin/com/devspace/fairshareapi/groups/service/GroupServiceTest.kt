@@ -158,7 +158,17 @@ class GroupServiceTest {
     }
 
     private fun row(group: Group) =
-        GroupListRow(group.id, group.name, group.description, group.currency, group.status, 2L, group.createdAt, group.updatedAt)
+        GroupListRow(
+            id = group.id,
+            name = group.name,
+            description = group.description,
+            currency = group.currency,
+            status = group.status,
+            activeMembers = 2L,
+            createdBy = GroupListRow.Creator(owner.id, owner.displayName, avatarKey = null, providerAvatarUrl = null),
+            createdAt = group.createdAt,
+            lastActivityAt = group.updatedAt,
+        )
 
     @Test
     fun `getGroup returns GroupDetailDTO for active member`() {

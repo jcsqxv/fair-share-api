@@ -116,6 +116,44 @@ class GroupListIntegrationTest : ApiSecurityTestBase() {
     }
 
     @Test
+    fun `each group names who created it, even after they left or deleted their account`() {
+        val leaver = createUser("Efua")
+        val deleted = createUser("Kwame")
+        group("Mine", kofi)
+        mapOf("Left" to leaver, "Deleted" to deleted).forEach { (name, creator) ->
+            val group = createGroup(creator, ama)
+            jdbcTemplate.update("UPDATE groups SET name = ? WHERE id = ?", name, group.id)
+            jdbcTemplate.update("UPDATE group_members SET role = 'ADMIN' WHERE group_id = ? AND user_id = ?", group.id, ama.id)
+            groups += group
+            mockMvc
+                .post("/api/v1/groups/${group.id}/leave") { header("Authorization", creator.bearer) }
+                .andExpect { status { isNoContent() } }
+        }
+        mockMvc
+            .delete("/api/v1/account") { header("Authorization", deleted.bearer) }
+            .andExpect { status { is2xxSuccessful() } }
+
+        val json = listJson(ama)
+
+        fun creator(name: String) = JsonPath.read<List<Map<String, Any?>>>(json, "$.content[?(@.name == '$name')].createdBy").single()
+        assertThat(creator("Mine")).containsEntry("id", ama.id.toString()).containsEntry("displayName", "Ama").containsKey("avatarUrl")
+        assertThat(creator("Left")).containsEntry("id", leaver.id.toString()).containsEntry("displayName", "Efua")
+        assertThat(creator("Deleted")).containsEntry("displayName", "Deleted user")
+    }
+
+    @Test
+    fun `the creator's picture is their own upload, or else the one from their sign-in`() {
+        group("Only", kofi)
+        jdbcTemplate.update("UPDATE users SET provider_avatar_url = 'https://pictures.example/ama.png' WHERE id = ?", ama.id)
+        assertThat(JsonPath.read<String>(listJson(kofi), "$.content[0].createdBy.avatarUrl")).isEqualTo("https://pictures.example/ama.png")
+
+        jdbcTemplate.update("UPDATE users SET avatar_key = 'avatars/ama.png' WHERE id = ?", ama.id)
+        assertThat(JsonPath.read<String>(listJson(kofi), "$.content[0].createdBy.avatarUrl"))
+            .contains("avatars/ama.png")
+            .contains("X-Amz-Signature")
+    }
+
+    @Test
     fun `the order can't be changed`() {
         group("Only", kofi)
 
@@ -189,8 +227,23 @@ class GroupListIntegrationTest : ApiSecurityTestBase() {
         query: String,
     ): ResultActionsDsl = mockMvc.get("/api/v1/groups$query") { header("Authorization", caller.bearer) }
 
-    private fun listJson(caller: TestUser): String =
-        list(caller, "?size=100")
+    private fun listJson(caller: TestUser): String = json(caller, "size" to "100")
+
+    /** Values are sent as they are, special characters included. */
+    private fun find(
+        caller: TestUser,
+        vararg query: Pair<String, String>,
+    ): ResultActionsDsl =
+        mockMvc.get("/api/v1/groups") {
+            header("Authorization", caller.bearer)
+            query.forEach { (name, value) -> param(name, value) }
+        }
+
+    private fun json(
+        caller: TestUser,
+        vararg query: Pair<String, String>,
+    ): String =
+        find(caller, *query)
             .andExpect { status { isOk() } }
             .andReturn()
             .response.contentAsString
@@ -203,12 +256,15 @@ class GroupListIntegrationTest : ApiSecurityTestBase() {
         group: Group,
     ): Any = JsonPath.read<List<Any>>(json, "$.content[?(@.id == '${group.id}')].yourBalance").single()
 
-    private fun queriesToList(caller: TestUser): Long {
+    private fun queriesToList(
+        caller: TestUser,
+        vararg query: Pair<String, String>,
+    ): Long {
         val statistics = entityManagerFactory.unwrap(SessionFactory::class.java).statistics
         statistics.isStatisticsEnabled = true
         statistics.clear()
         try {
-            list(caller, "?size=100").andExpect { status { isOk() } }
+            find(caller, "size" to "100", *query).andExpect { status { isOk() } }
             return statistics.prepareStatementCount
         } finally {
             statistics.isStatisticsEnabled = false

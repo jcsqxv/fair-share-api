@@ -63,6 +63,7 @@ data class GroupSummaryDTO(
     val activeMembers: Long,
     @field:Schema(description = MINOR_UNITS)
     val yourBalance: Long,
+    val createdBy: UserSummaryDTO,
     val createdAt: Instant,
     val lastActivityAt: Instant,
 )
