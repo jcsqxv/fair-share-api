@@ -299,7 +299,9 @@ class ExpenseControllerTest {
             createdAt = Instant.now(),
             updatedAt = Instant.now(),
             deleted = false,
+            yourGroupShare = 50L,
             yourShare = 50L,
             yourShareCurrency = "USD",
+            recurringExpenseId = null,
         )
 }

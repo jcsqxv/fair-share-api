@@ -481,6 +481,10 @@
           "receiptUrl" : {
             "type" : [ "string", "null" ]
           },
+          "recurringExpenseId" : {
+            "format" : "uuid",
+            "type" : [ "string", "null" ]
+          },
           "splitType" : {
             "enum" : [ "EQUAL", "EXACT" ],
             "type" : "string"
@@ -492,6 +496,11 @@
             "format" : "date-time",
             "type" : "string"
           },
+          "yourGroupShare" : {
+            "description" : "Money in the currency's minor units, as a whole number: 1050 is 10.50 GHS or USD. A currency without minor units, such as JPY, counts whole units.",
+            "format" : "int64",
+            "type" : "integer"
+          },
           "yourShare" : {
             "description" : "Money in the currency's minor units, as a whole number: 1050 is 10.50 GHS or USD. A currency without minor units, such as JPY, counts whole units.",
             "format" : "int64",
@@ -501,7 +510,7 @@
             "type" : "string"
           }
         },
-        "required" : [ "createdAt", "createdBy", "deleted", "expenseDate", "groupAmount", "groupCurrency", "groupId", "id", "originalAmount", "originalCurrency", "payers", "splitType", "title", "updatedAt", "yourShare", "yourShareCurrency" ],
+        "required" : [ "createdAt", "createdBy", "deleted", "expenseDate", "groupAmount", "groupCurrency", "groupId", "id", "originalAmount", "originalCurrency", "payers", "splitType", "title", "updatedAt", "yourGroupShare", "yourShare", "yourShareCurrency" ],
         "type" : "object"
       },
       "GroupDetailDTO" : {

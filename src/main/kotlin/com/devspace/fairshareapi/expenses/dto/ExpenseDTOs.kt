@@ -207,6 +207,10 @@ fun ExpenseSplit.toDTO(): ExpenseSplitDTO =
 /** The share in the person's own currency, rounded down to whole minor units. */
 private fun ExpenseSplit.targetAmount(): Long = (this.amount.toBigDecimal() * this.exchangeRate).toLong()
 
+/**
+ * An expense in the list. [yourGroupShare] is the caller's share in the group's currency, and [yourShare] the
+ * same share in their own ([yourShareCurrency]). Both are 0 when they aren't part of the expense.
+ */
 data class ExpenseSummaryDTO(
     val id: UUID,
     val groupId: UUID,
@@ -223,6 +227,8 @@ data class ExpenseSummaryDTO(
     val splitType: SplitType,
     val notes: String?,
     @field:Schema(description = MINOR_UNITS)
+    val yourGroupShare: Long,
+    @field:Schema(description = MINOR_UNITS)
     val yourShare: Long,
     val yourShareCurrency: String,
     val receiptUrl: String?,
@@ -230,6 +236,8 @@ data class ExpenseSummaryDTO(
     val createdAt: Instant,
     val updatedAt: Instant,
     val deleted: Boolean,
+    /** The recurring expense that created this expense; null for one added by hand. */
+    val recurringExpenseId: UUID?,
 )
 
 fun Expense.toSummaryDTO(
@@ -254,6 +262,7 @@ fun Expense.toSummaryDTO(
         groupCurrency = this.group.currency,
         splitType = this.splitType,
         notes = this.notes,
+        yourGroupShare = split?.amount ?: 0L,
         yourShare = shareAmount,
         yourShareCurrency = shareCurrency,
         receiptUrl = imageUrls.presigned(this.receiptKey),
@@ -261,5 +270,6 @@ fun Expense.toSummaryDTO(
         createdAt = this.createdAt,
         updatedAt = this.updatedAt,
         deleted = this.deletedAt != null,
+        recurringExpenseId = this.recurringExpenseId,
     )
 }
