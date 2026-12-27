@@ -125,6 +125,22 @@ class ExpenseDetailIntegrationTest : ApiSecurityTestBase() {
     }
 
     @Test
+    fun `the person who added the expense is named, also after they leave`() {
+        val expense = saveExpense(group, ama to 500L, kofi to 500L)
+        val membership =
+            groupMemberRepository.findByGroupIdAndUserIdAndStatus(group.id, ama.id, MemberStatus.ACTIVE)!!
+        membership.status = MemberStatus.LEFT
+        membership.leftAt = Instant.now()
+        groupMemberRepository.save(membership)
+
+        getExpense(kofi, expense.id).andExpect {
+            status { isOk() }
+            jsonPath("$.createdBy.id") { value(ama.id.toString()) }
+            jsonPath("$.createdBy.displayName") { value("Ama") }
+        }
+    }
+
+    @Test
     fun `an expense in an archived group can be viewed`() {
         val expense = saveExpense(group, ama to 500L, kofi to 500L)
         group.status = GroupStatus.ARCHIVED

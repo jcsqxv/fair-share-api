@@ -103,6 +103,10 @@ class RecurringExpenseJobIntegrationTest : ApiSecurityTestBase() {
             status { isOk() }
             jsonPath("$.recurringExpenseId") { value(id.toString()) }
         }
+        mockMvc.get("/api/v1/groups/${group.id}/expenses") { header("Authorization", ama.bearer) }.andExpect {
+            status { isOk() }
+            jsonPath("$.content[0].recurringExpenseId") { value(id.toString()) }
+        }
         assertThat(
             jdbcTemplate.queryForObject(
                 "SELECT actor_id FROM audit_logs WHERE resource_id = ? AND action = 'EXPENSE_CREATED'",

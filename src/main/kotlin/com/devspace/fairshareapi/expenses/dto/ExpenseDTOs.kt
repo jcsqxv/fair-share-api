@@ -8,6 +8,7 @@ import com.devspace.fairshareapi.shared.openapi.MINOR_UNITS
 import com.devspace.fairshareapi.shared.storage.ImageUrls
 import com.devspace.fairshareapi.shared.validation.NoControlCharacters
 import com.devspace.fairshareapi.shared.validation.SingleLine
+import com.devspace.fairshareapi.users.dto.UserSummaryDTO
 import io.swagger.v3.oas.annotations.media.Schema
 import jakarta.validation.Valid
 import jakarta.validation.constraints.Max
@@ -111,7 +112,7 @@ data class ExpenseDetailDTO(
     val expenseDate: LocalDate,
     val notes: String?,
     val receiptUrl: String?,
-    val createdBy: UUID,
+    val createdBy: UserSummaryDTO,
     val createdAt: Instant,
     val updatedAt: Instant,
     val deleted: Boolean,
@@ -184,7 +185,7 @@ fun Expense.toDetailDTO(
         expenseDate = this.expenseDate,
         notes = this.notes,
         receiptUrl = imageUrls.presigned(this.receiptKey),
-        createdBy = this.createdBy.id,
+        createdBy = UserSummaryDTO(this.createdBy, imageUrls.avatar(this.createdBy)),
         createdAt = this.createdAt,
         updatedAt = this.updatedAt,
         deleted = this.deletedAt != null,
@@ -207,6 +208,11 @@ fun ExpenseSplit.toDTO(): ExpenseSplitDTO =
 /** The share in the person's own currency, rounded down to whole minor units. */
 private fun ExpenseSplit.targetAmount(): Long = (this.amount.toBigDecimal() * this.exchangeRate).toLong()
 
+/**
+ * An expense in the list. [yourGroupShare] is the caller's share in the group's currency, and [yourShare] the
+ * same share in their own ([yourShareCurrency]). When they aren't part of the expense both are 0 and
+ * the currency is null; a very small expense can also give someone in it a share of 0.
+ */
 data class ExpenseSummaryDTO(
     val id: UUID,
     val groupId: UUID,
@@ -223,25 +229,27 @@ data class ExpenseSummaryDTO(
     val splitType: SplitType,
     val notes: String?,
     @field:Schema(description = MINOR_UNITS)
+    val yourGroupShare: Long,
+    @field:Schema(description = MINOR_UNITS)
     val yourShare: Long,
-    val yourShareCurrency: String,
+    val yourShareCurrency: String?,
     val receiptUrl: String?,
-    val createdBy: UUID,
+    val createdBy: UserSummaryDTO,
     val createdAt: Instant,
     val updatedAt: Instant,
     val deleted: Boolean,
+    /** The recurring expense that created this expense; null for one added by hand. */
+    val recurringExpenseId: UUID?,
 )
 
+/** [creator] is passed in, as reading it from each expense would add a query for every person on the page. */
 fun Expense.toSummaryDTO(
     payers: List<ExpensePayer>,
     split: ExpenseSplit?,
+    creator: UserSummaryDTO,
     imageUrls: ImageUrls,
-): ExpenseSummaryDTO {
-    val shareAmount = split?.targetAmount() ?: 0L
-
-    val shareCurrency = split?.targetCurrency ?: ""
-
-    return ExpenseSummaryDTO(
+): ExpenseSummaryDTO =
+    ExpenseSummaryDTO(
         id = this.id,
         groupId = this.group.id,
         payers = payers.map { it.toDTO(imageUrls) },
@@ -254,12 +262,13 @@ fun Expense.toSummaryDTO(
         groupCurrency = this.group.currency,
         splitType = this.splitType,
         notes = this.notes,
-        yourShare = shareAmount,
-        yourShareCurrency = shareCurrency,
+        yourGroupShare = split?.amount ?: 0L,
+        yourShare = split?.targetAmount() ?: 0L,
+        yourShareCurrency = split?.targetCurrency,
         receiptUrl = imageUrls.presigned(this.receiptKey),
-        createdBy = this.createdBy.id,
+        createdBy = creator,
         createdAt = this.createdAt,
         updatedAt = this.updatedAt,
         deleted = this.deletedAt != null,
+        recurringExpenseId = this.recurringExpenseId,
     )
-}

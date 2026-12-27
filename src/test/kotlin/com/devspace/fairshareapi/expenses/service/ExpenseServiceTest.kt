@@ -71,6 +71,7 @@ class ExpenseServiceTest {
                 expensePayerRepository,
                 groupService,
                 userService,
+                mock(),
                 auditLogService,
                 notificationService,
                 exchangeRateService,
