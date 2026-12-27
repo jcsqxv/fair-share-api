@@ -3488,7 +3488,7 @@
               ],
               "query": []
             },
-            "description": "Adds one photo, such as a receipt or a transfer screenshot. Photos are optional, and an expense can have at most 5. Send a JPEG, PNG or WebP of up to 5 MB as the multipart part `file`. The type is read from the file's bytes, not its name; metadata such as a photo's GPS position is removed before it is stored. Only the person\nwho added the expense, one of its payers, or an admin.\n\nThe answer is the expense. `photos` lists each photo, oldest first, with who added it, when, and `url`, a signed link that works for an hour.\n\nAn optional `Idempotency-Key` (a UUID) makes a retry safe: the same photo sent again with the same key is added only once.\n\n**Errors:** `400 PHOTO_LIMIT_REACHED`, with the `maximum` in `details`; `400 ARCHIVED_GROUP`; `403 ACCESS_DENIED`; `404 EXPENSE_NOT_FOUND`; `413 FILE_TOO_LARGE`; `415 UNSUPPORTED_MEDIA_TYPE`; `422 IDEMPOTENCY_KEY_REUSED` for a different photo with the same key.\n\nIn the Postman app, if the file shows as missing, pick `postman/receipt.png` in the Body tab, or put it in Postman's working directory (Settings > General).\n\nErrors share one shape: `{\"error\": {\"code\", \"message\", \"details\"}}`. Every call can also answer\n`401 UNAUTHORIZED` (no valid token) and `429 RATE_LIMITED` (wait for the `Retry-After` seconds).",
+            "description": "Adds one photo, such as a receipt or a transfer screenshot. Photos are optional, and an expense can have at most 5. Send a JPEG, PNG or WebP of up to 5 MB as the multipart part `file`. The type is read from the file's bytes, not its name; metadata such as a photo's GPS position is removed before it is stored. Only the person\nwho added the expense, one of its payers, or an admin.\n\nThe answer is the expense. `photos` lists each photo, oldest first, with who added it, when, and `url`, a signed link that works for an hour.\n\nAn optional `Idempotency-Key` (a UUID) makes a retry safe: the same photo sent again with the same key is added only once.\n\n**Errors:** `400 PHOTO_LIMIT_REACHED`, with the `maximum` in `details`; `409 PHOTO_ALREADY_ADDED` when the same file is already on the expense; `400 ARCHIVED_GROUP`; `403 ACCESS_DENIED`; `404 EXPENSE_NOT_FOUND`; `413 FILE_TOO_LARGE`; `415 UNSUPPORTED_MEDIA_TYPE`; `422 IDEMPOTENCY_KEY_REUSED` for a different photo with the same key.\n\nIn the Postman app, if the file shows as missing, pick `postman/receipt.png` in the Body tab, or put it in Postman's working directory (Settings > General).\n\nErrors share one shape: `{\"error\": {\"code\", \"message\", \"details\"}}`. Every call can also answer\n`401 UNAUTHORIZED` (no valid token) and `429 RATE_LIMITED` (wait for the `Retry-After` seconds).",
             "body": {
               "mode": "formdata",
               "formdata": [
@@ -3656,6 +3656,99 @@
                 }
               ],
               "body": "{\n  \"id\": \"01a2acbb-676d-704e-90aa-1e9bc897c9fb\",\n  \"groupId\": \"01a2acbb-65cd-74b5-b8e3-df3f01b35d50\",\n  \"payers\": [\n    {\n      \"userId\": \"01a2acbb-268c-73e1-8bac-b042805cbf21\",\n      \"displayName\": \"Dev User\",\n      \"originalAmount\": 30000,\n      \"groupAmount\": 30000\n    }\n  ],\n  \"title\": \"Groceries\",\n  \"originalAmount\": 30000,\n  \"originalCurrency\": \"GHS\",\n  \"groupAmount\": 30000,\n  \"groupCurrency\": \"GHS\",\n  \"exchangeRate\": 1.0,\n  \"rateDate\": \"2026-12-25\",\n  \"splitType\": \"EQUAL\",\n  \"category\": \"Food\",\n  \"expenseDate\": \"2026-12-25\",\n  \"notes\": \"Market run, Saturday\",\n  \"createdBy\": {\n    \"id\": \"01a2acbb-268c-73e1-8bac-b042805cbf21\",\n    \"displayName\": \"Dev User\",\n    \"avatarUrl\": null\n  },\n  \"createdAt\": \"2026-12-25T10:24:52.590004Z\",\n  \"updatedAt\": \"2026-12-25T10:24:52.759526861Z\",\n  \"deleted\": false,\n  \"splits\": [\n    {\n      \"id\": \"01a2acbb-676e-736e-a6df-064a326151f4\",\n      \"userId\": \"01a2acbb-2730-75c1-8076-2f77e4c35df4\",\n      \"displayName\": \"Alex User\",\n      \"originalAmount\": 10000,\n      \"groupAmount\": 10000,\n      \"targetAmount\": 838,\n      \"targetCurrency\": \"USD\",\n      \"exchangeRate\": 0.083861\n    },\n    {\n      \"id\": \"01a2acbb-676e-736d-8189-4576ee40eed8\",\n      \"userId\": \"01a2acbb-268c-73e1-8bac-b042805cbf21\",\n      \"displayName\": \"Dev User\",\n      \"originalAmount\": 10000,\n      \"groupAmount\": 10000,\n      \"targetAmount\": 10000,\n      \"targetCurrency\": \"GHS\",\n      \"exchangeRate\": 1.0\n    },\n    {\n      \"id\": \"01a2acbb-676e-736f-9c75-d6c6bdc8830d\",\n      \"userId\": \"01a2acbb-2780-7297-b506-e034e8bb4bfd\",\n      \"displayName\": \"Sam User\",\n      \"originalAmount\": 10000,\n      \"groupAmount\": 10000,\n      \"targetAmount\": 838,\n      \"targetCurrency\": \"USD\",\n      \"exchangeRate\": 0.083861\n    }\n  ],\n  \"photos\": [\n    {\n      \"id\": \"01a2acbb-6a10-7c1e-9d54-3b7e52c0a8f1\",\n      \"url\": \"http://127.0.0.1:4566/fair-share-dev/expense-photos/01a2acbb-65cd-74b5-b8e3-df3f01b35d50/d97c3af5-7c0e-47f1-bdfa-810de243e17f.png?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Date=20261225T102452Z&X-Amz-SignedHeaders=host&X-Amz-Credential=test%2F20261225%2Fus-east-1%2Fs3%2Faws4_request&X-Amz-Expires=3600&X-Amz-Signature=879e0e2134a280f515011dce45ffd9a22d6de0553c90c9a2a87dd96a8348378f\",\n      \"addedBy\": {\n        \"id\": \"01a2acbb-268c-73e1-8bac-b042805cbf21\",\n        \"displayName\": \"Dev User\",\n        \"avatarUrl\": null\n      },\n      \"addedAt\": \"2026-12-25T10:24:52.741208Z\"\n    }\n  ],\n  \"recurringExpenseId\": null\n}",
+              "_postman_previewlanguage": "json"
+            }
+          ]
+        },
+        {
+          "id": "743cd405-d596-5dde-8b6e-d3baa0c2728c",
+          "name": "Add the same photo again (as dev)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"409 Conflict\", () => pm.response.to.have.status(409));",
+                  "pm.test(\"already there\", () => pm.expect(pm.response.json().error.code).to.eql(\"PHOTO_ALREADY_ADDED\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/groups/{{groupId}}/expenses/{{expenseId}}/photos",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "groups",
+                "{{groupId}}",
+                "expenses",
+                "{{expenseId}}",
+                "photos"
+              ],
+              "query": []
+            },
+            "description": "The same file without the key is a copy, not a retry, so it is refused. It can go on another expense, or on this one again once\nit is removed.\n\n**Errors:** `409 PHOTO_ALREADY_ADDED`.\n\nErrors share one shape: `{\"error\": {\"code\", \"message\", \"details\"}}`. Every call can also answer\n`401 UNAUTHORIZED` (no valid token) and `429 RATE_LIMITED` (wait for the `Retry-After` seconds).",
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "file",
+                  "type": "file",
+                  "src": "receipt.png"
+                }
+              ]
+            }
+          },
+          "response": [
+            {
+              "id": "1bcc4821-605c-5b4c-8a71-9bf4e1c33bed",
+              "name": "409 Conflict",
+              "originalRequest": {
+                "method": "POST",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/groups/{{groupId}}/expenses/{{expenseId}}/photos",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "groups",
+                    "{{groupId}}",
+                    "expenses",
+                    "{{expenseId}}",
+                    "photos"
+                  ],
+                  "query": []
+                },
+                "body": {
+                  "mode": "formdata",
+                  "formdata": [
+                    {
+                      "key": "file",
+                      "type": "file",
+                      "src": "receipt.png"
+                    }
+                  ]
+                }
+              },
+              "status": "Conflict",
+              "code": 409,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"PHOTO_ALREADY_ADDED\",\n    \"message\": \"This photo is already on the expense.\",\n    \"details\": []\n  }\n}",
               "_postman_previewlanguage": "json"
             }
           ]

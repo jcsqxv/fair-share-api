@@ -130,18 +130,21 @@ asj sam POST $G/expenses -d "{\"title\":\"Streaming\",\"amount\":1500,\"currency
 
 The expense keeps USD 15.00 and its value in GHS at today's market rate.
 
-A photo, sent twice with one key, then the list:
+A photo, sent twice with one key and once without, then the list:
 
 ```bash
 KEY=$(uuidgen)
 as dev POST $G/expenses/$EXP/photos -H "Idempotency-Key: $KEY" -F file=@receipt.png \
   | jq '.photos[] | {url, addedBy: .addedBy.displayName, addedAt}'
 as dev POST $G/expenses/$EXP/photos -H "Idempotency-Key: $KEY" -F file=@receipt.png | jq '.photos | length'
+as dev POST $G/expenses/$EXP/photos -F file=@receipt.png | jq .error.code
 as dev GET "$G/expenses?size=5" | jq '.content[] | .title'
 ```
 
 The photo has a link that works for an hour; opening it in a browser shows the
-image. Sending it again with the same key still gives 1 photo. The list shows the three expenses, newest first.
+image. Sending it again with the same key still gives 1 photo. Without the key it
+is a copy, and is refused: `PHOTO_ALREADY_ADDED` (`409`). The list shows the
+three expenses, newest first.
 
 Search, then delete an expense and bring it back:
 
