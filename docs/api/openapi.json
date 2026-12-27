@@ -2710,6 +2710,7 @@
     },
     "/api/v1/groups/{groupId}/audit-logs" : {
       "get" : {
+        "description" : "The group's activity, for its admins. `q` looks in the name of whoever did it, and in the title of the expense it was about.",
         "operationId" : "getAuditLogs",
         "parameters" : [ {
           "in" : "path",
@@ -2734,6 +2735,16 @@
           "required" : false,
           "schema" : {
             "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "description" : "Any part of the text, in any case. Empty means no search.",
+          "in" : "query",
+          "name" : "q",
+          "required" : false,
+          "schema" : {
+            "maxLength" : 100,
+            "minLength" : 0,
             "type" : "string"
           }
         }, {
@@ -3122,6 +3133,16 @@
           "required" : false,
           "schema" : {
             "type" : "boolean"
+          }
+        }, {
+          "description" : "Any part of the title, the category, the notes or the name of someone who paid, in any case. Empty means no search.",
+          "in" : "query",
+          "name" : "q",
+          "required" : false,
+          "schema" : {
+            "maxLength" : 100,
+            "minLength" : 0,
+            "type" : "string"
           }
         }, {
           "description" : "Zero-based page index (0..N)",
@@ -5579,6 +5600,16 @@
             "type" : "string"
           }
         }, {
+          "description" : "Any part of the payer's or recipient's name, the note or the payment reference, in any case. Empty means no search.",
+          "in" : "query",
+          "name" : "q",
+          "required" : false,
+          "schema" : {
+            "maxLength" : 100,
+            "minLength" : 0,
+            "type" : "string"
+          }
+        }, {
           "description" : "Zero-based page index (0..N)",
           "in" : "query",
           "name" : "page",
@@ -6212,6 +6243,7 @@
     },
     "/api/v1/notifications" : {
       "get" : {
+        "description" : "The caller's notifications, newest first. `q` looks in the title and the body.",
         "operationId" : "getNotifications",
         "parameters" : [ {
           "in" : "query",
@@ -6226,6 +6258,16 @@
           "required" : false,
           "schema" : {
             "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "description" : "Any part of the text, in any case. Empty means no search.",
+          "in" : "query",
+          "name" : "q",
+          "required" : false,
+          "schema" : {
+            "maxLength" : 100,
+            "minLength" : 0,
             "type" : "string"
           }
         }, {

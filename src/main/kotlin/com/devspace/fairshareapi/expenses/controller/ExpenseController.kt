@@ -111,7 +111,7 @@ class ExpenseController(
     @GetMapping
     fun getExpenses(
         @PathVariable groupId: UUID,
-        @ParameterObject @ModelAttribute filter: ExpenseFilterRequest,
+        @Valid @ParameterObject @ModelAttribute filter: ExpenseFilterRequest,
         @ParameterObject
         @PageableDefault(size = 20, sort = ["expenseDate"], direction = Sort.Direction.DESC)
         pageable: Pageable,

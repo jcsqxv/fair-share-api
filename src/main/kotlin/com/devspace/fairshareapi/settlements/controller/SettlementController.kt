@@ -66,7 +66,7 @@ class SettlementController(
     @GetMapping
     fun getSettlements(
         @PathVariable groupId: UUID,
-        @ParameterObject @ModelAttribute filter: SettlementFilterRequest,
+        @Valid @ParameterObject @ModelAttribute filter: SettlementFilterRequest,
         @ParameterObject
         @PageableDefault(size = 20, sort = ["createdAt"], direction = Sort.Direction.DESC)
         pageable: Pageable,

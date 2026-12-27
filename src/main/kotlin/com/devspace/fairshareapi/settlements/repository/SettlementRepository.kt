@@ -22,19 +22,28 @@ interface SettlementRepository : JpaRepository<Settlement, UUID> {
         status: SettlementStatus,
     ): Boolean
 
-    /** A page of the group's settlements in any of [statuses], involving [userId] as payer or recipient if given. */
+    /**
+     * A page of the group's settlements in any of [statuses], involving [userId] as payer or recipient if given, and
+     * matching [pattern] (see `SearchPattern`) if given.
+     */
     @Query(
         """
         SELECT s FROM Settlement s
         WHERE s.groupId = :groupId
           AND s.status IN :statuses
           AND (:userId IS NULL OR s.payerId = :userId OR s.recipientId = :userId)
+          AND (CAST(:pattern AS string) IS NULL
+              OR LOWER(s.note) LIKE LOWER(CAST(:pattern AS string)) ESCAPE '\'
+              OR LOWER(s.proofReference) LIKE LOWER(CAST(:pattern AS string)) ESCAPE '\'
+              OR EXISTS (SELECT 1 FROM User u WHERE u.id IN (s.payerId, s.recipientId)
+                         AND LOWER(u.displayName) LIKE LOWER(CAST(:pattern AS string)) ESCAPE '\'))
         """,
     )
     fun findForList(
         @Param("groupId") groupId: UUID,
         @Param("statuses") statuses: Collection<SettlementStatus>,
         @Param("userId") userId: UUID?,
+        @Param("pattern") pattern: String?,
         pageable: Pageable,
     ): Page<Settlement>
 

@@ -4,12 +4,14 @@ import com.devspace.fairshareapi.expenses.dto.ExpenseRequest
 import com.devspace.fairshareapi.settlements.domain.ProofType
 import com.devspace.fairshareapi.settlements.domain.Settlement
 import com.devspace.fairshareapi.settlements.domain.SettlementStatus
+import com.devspace.fairshareapi.shared.SearchPattern
 import com.devspace.fairshareapi.shared.openapi.MINOR_UNITS
 import com.devspace.fairshareapi.shared.storage.ImageUrls
 import com.devspace.fairshareapi.shared.validation.NoControlCharacters
 import com.devspace.fairshareapi.shared.validation.SingleLine
 import com.devspace.fairshareapi.users.domain.User
 import com.devspace.fairshareapi.users.dto.UserSummaryDTO
+import io.swagger.v3.oas.annotations.Parameter
 import io.swagger.v3.oas.annotations.media.Schema
 import jakarta.validation.constraints.Max
 import jakarta.validation.constraints.Min
@@ -20,10 +22,18 @@ import java.time.Instant
 import java.time.LocalDate
 import java.util.UUID
 
-/** Filters for the settlement list: any of [status] (all when empty), and [userId] as payer or recipient. */
+/** Filters for the settlement list: any of [status] (all when empty), [userId] as payer or recipient, and a search. */
 data class SettlementFilterRequest(
     val status: List<SettlementStatus>? = null,
     val userId: UUID? = null,
+    @field:Parameter(
+        description =
+            "Any part of the payer's or recipient's name, the note or the payment reference, in any case. " +
+                "Empty means no search.",
+    )
+    @field:SingleLine
+    @field:Size(max = SearchPattern.MAX_LENGTH, message = "A search can't be longer than 100 characters.")
+    val q: String? = null,
 )
 
 /** Why the recipient disputes a settlement; told to the payer and kept on the settlement. */

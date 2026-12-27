@@ -20,6 +20,7 @@ import com.devspace.fairshareapi.settlements.dto.SettlementRequest
 import com.devspace.fairshareapi.settlements.dto.toDTO
 import com.devspace.fairshareapi.settlements.repository.SettlementRepository
 import com.devspace.fairshareapi.shared.PageableSanitizer
+import com.devspace.fairshareapi.shared.SearchPattern
 import com.devspace.fairshareapi.shared.exception.ArchivedGroupException
 import com.devspace.fairshareapi.shared.exception.BusinessRuleException
 import com.devspace.fairshareapi.shared.exception.InvalidStateTransitionException
@@ -217,7 +218,7 @@ class SettlementService(
         val page =
             PageableSanitizer.sanitize(pageable, allowedSorts = SORTABLE, tiebreakerColumn = "id")
         val statuses = filter.status.orEmpty().ifEmpty { SettlementStatus.entries }
-        val settlements = settlementRepository.findForList(groupId, statuses, filter.userId, page)
+        val settlements = settlementRepository.findForList(groupId, statuses, filter.userId, SearchPattern.containing(filter.q), page)
         return PageImpl(toDTOs(groupId, settlements.content), page, settlements.totalElements)
     }
 
