@@ -73,6 +73,26 @@
         "required" : [ "currency", "groupId", "raw", "simplified", "totalOwed", "totalOwing" ],
         "type" : "object"
       },
+      "BalanceTotalsDTO" : {
+        "properties" : {
+          "currency" : {
+            "type" : "string"
+          },
+          "groupId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "members" : {
+            "description" : "Every active member, and anyone who left or was removed if one of their figures isn't zero. Active members come first, then by the date they joined.",
+            "items" : {
+              "$ref" : "#/components/schemas/MemberTotalsDTO"
+            },
+            "type" : "array"
+          }
+        },
+        "required" : [ "currency", "groupId", "members" ],
+        "type" : "object"
+      },
       "BilateralBalanceDTO" : {
         "properties" : {
           "amount" : {
@@ -761,6 +781,51 @@
           }
         },
         "required" : [ "updated" ],
+        "type" : "object"
+      },
+      "MemberTotalsDTO" : {
+        "properties" : {
+          "avatarUrl" : {
+            "type" : [ "string", "null" ]
+          },
+          "balance" : {
+            "description" : "Positive: they are owed this much. Negative: they owe it. Money in the currency's minor units, as a whole number: 1050 is 10.50 GHS or USD. A currency without minor units, such as JPY, counts whole units.",
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "displayName" : {
+            "type" : "string"
+          },
+          "paid" : {
+            "description" : "What they paid towards expenses. Money in the currency's minor units, as a whole number: 1050 is 10.50 GHS or USD. A currency without minor units, such as JPY, counts whole units.",
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "received" : {
+            "description" : "What others paid back to them, in confirmed settlements. Money in the currency's minor units, as a whole number: 1050 is 10.50 GHS or USD. A currency without minor units, such as JPY, counts whole units.",
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "sent" : {
+            "description" : "What they paid back to others, in confirmed settlements. Money in the currency's minor units, as a whole number: 1050 is 10.50 GHS or USD. A currency without minor units, such as JPY, counts whole units.",
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "share" : {
+            "description" : "Their part of the expenses. Money in the currency's minor units, as a whole number: 1050 is 10.50 GHS or USD. A currency without minor units, such as JPY, counts whole units.",
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "status" : {
+            "enum" : [ "ACTIVE", "INVITED", "LEFT", "REMOVED" ],
+            "type" : "string"
+          },
+          "userId" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        },
+        "required" : [ "balance", "displayName", "paid", "received", "sent", "share", "status", "userId" ],
         "type" : "object"
       },
       "NotificationDTO" : {
@@ -2666,6 +2731,84 @@
               "application/json" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/BalanceSummaryDTO"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "The request breaks a rule: `VALIDATION_ERROR` lists the fields in `details`; other codes name the rule, such as `ARCHIVED_GROUP`, `UNSETTLED_BALANCE` or `INVALID_STATE_TRANSITION`."
+          },
+          "401" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "No valid access token: `UNAUTHORIZED`."
+          },
+          "403" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "Not allowed for this person, such as a non-member or non-admin: `ACCESS_DENIED`."
+          },
+          "404" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "Not found, or not visible to this person: a `*_NOT_FOUND` code."
+          },
+          "429" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "Too many requests: `RATE_LIMITED`. The `Retry-After` header gives the seconds to wait."
+          }
+        },
+        "tags" : [ "balance-controller" ]
+      }
+    },
+    "/api/v1/groups/{groupId}/balances/totals" : {
+      "get" : {
+        "description" : "How each member's balance came about: what they paid, their share, and what was paid back. For any active member of the group.",
+        "operationId" : "getTotals",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "groupId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/BalanceTotalsDTO"
                 }
               }
             },
