@@ -71,6 +71,15 @@ class SettlementExceedsBalanceException(
         "A settlement can't be more than the payer owes or the recipient is owed. The most you can settle now is $maximum.",
     )
 
+/** Restoring an expense would give people a balance they can no longer settle, as they have left. [names] is who. */
+class FormerMemberBalanceException(
+    val names: List<String>,
+) : BadRequestException(
+        "FORMER_MEMBER_BALANCE",
+        "This expense can't be restored because it would change the balance of ${names.joinToString(", ")}, " +
+            "who ${if (names.size == 1) "is" else "are"} no longer in the group.",
+    )
+
 /** One group that keeps a person from deleting their account, and why. */
 data class DeletionBlocker(
     val groupId: java.util.UUID,

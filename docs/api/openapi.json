@@ -4,7 +4,7 @@
       "AuditLogDTO" : {
         "properties" : {
           "action" : {
-            "enum" : [ "EXPENSE_CREATED", "EXPENSE_UPDATED", "EXPENSE_DELETED", "RECURRING_EXPENSE_CREATED", "RECURRING_EXPENSE_UPDATED", "RECURRING_EXPENSE_PAUSED", "RECURRING_EXPENSE_RESUMED", "RECURRING_EXPENSE_ENDED", "SETTLEMENT_INITIATED", "SETTLEMENT_CONFIRMED", "SETTLEMENT_DISPUTED", "SETTLEMENT_CANCELLED", "MEMBER_JOINED", "MEMBER_LEFT", "MEMBER_REMOVED", "MEMBER_ROLE_CHANGED", "GROUP_CREATED", "GROUP_UPDATED", "GROUP_ARCHIVED", "GROUP_REACTIVATED", "INVITE_CREATED", "INVITE_DEACTIVATED", "INVITE_DELETED", "JOIN_REQUESTED", "JOIN_REQUEST_APPROVED", "JOIN_REQUEST_REJECTED", "JOIN_REQUEST_CANCELLED", "ACCOUNT_DELETED" ],
+            "enum" : [ "EXPENSE_CREATED", "EXPENSE_UPDATED", "EXPENSE_DELETED", "EXPENSE_RESTORED", "RECURRING_EXPENSE_CREATED", "RECURRING_EXPENSE_UPDATED", "RECURRING_EXPENSE_PAUSED", "RECURRING_EXPENSE_RESUMED", "RECURRING_EXPENSE_ENDED", "SETTLEMENT_INITIATED", "SETTLEMENT_CONFIRMED", "SETTLEMENT_DISPUTED", "SETTLEMENT_CANCELLED", "MEMBER_JOINED", "MEMBER_LEFT", "MEMBER_REMOVED", "MEMBER_ROLE_CHANGED", "GROUP_CREATED", "GROUP_UPDATED", "GROUP_ARCHIVED", "GROUP_REACTIVATED", "INVITE_CREATED", "INVITE_DEACTIVATED", "INVITE_DELETED", "JOIN_REQUESTED", "JOIN_REQUEST_APPROVED", "JOIN_REQUEST_REJECTED", "JOIN_REQUEST_CANCELLED", "ACCOUNT_DELETED" ],
             "type" : "string"
           },
           "actor" : {
@@ -886,7 +886,7 @@
             "type" : "string"
           },
           "type" : {
-            "enum" : [ "MEMBER_JOINED", "MEMBER_LEFT", "MEMBER_REMOVED", "EXPENSE_ADDED", "EXPENSE_EDITED", "EXPENSE_DELETED", "SETTLEMENT_INITIATED", "SETTLEMENT_CONFIRMED", "SETTLEMENT_DISPUTED", "SETTLEMENT_CANCELLED", "BALANCE_REMINDER", "GROUP_ARCHIVED", "GROUP_REACTIVATED", "RECURRING_EXPENSE_PAUSED", "JOIN_REQUESTED", "JOIN_APPROVED", "JOIN_REJECTED" ],
+            "enum" : [ "MEMBER_JOINED", "MEMBER_LEFT", "MEMBER_REMOVED", "EXPENSE_ADDED", "EXPENSE_EDITED", "EXPENSE_DELETED", "EXPENSE_RESTORED", "SETTLEMENT_INITIATED", "SETTLEMENT_CONFIRMED", "SETTLEMENT_DISPUTED", "SETTLEMENT_CANCELLED", "BALANCE_REMINDER", "GROUP_ARCHIVED", "GROUP_REACTIVATED", "RECURRING_EXPENSE_PAUSED", "JOIN_REQUESTED", "JOIN_APPROVED", "JOIN_REJECTED" ],
             "type" : "string"
           }
         },
@@ -3996,6 +3996,92 @@
             }
           }
         },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ExpenseDetailDTO"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "The request breaks a rule: `VALIDATION_ERROR` lists the fields in `details`; other codes name the rule, such as `ARCHIVED_GROUP`, `UNSETTLED_BALANCE` or `INVALID_STATE_TRANSITION`."
+          },
+          "401" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "No valid access token: `UNAUTHORIZED`."
+          },
+          "403" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "Not allowed for this person, such as a non-member or non-admin: `ACCESS_DENIED`."
+          },
+          "404" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "Not found, or not visible to this person: a `*_NOT_FOUND` code."
+          },
+          "429" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "Too many requests: `RATE_LIMITED`. The `Retry-After` header gives the seconds to wait."
+          }
+        },
+        "tags" : [ "expense-controller" ]
+      }
+    },
+    "/api/v1/groups/{groupId}/expenses/{expenseId}/restore" : {
+      "post" : {
+        "description" : "Brings a deleted expense back as it was, with the exchange rate it had. Allowed to whoever may delete it. One that isn't deleted is answered as it is. `400 FORMER_MEMBER_BALANCE` when someone who has left the group would have a balance again; the message has their names.",
+        "operationId" : "restoreExpense",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "groupId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "in" : "path",
+          "name" : "expenseId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
         "responses" : {
           "200" : {
             "content" : {

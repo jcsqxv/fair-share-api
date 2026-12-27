@@ -7,6 +7,7 @@ import com.devspace.fairshareapi.expenses.dto.ExpenseSummaryDTO
 import com.devspace.fairshareapi.expenses.service.ExpenseService
 import com.devspace.fairshareapi.expenses.service.PayerProofService
 import com.devspace.fairshareapi.expenses.service.ReceiptService
+import io.swagger.v3.oas.annotations.Operation
 import jakarta.validation.Valid
 import org.springdoc.core.annotations.ParameterObject
 import org.springframework.data.domain.Page
@@ -72,6 +73,19 @@ class ExpenseController(
         @PathVariable groupId: UUID,
         @PathVariable expenseId: UUID,
     ) = expenseService.deleteExpense(groupId, expenseId)
+
+    /** Brings a deleted expense back as it was. One that isn't deleted is answered as it is. */
+    @Operation(
+        description =
+            "Brings a deleted expense back as it was, with the exchange rate it had. Allowed to whoever may delete it. " +
+                "One that isn't deleted is answered as it is. `400 FORMER_MEMBER_BALANCE` when someone who has left " +
+                "the group would have a balance again; the message has their names.",
+    )
+    @PostMapping("/{expenseId}/restore")
+    fun restoreExpense(
+        @PathVariable groupId: UUID,
+        @PathVariable expenseId: UUID,
+    ): ExpenseDetailDTO = expenseService.restoreExpense(groupId, expenseId)
 
     /** A JPEG, PNG or WebP of up to 5 MB, sent as the multipart part `file`; replaces any receipt already attached. */
     @PostMapping("/{expenseId}/receipt", consumes = [MediaType.MULTIPART_FORM_DATA_VALUE])

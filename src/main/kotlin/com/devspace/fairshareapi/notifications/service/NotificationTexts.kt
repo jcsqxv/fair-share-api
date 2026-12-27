@@ -77,6 +77,13 @@ object NotificationTexts {
         currency: String,
     ) = NotificationMessage("$ACTOR deleted ${title.typed()}", "It was ${money(amount, currency)}", actor)
 
+    fun expenseRestored(
+        actor: UUID,
+        title: String,
+        amount: Long,
+        currency: String,
+    ) = NotificationMessage("$ACTOR restored ${title.typed()}", "It's ${money(amount, currency)}", actor)
+
     /** With the proof: the transaction [reference], or a photo when there is none. */
     fun settlementInitiated(
         payer: UUID,
