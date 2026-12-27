@@ -8,7 +8,9 @@ import com.devspace.fairshareapi.groups.domain.MemberRole
 import com.devspace.fairshareapi.groups.domain.MemberStatus
 import com.devspace.fairshareapi.shared.security.ApiSecurityTestBase
 import com.jayway.jsonpath.JsonPath
+import jakarta.persistence.EntityManagerFactory
 import org.assertj.core.api.Assertions.assertThat
+import org.hibernate.SessionFactory
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -16,6 +18,7 @@ import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.http.MediaType
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.test.web.servlet.ResultActionsDsl
+import org.springframework.test.web.servlet.delete
 import org.springframework.test.web.servlet.get
 import org.springframework.test.web.servlet.post
 import org.springframework.transaction.support.TransactionTemplate
@@ -33,6 +36,9 @@ class BalanceEndpointIntegrationTest : ApiSecurityTestBase() {
 
     @Autowired
     private lateinit var transactionTemplate: TransactionTemplate
+
+    @Autowired
+    private lateinit var entityManagerFactory: EntityManagerFactory
 
     // A USD group: Ama is the admin; Kofi, Yaw and Esi are members
     private lateinit var ama: TestUser
@@ -205,6 +211,184 @@ class BalanceEndpointIntegrationTest : ApiSecurityTestBase() {
         }
         mockMvc.get("/api/v1/groups/${UUID.randomUUID()}/balances") { header("Authorization", ama.bearer) }.andExpect {
             status { isForbidden() }
+        }
+    }
+
+    @Test
+    fun `the totals say what each member paid, their share, and what was paid back`() {
+        spendAndSettle()
+
+        val json = totalsJson(yaw)
+
+        assertThat(JsonPath.read<String>(json, "$.groupId")).isEqualTo(group.id.toString())
+        assertThat(JsonPath.read<String>(json, "$.currency")).isEqualTo("USD")
+        assertThat(membersIn(json)).containsExactlyInAnyOrder(
+            totalsOf(ama, paid = 1200, share = 934, sent = 0, received = 0, balance = 266),
+            totalsOf(kofi, paid = 700, share = 333, sent = 0, received = 100, balance = 267),
+            totalsOf(yaw, paid = 300, share = 333, sent = 100, received = 0, balance = 67),
+            totalsOf(esi, paid = 0, share = 600, sent = 0, received = 0, balance = -600),
+        )
+    }
+
+    @Test
+    fun `the totals add up, and agree with the balances`() {
+        spendAndSettle()
+
+        val members = membersIn(totalsJson(ama))
+
+        fun Map<String, Any?>.amount(name: String) = (getValue(name) as Number).toLong()
+        assertThat(members).allSatisfy {
+            assertThat(it.amount("paid") - it.amount("share") + it.amount("sent") - it.amount("received")).isEqualTo(it.amount("balance"))
+        }
+        assertThat(members.sumOf { it.amount("balance") }).isZero()
+
+        listOf(ama, kofi, yaw, esi).forEach { caller ->
+            val summary = summaryJson(caller)
+            val balance = members.single { it["userId"] == caller.id.toString() }.amount("balance")
+            assertThat(JsonPath.read<Int>(summary, "$.totalOwed") - JsonPath.read<Int>(summary, "$.totalOwing")).isEqualTo(balance.toInt())
+            val debts = JsonPath.read<List<Map<String, Any?>>>(summary, "$.raw")
+            val fromDebts =
+                debts.filter { it["toUserId"] == caller.id.toString() }.sumOf { it.amount("amount") } -
+                    debts.filter { it["fromUserId"] == caller.id.toString() }.sumOf { it.amount("amount") }
+            assertThat(fromDebts).isEqualTo(balance)
+        }
+    }
+
+    @Test
+    fun `a new group's totals list every active member with zeros`() {
+        val members = membersIn(totalsJson(ama))
+
+        assertThat(members).containsExactlyInAnyOrder(
+            *listOf(ama, kofi, yaw, esi).map { totalsOf(it, paid = 0, share = 0, sent = 0, received = 0, balance = 0) }.toTypedArray(),
+        )
+    }
+
+    @Test
+    fun `the totals keep people who left with figures, after the active members, and drop those without`() {
+        // Kofi owes Ama and Yaw owes Kofi the same amount, so Kofi's balance is zero but the other figures aren't
+        addExpense(paidBy = listOf(ama to 300), shares = listOf(kofi to 300))
+        addExpense(paidBy = listOf(kofi to 300), shares = listOf(yaw to 300))
+        setStatus(kofi, MemberStatus.REMOVED)
+        setStatus(esi, MemberStatus.LEFT)
+
+        val members = membersIn(totalsJson(ama))
+
+        assertThat(members.map { it["userId"] }.dropLast(1)).containsExactlyInAnyOrder(ama.id.toString(), yaw.id.toString())
+        assertThat(members.last())
+            .isEqualTo(totalsOf(kofi, paid = 300, share = 300, sent = 0, received = 0, balance = 0, status = MemberStatus.REMOVED))
+    }
+
+    @Test
+    fun `the totals are in the same order as the members`() {
+        spendAndSettle()
+        listOf(yaw, ama, esi, kofi).forEachIndexed { day, member ->
+            jdbcTemplate.update(
+                "UPDATE group_members SET joined_at = now() - interval '9 days' + ? * interval '1 day' WHERE group_id = ? AND user_id = ?",
+                day,
+                group.id,
+                member.id,
+            )
+        }
+
+        assertThat(membersIn(totalsJson(ama)).map { it["displayName"] }).containsExactly("Yaw", "Ama", "Esi", "Kofi")
+    }
+
+    @Test
+    fun `someone who deleted their account stays in the totals without their name`() {
+        addExpense(paidBy = listOf(ama to 300), shares = listOf(kofi to 300))
+        addSettlement(from = kofi, to = ama, amount = 300)
+        mockMvc
+            .delete("/api/v1/account") { header("Authorization", kofi.bearer) }
+            .andExpect { status { is2xxSuccessful() } }
+
+        val member = membersIn(totalsJson(ama)).single { it["userId"] == kofi.id.toString() }
+
+        assertThat(member).containsEntry("displayName", "Deleted user").containsEntry("avatarUrl", null)
+        assertThat(member).containsEntry("status", "LEFT").containsEntry("share", 300).containsEntry("sent", 300)
+    }
+
+    @Test
+    fun `an archived group's totals can still be read`() {
+        spendAndSettle()
+        jdbcTemplate.update("UPDATE groups SET status = 'ARCHIVED' WHERE id = ?", group.id)
+
+        assertThat(membersIn(totalsJson(ama))).hasSize(4)
+    }
+
+    @Test
+    fun `only active members can see the totals`() {
+        setStatus(esi, MemberStatus.LEFT)
+
+        listOf(outsider, esi).forEach { caller ->
+            totals(caller).andExpect {
+                status { isForbidden() }
+                jsonPath("$.error.code") { value("ACCESS_DENIED") }
+            }
+        }
+        mockMvc.get("/api/v1/groups/${UUID.randomUUID()}/balances/totals") { header("Authorization", ama.bearer) }.andExpect {
+            status { isForbidden() }
+        }
+    }
+
+    @Test
+    fun `reading the totals takes the same number of queries however many members and expenses there are`() {
+        val small = createGroup(ama, kofi)
+        spendAndSettle()
+        repeat(3) { addExpense(paidBy = listOf(ama to 300), shares = listOf(kofi to 300)) }
+
+        assertThat(queriesForTotals(group)).isEqualTo(queriesForTotals(small))
+    }
+
+    /** Kofi and Yaw pay the rent between them; Ama pays for dinner; Yaw has paid Kofi back 100. */
+    private fun spendAndSettle() {
+        addExpense(paidBy = listOf(kofi to 700, yaw to 300), shares = listOf(ama to 334, kofi to 333, yaw to 333))
+        addExpense(paidBy = listOf(ama to 1200), shares = listOf(ama to 600, esi to 600))
+        addSettlement(from = yaw, to = kofi, amount = 100)
+    }
+
+    private fun totals(
+        caller: TestUser,
+        of: Group = group,
+    ): ResultActionsDsl = mockMvc.get("/api/v1/groups/${of.id}/balances/totals") { header("Authorization", caller.bearer) }
+
+    private fun totalsJson(caller: TestUser): String =
+        totals(caller)
+            .andExpect { status { isOk() } }
+            .andReturn()
+            .response.contentAsString
+
+    private fun membersIn(json: String): List<Map<String, Any?>> = JsonPath.read(json, "$.members")
+
+    private fun totalsOf(
+        member: TestUser,
+        paid: Int,
+        share: Int,
+        sent: Int,
+        received: Int,
+        balance: Int,
+        status: MemberStatus = MemberStatus.ACTIVE,
+    ): Map<String, Any?> =
+        mapOf(
+            "userId" to member.id.toString(),
+            "displayName" to member.user.displayName,
+            "avatarUrl" to null,
+            "status" to status.name,
+            "paid" to paid,
+            "share" to share,
+            "sent" to sent,
+            "received" to received,
+            "balance" to balance,
+        )
+
+    private fun queriesForTotals(of: Group): Long {
+        val statistics = entityManagerFactory.unwrap(SessionFactory::class.java).statistics
+        statistics.isStatisticsEnabled = true
+        statistics.clear()
+        try {
+            totals(ama, of).andExpect { status { isOk() } }
+            return statistics.prepareStatementCount
+        } finally {
+            statistics.isStatisticsEnabled = false
         }
     }
 

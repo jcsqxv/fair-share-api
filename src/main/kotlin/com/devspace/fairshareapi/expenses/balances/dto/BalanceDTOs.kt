@@ -1,5 +1,6 @@
 package com.devspace.fairshareapi.expenses.balances.dto
 
+import com.devspace.fairshareapi.groups.domain.MemberStatus
 import com.devspace.fairshareapi.shared.openapi.MINOR_UNITS
 import io.swagger.v3.oas.annotations.media.Schema
 import java.util.UUID
@@ -52,4 +53,34 @@ data class BilateralBalanceDTO(
     @field:Schema(description = MINOR_UNITS)
     val amount: Long,
     val currency: String,
+)
+
+/** How everyone's balance in the group came about. Amounts are minor units of [currency]. */
+data class BalanceTotalsDTO(
+    val groupId: UUID,
+    val currency: String,
+    @field:Schema(
+        description =
+            "Every active member, and anyone who left or was removed if one of their figures isn't zero. " +
+                "Active members come first, then by the date they joined.",
+    )
+    val members: List<MemberTotalsDTO>,
+)
+
+/** One member's figures: [paid] less [share], plus [sent], less [received], is [balance]. Deleted expenses don't count. */
+data class MemberTotalsDTO(
+    val userId: UUID,
+    val displayName: String,
+    val avatarUrl: String?,
+    val status: MemberStatus,
+    @field:Schema(description = "What they paid towards expenses. $MINOR_UNITS")
+    val paid: Long,
+    @field:Schema(description = "Their part of the expenses. $MINOR_UNITS")
+    val share: Long,
+    @field:Schema(description = "What they paid back to others, in confirmed settlements. $MINOR_UNITS")
+    val sent: Long,
+    @field:Schema(description = "What others paid back to them, in confirmed settlements. $MINOR_UNITS")
+    val received: Long,
+    @field:Schema(description = "Positive: they are owed this much. Negative: they owe it. $MINOR_UNITS")
+    val balance: Long,
 )

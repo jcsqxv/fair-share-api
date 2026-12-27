@@ -102,6 +102,13 @@ class ExpenseCurrencyIntegrationTest : ApiSecurityTestBase() {
         // Ama paid 110.00 and owes 36.68; Kofi owes 36.66
         assertEquals(7332L, balanceService.getDerivedBalance(group.id, ama.id))
         assertEquals(-3666L, balanceService.getDerivedBalance(group.id, kofi.id))
+        mockMvc.get("/api/v1/groups/${group.id}/balances/totals") { header("Authorization", ama.bearer) }.andExpect {
+            status { isOk() }
+            jsonPath("$.currency") { value("USD") }
+            jsonPath("$.members[*].paid", contains(11000, 0, 0))
+            jsonPath("$.members[*].share", contains(3668, 3666, 3666))
+            jsonPath("$.members[*].balance", contains(7332, -3666, -3666))
+        }
     }
 
     @Test
