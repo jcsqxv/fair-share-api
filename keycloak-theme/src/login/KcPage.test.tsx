@@ -118,6 +118,7 @@ describe('sign in', () => {
     const status = await screen.findByRole('status')
     expect(status).toHaveTextContent('Check your email')
     expect(status).toHaveTextContent('If there’s an account')
+    expect(status).toHaveClass('is-waiting')
   })
 
   it('offers the other ways to sign in that the realm has', async () => {

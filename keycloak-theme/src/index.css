@@ -1,29 +1,22 @@
 @import '@fontsource-variable/schibsted-grotesk';
 
-/* The web app's colours, from its own src/index.css. light-dark() picks a value
-   from the system's setting. */
+/* The final design's colours, the same as the web app's. light-dark() picks a
+   value from the system's setting. The see-through ones lie over the page. */
 :root {
   color-scheme: light dark;
-  --background: light-dark(#ffffff, #130c26);
-  --foreground: light-dark(#1d1238, #f4f1ff);
-  /* The dark text on bright blocks, which are bright in both themes. */
-  --ink: #1d1238;
+  --background: light-dark(#ffffff, #101013);
+  /* Text, the main button, checkboxes and the lines under fields. */
+  --foreground: light-dark(#17171c, #f4f4f6);
+  --muted-foreground: light-dark(#5c5c66, #ababb6);
+  --quiet: light-dark(#f4f4f6, #1c1c21);
 
-  /* The main button, and the logo's quarter. */
-  --you: light-dark(#5b32e6, #6a45f0);
-  --you-foreground: #ffffff;
-  --you-hover: light-dark(#4a24c9, #7551f4);
-  --you-pressed: light-dark(#3a189f, #5731db);
-  --other: light-dark(#45d3b3, #3cc4a5);
-  /* Never without its bar. */
-  --problem: light-dark(#ffe14d, #f5d645);
-  --problem-shape: light-dark(#f6ce2b, #ddbb33);
-  --settled: light-dark(#e4defb, #372b62);
-  --selected: light-dark(#1d1238, #f4f1ff);
-  --selected-foreground: light-dark(#ffffff, #1d1238);
-
-  --muted: light-dark(#f1eefb, #241a3e);
-  --muted-foreground: light-dark(#5a4f78, #b9aeda);
+  /* Never without its line on the left. */
+  --problem: light-dark(rgb(229 36 59 / 12%), rgb(255 84 104 / 24%));
+  --problem-text: light-dark(#8e1023, #ffb6be);
+  --problem-line: light-dark(#e5243b, #ff5468);
+  --waiting: light-dark(rgb(255 138 31 / 26%), rgb(255 138 61 / 22%));
+  --waiting-text: light-dark(#6e3300, #ffc48a);
+  --settled: light-dark(#eaeaee, #2a2a31);
 }
 
 *,
@@ -70,13 +63,11 @@ p {
 .page-art {
   flex: none;
   overflow: hidden;
-  background: var(--other);
-}
-.page-art.is-apart {
   background: var(--settled);
 }
 .page-art.is-broken {
-  background: linear-gradient(90deg, var(--selected) 0 7px, var(--problem) 7px);
+  background: var(--problem);
+  box-shadow: inset 7px 0 0 var(--problem-line);
 }
 .page-art svg {
   display: block;
@@ -111,24 +102,24 @@ p {
   width: 1.75rem;
 }
 .mark-whole {
-  fill: var(--other);
+  fill: #45d3b3;
 }
 .mark-share {
-  fill: var(--you);
+  fill: #5b32e7;
 }
 .is-broken .mark-whole {
-  fill: var(--problem-shape);
+  fill: var(--problem-line);
 }
 .is-broken .mark-share {
-  fill: var(--ink);
+  fill: var(--foreground);
 }
 
 .title {
   padding-top: 2.5rem;
   font-size: min(2.75rem, 11vw);
-  font-weight: 800;
-  letter-spacing: -0.02em;
-  line-height: 1.02;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  line-height: 1.1;
   overflow-wrap: break-word;
   text-wrap: balance;
 }
@@ -146,6 +137,7 @@ p {
 }
 .lead b {
   color: var(--foreground);
+  font-weight: 500;
 }
 
 .content,
@@ -160,7 +152,6 @@ p {
 }
 .content a {
   color: inherit;
-  font-weight: 700;
   text-underline-offset: 4px;
 }
 .content a:not(.button):hover {
@@ -173,9 +164,6 @@ p {
   gap: 0.4375rem;
   min-width: 0;
 }
-.label {
-  font-weight: 600;
-}
 .input {
   width: 100%;
   min-width: 0;
@@ -184,10 +172,16 @@ p {
   border: 0;
   border-bottom: 3px solid var(--foreground);
   border-radius: 0;
-  background: var(--muted);
+  background: var(--quiet);
   color: inherit;
   font: inherit;
-  font-size: 1.125rem;
+  font-size: 1.0625rem;
+}
+/* A field with a mistake, which is under it. */
+.field:has(.error) .input {
+  border-color: var(--problem-line);
+  background: var(--problem);
+  box-shadow: inset 7px 0 0 var(--problem-line);
 }
 .help {
   color: var(--muted-foreground);
@@ -199,28 +193,29 @@ p {
   gap: 0.25rem;
 }
 
-.error,
-.notice.is-problem {
-  background: linear-gradient(90deg, var(--selected) 0 7px, var(--problem) 7px);
-  color: var(--ink);
-}
 .error {
-  padding: 0.5625rem 0.875rem 0.5625rem 1.25rem;
-  font-weight: 700;
-  line-height: 1.35;
-}
-.notice {
-  padding: 0.875rem 1.125rem;
-  background: var(--settled);
-  font-size: 1.0625rem;
+  color: var(--problem-text);
+  font-weight: 500;
   line-height: 1.4;
 }
+.notice {
+  padding: 1rem 1.25rem;
+  background: var(--settled);
+  font-weight: 500;
+  line-height: 1.4;
+}
+.notice.is-waiting {
+  background: var(--waiting);
+  color: var(--waiting-text);
+}
 .notice.is-problem {
-  padding-left: 1.625rem;
+  background: var(--problem);
+  box-shadow: inset 7px 0 0 var(--problem-line);
+  color: var(--problem-text);
 }
 .notice b {
   display: block;
-  font-weight: 800;
+  font-weight: 700;
 }
 
 .check {
@@ -230,7 +225,6 @@ p {
   min-height: 2.75rem;
   cursor: pointer;
   font-size: 1.0625rem;
-  font-weight: 600;
 }
 input[type='checkbox'],
 input[type='radio'] {
@@ -238,7 +232,7 @@ input[type='radio'] {
   width: 1.375rem;
   height: 1.375rem;
   margin: 0;
-  accent-color: var(--you);
+  accent-color: var(--foreground);
 }
 
 .button {
@@ -253,35 +247,28 @@ input[type='radio'] {
   color: inherit;
   cursor: pointer;
   font: inherit;
-  font-size: 1.125rem;
-  font-weight: 700;
+  font-size: 1.0625rem;
+  font-weight: 500;
   line-height: 1.25;
   text-align: center;
   text-decoration: none;
 }
 .button:hover {
-  background: var(--muted);
+  background: color-mix(in srgb, currentcolor 9%, transparent);
 }
 .button:active {
-  background: var(--settled);
+  background: color-mix(in srgb, currentcolor 18%, transparent);
 }
 .button.is-main {
   border-color: transparent;
-  background: var(--you);
-  color: var(--you-foreground);
+  background: var(--foreground);
+  color: var(--background);
 }
 .button.is-main:hover {
-  background: var(--you-hover);
+  opacity: 0.88;
 }
 .button.is-main:active {
-  background: var(--you-pressed);
-}
-/* The way out of a problem. */
-.button.is-strong,
-.button.is-strong:hover {
-  border-color: transparent;
-  background: var(--selected);
-  color: var(--selected-foreground);
+  opacity: 0.75;
 }
 .button.is-small {
   flex: none;

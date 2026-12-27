@@ -99,7 +99,7 @@ function LoginMessage({
   const sent = message.summary === msgStr('emailSentMessage')
   return (
     <Notice
-      tone={message.type === 'error' ? 'problem' : 'info'}
+      tone={message.type === 'error' ? 'problem' : sent ? 'waiting' : 'info'}
       title={sent && 'Check your email'}
     >
       <Html>{message.summary}</Html>

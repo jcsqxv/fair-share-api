@@ -28,7 +28,7 @@ export function ErrorPage({ kcContext, i18n: { msgStr } }: ErrorPageProps) {
       }
     >
       {!skipLink && back && (
-        <a className="button is-strong" href={back}>
+        <a className="button is-main" href={back}>
           Back to sign in
         </a>
       )}
@@ -47,7 +47,7 @@ export function PageExpired({ kcContext }: PageExpiredProps) {
       mark="broken"
       lead="It was open for too long, or was already used."
     >
-      <a className="button is-strong" href={url.loginRestartFlowUrl}>
+      <a className="button is-main" href={url.loginRestartFlowUrl}>
         Start again
       </a>
       <p className="row">
