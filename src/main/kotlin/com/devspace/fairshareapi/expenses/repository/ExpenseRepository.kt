@@ -77,7 +77,7 @@ interface ExpenseRepository : JpaRepository<Expense, UUID> {
         value = """
             SELECT * FROM expenses e
             WHERE e.group_id = :groupId
-              AND (CAST(:category AS text) IS NULL OR e.category = :category)
+              AND (CAST(:category AS text) IS NULL OR lower(e.category) = lower(:category))
               AND (CAST(:payerId AS uuid) IS NULL OR EXISTS (SELECT 1 FROM expense_payers p WHERE p.expense_id = e.id AND p.user_id = :payerId))
               AND (CAST(:fromDate AS date) IS NULL OR e.expense_date >= :fromDate)
               AND (CAST(:toDate AS date) IS NULL OR e.expense_date <= :toDate)
@@ -86,7 +86,7 @@ interface ExpenseRepository : JpaRepository<Expense, UUID> {
         countQuery = """
             SELECT COUNT(*) FROM expenses e
             WHERE e.group_id = :groupId
-              AND (CAST(:category AS text) IS NULL OR e.category = :category)
+              AND (CAST(:category AS text) IS NULL OR lower(e.category) = lower(:category))
               AND (CAST(:payerId AS uuid) IS NULL OR EXISTS (SELECT 1 FROM expense_payers p WHERE p.expense_id = e.id AND p.user_id = :payerId))
               AND (CAST(:fromDate AS date) IS NULL OR e.expense_date >= :fromDate)
               AND (CAST(:toDate AS date) IS NULL OR e.expense_date <= :toDate)

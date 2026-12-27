@@ -146,6 +146,47 @@ class ExpenseListIntegrationTest : BaseIntegrationTest() {
     }
 
     @Test
+    fun `the category filter ignores case and surrounding spaces, and counts every match`() {
+        saveExpense("Dinner", 5000L, member1, category = "Food")
+        saveExpense("Lunch", 3000L, member1, category = "FOOD")
+        saveExpense("Snacks", 1000L, member1, category = "food")
+        saveExpense("Taxi", 2000L, member1, category = "Transport")
+
+        entityManager.flush()
+        entityManager.clear()
+
+        listOf("food", "Food", " fOOd ").forEach { category ->
+            // A page smaller than the matches, so the total comes from the count query
+            val page =
+                expenseService.getExpenses(
+                    groupId = group.id,
+                    filter = ExpenseFilterRequest(category = category),
+                    pageable = PageRequest.of(0, 2),
+                )
+
+            assertEquals(2, page.content.size, "page for '$category'")
+            assertEquals(3, page.totalElements, "total for '$category'")
+        }
+    }
+
+    @Test
+    fun `the category filter ignores the case of accented letters`() {
+        saveExpense("Coffee", 5000L, member1, category = "CAFÉ")
+
+        entityManager.flush()
+        entityManager.clear()
+
+        val page =
+            expenseService.getExpenses(
+                groupId = group.id,
+                filter = ExpenseFilterRequest(category = "café"),
+                pageable = PageRequest.of(0, 20),
+            )
+
+        assertEquals(listOf("Coffee"), page.content.map { it.title })
+    }
+
+    @Test
     fun `filters expenses by payerId`() {
         saveExpense("Dinner", 5000L, member1)
         saveExpense("Movie", 3000L, member2)

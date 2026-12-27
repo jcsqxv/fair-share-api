@@ -629,7 +629,7 @@ class ExpenseService(
         val expensesPage =
             expenseRepository.findExpenses(
                 groupId = groupId,
-                category = filter.category?.ifBlank { null },
+                category = filter.category?.trim()?.ifEmpty { null },
                 payerId = filter.payerId,
                 fromDate = filter.fromDate,
                 toDate = filter.toDate,
