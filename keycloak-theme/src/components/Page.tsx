@@ -2,7 +2,8 @@ import { useEffect, type ReactNode } from 'react'
 import { useInitialize } from 'keycloakify/login/Template.useInitialize'
 
 import type { KcContext } from '../login/KcContext'
-import { Mark, type MarkState } from './Mark'
+import { Blocks } from './Blocks'
+import { Mark } from './Mark'
 
 type PageProps = {
   kcContext: KcContext
@@ -10,17 +11,15 @@ type PageProps = {
   /** The browser tab's title, when `title` isn't plain text. */
   tabTitle?: string
   lead?: ReactNode
-  mark?: MarkState
   children?: ReactNode
 }
 
-/** The frame every page shares: logo, title and content beside a large mark. */
+/** The frame every page shares: the logo on top, and the form beside blocks. */
 export function Page({
   kcContext,
   title,
   tabTitle = typeof title === 'string' ? title : undefined,
   lead,
-  mark = 'whole',
   children,
 }: PageProps) {
   // Loads Keycloak's own scripts, such as the one that notices a sign-in that
@@ -38,17 +37,19 @@ export function Page({
 
   return (
     <div className="page">
-      <main className="page-form">
-        <div className="logo">
+      <header className="bar">
+        <span className="logo">
           <Mark />
           FairShare
-        </div>
-        <h1 className="title">{title}</h1>
-        {lead && <p className="lead">{lead}</p>}
-        <div className="content">{children}</div>
-      </main>
-      <div className={mark === 'whole' ? 'page-art' : `page-art is-${mark}`}>
-        <Mark state={mark} />
+        </span>
+      </header>
+      <div className="halves">
+        <main className="page-form">
+          <h1 className="title">{title}</h1>
+          {lead && <p className="lead">{lead}</p>}
+          <div className="content">{children}</div>
+        </main>
+        <Blocks />
       </div>
     </div>
   )

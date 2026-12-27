@@ -18,7 +18,6 @@ export function ErrorPage({ kcContext, i18n: { msgStr } }: ErrorPageProps) {
     <Page
       kcContext={kcContext}
       title={linkRanOut ? 'That link has run out' : 'That didn’t work'}
-      mark="broken"
       lead={
         linkRanOut ? (
           'Links work once, and only for a short time. Sign in and we’ll send a new one.'
@@ -44,7 +43,6 @@ export function PageExpired({ kcContext }: PageExpiredProps) {
     <Page
       kcContext={kcContext}
       title="This page has run out"
-      mark="broken"
       lead="It was open for too long, or was already used."
     >
       <a className="button is-main" href={url.loginRestartFlowUrl}>

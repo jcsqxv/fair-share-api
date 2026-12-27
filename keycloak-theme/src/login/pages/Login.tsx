@@ -44,7 +44,7 @@ export function Login({ kcContext, i18n }: LoginProps) {
             name="credentialId"
             value={auth?.selectedCredential ?? ''}
           />
-          <div className="row is-spread">
+          <div className="options">
             {realm.rememberMe && !kcContext.usernameHidden && (
               <label className="check">
                 <input
