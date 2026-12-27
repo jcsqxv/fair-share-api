@@ -238,7 +238,7 @@ users are back, but anyone who registered by hand has to register again; the
 API then links them to their old account by email. On a Keycloak with a database
 of its own, change the settings by hand as above.
 
-To work on the theme, with Node 24 in `keycloak-theme/`: `npm ci`, then `npm run
+To work on the theme, with Node 26 in `keycloak-theme/`: `npm ci`, then `npm run
 check` for the formatting, lint, types and tests. To see the pages, rebuild the
 local Keycloak with `docker compose up -d --build keycloak`.
 
