@@ -1,0 +1,316 @@
+@import '@fontsource-variable/schibsted-grotesk';
+
+/* The web app's colours, from its own src/index.css. light-dark() picks a value
+   from the system's setting. */
+:root {
+  color-scheme: light dark;
+  --background: light-dark(#ffffff, #130c26);
+  --foreground: light-dark(#1d1238, #f4f1ff);
+  /* The dark text on bright blocks, which are bright in both themes. */
+  --ink: #1d1238;
+
+  /* The main button, and the logo's quarter. */
+  --you: light-dark(#5b32e6, #6a45f0);
+  --you-foreground: #ffffff;
+  --you-hover: light-dark(#4a24c9, #7551f4);
+  --you-pressed: light-dark(#3a189f, #5731db);
+  --other: light-dark(#45d3b3, #3cc4a5);
+  /* Never without its bar. */
+  --problem: light-dark(#ffe14d, #f5d645);
+  --problem-shape: light-dark(#f6ce2b, #ddbb33);
+  --settled: light-dark(#e4defb, #372b62);
+  --selected: light-dark(#1d1238, #f4f1ff);
+  --selected-foreground: light-dark(#ffffff, #1d1238);
+
+  --muted: light-dark(#f1eefb, #241a3e);
+  --muted-foreground: light-dark(#5a4f78, #b9aeda);
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--background);
+  color: var(--foreground);
+  font:
+    1rem/1.5 'Schibsted Grotesk Variable',
+    Arial,
+    sans-serif;
+}
+
+h1,
+h2,
+p {
+  margin: 0;
+}
+
+:focus-visible {
+  outline: 3px solid var(--foreground);
+  outline-offset: 3px;
+}
+
+/* The form on one half and the logo's mark on the other. On a phone the mark
+   goes under the form, so the form is what people see first. */
+.page {
+  display: flex;
+  flex-direction: column;
+  min-height: 100svh;
+}
+.page-form {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-width: 0;
+  padding: 1.75rem 1.25rem 2.5rem;
+}
+.page-art {
+  flex: none;
+  overflow: hidden;
+  background: var(--other);
+}
+.page-art.is-apart {
+  background: var(--settled);
+}
+.page-art.is-broken {
+  background: linear-gradient(90deg, var(--selected) 0 7px, var(--problem) 7px);
+}
+.page-art svg {
+  display: block;
+  width: 100%;
+  overflow: visible;
+}
+@media (min-width: 54rem) {
+  .page {
+    flex-direction: row;
+  }
+  .page-form {
+    padding: 2.5rem;
+  }
+  .page-art {
+    display: flex;
+    align-items: flex-end;
+    width: min(100svh, 50%);
+  }
+}
+
+.logo {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  margin-bottom: auto;
+  font-size: 1.3125rem;
+  font-weight: 900;
+  letter-spacing: -0.02em;
+}
+.logo svg {
+  display: block;
+  width: 1.75rem;
+}
+.mark-whole {
+  fill: var(--other);
+}
+.mark-share {
+  fill: var(--you);
+}
+.is-broken .mark-whole {
+  fill: var(--problem-shape);
+}
+.is-broken .mark-share {
+  fill: var(--ink);
+}
+
+.title {
+  padding-top: 2.5rem;
+  font-size: min(2.75rem, 11vw);
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1.02;
+  overflow-wrap: break-word;
+  text-wrap: balance;
+}
+@media (min-width: 54rem) {
+  .title {
+    font-size: min(4rem, 4.6vw);
+  }
+}
+.lead {
+  max-width: 40ch;
+  margin-top: 0.875rem;
+  color: var(--muted-foreground);
+  font-size: 1.1875rem;
+  overflow-wrap: anywhere;
+}
+.lead b {
+  color: var(--foreground);
+}
+
+.content,
+.content form {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+}
+.content {
+  max-width: 30rem;
+  margin-top: 1.875rem;
+}
+.content a {
+  color: inherit;
+  font-weight: 700;
+  text-underline-offset: 4px;
+}
+.content a:not(.button):hover {
+  text-decoration: none;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4375rem;
+  min-width: 0;
+}
+.label {
+  font-weight: 600;
+}
+.input {
+  width: 100%;
+  min-width: 0;
+  height: 3.625rem;
+  padding: 0 1rem;
+  border: 0;
+  border-bottom: 3px solid var(--foreground);
+  border-radius: 0;
+  background: var(--muted);
+  color: inherit;
+  font: inherit;
+  font-size: 1.125rem;
+}
+.help {
+  color: var(--muted-foreground);
+  font-size: 0.9375rem;
+  line-height: 1.4;
+}
+.password {
+  display: flex;
+  gap: 0.25rem;
+}
+
+.error,
+.notice.is-problem {
+  background: linear-gradient(90deg, var(--selected) 0 7px, var(--problem) 7px);
+  color: var(--ink);
+}
+.error {
+  padding: 0.5625rem 0.875rem 0.5625rem 1.25rem;
+  font-weight: 700;
+  line-height: 1.35;
+}
+.notice {
+  padding: 0.875rem 1.125rem;
+  background: var(--settled);
+  font-size: 1.0625rem;
+  line-height: 1.4;
+}
+.notice.is-problem {
+  padding-left: 1.625rem;
+}
+.notice b {
+  display: block;
+  font-weight: 800;
+}
+
+.check {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 2.75rem;
+  cursor: pointer;
+  font-size: 1.0625rem;
+  font-weight: 600;
+}
+input[type='checkbox'],
+input[type='radio'] {
+  flex: none;
+  width: 1.375rem;
+  height: 1.375rem;
+  margin: 0;
+  accent-color: var(--you);
+}
+
+.button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 3.625rem;
+  padding: 0.5rem 1.25rem;
+  border: 2px solid var(--foreground);
+  border-radius: 0;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  font: inherit;
+  font-size: 1.125rem;
+  font-weight: 700;
+  line-height: 1.25;
+  text-align: center;
+  text-decoration: none;
+}
+.button:hover {
+  background: var(--muted);
+}
+.button:active {
+  background: var(--settled);
+}
+.button.is-main {
+  border-color: transparent;
+  background: var(--you);
+  color: var(--you-foreground);
+}
+.button.is-main:hover {
+  background: var(--you-hover);
+}
+.button.is-main:active {
+  background: var(--you-pressed);
+}
+/* The way out of a problem. */
+.button.is-strong,
+.button.is-strong:hover {
+  border-color: transparent;
+  background: var(--selected);
+  color: var(--selected-foreground);
+}
+.button.is-small {
+  flex: none;
+  font-size: 1rem;
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 0.5rem;
+  font-size: 1.0625rem;
+}
+.row.is-spread {
+  justify-content: space-between;
+  gap: 0 1.25rem;
+}
+.row a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+}
+
+/* Lists on Keycloak's own pages, such as the ways to sign in. */
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.625rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
