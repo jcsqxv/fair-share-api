@@ -24,6 +24,10 @@ SPRING_PROFILES_ACTIVE=dev S3_ENDPOINT=http://localhost:4566 EMAIL_PROVIDER=smtp
 Without `EMAIL_PROVIDER=smtp` the API only logs its emails instead of sending them to
 Mailpit.
 
+Keycloak is built with FairShare's sign-in pages from `keycloak-theme/`, so the first start
+takes a few minutes. [Sign-in pages](../README.md#sign-in-pages) says how to install them on
+another Keycloak.
+
 The realm has the public client `fairshare-api` and three verified users,
 `dev`, `alex` and `sam`, all with the password `dev-password`, for this stack
 only. To get a token:

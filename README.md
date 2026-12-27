@@ -65,6 +65,7 @@ SPRING_PROFILES_ACTIVE=dev S3_ENDPOINT=http://localhost:4566 EMAIL_PROVIDER=smtp
 - Swagger UI: <http://localhost:8086/swagger-ui/index.html>
 - Emails: Mailpit at <http://localhost:8025>
 - Keycloak admin console: <http://localhost:8080> (`admin` / `admin`)
+- The first start builds Keycloak with FairShare's sign-in pages, which takes a few minutes. After a change to them, add `--build`.
 - To see each SQL statement or security check in the log, add `SQL_LOG_LEVEL=debug` or `SECURITY_LOG_LEVEL=debug` to the command.
 
 ### Run with Docker
@@ -180,6 +181,10 @@ users (see [Testing by hand](docs/MANUAL_TESTING.md)).
   token by default; do not turn off "Add to access token".
 - Turn on **Verify email** (Realm settings > Login) so users who register
   with a password confirm their address before they can use the API.
+- The name shown to others is the token's `name`: Keycloak joins the first and
+  last name. The local realm asks people for the first name only, labelled
+  "Your name", and hides the last name from them. An account that has a last
+  name keeps it.
 - For the Google identity provider, Keycloak uses Google's own
   `email_verified` claim. **Trust Email** only sets the default when that
   claim is missing, and it applies on later logins only with sync mode
@@ -190,6 +195,50 @@ users (see [Testing by hand](docs/MANUAL_TESTING.md)).
 - Deleting a FairShare account leaves the Keycloak account in place; the API
   refuses that identity's older tokens and creates a fresh, empty account if
   the person signs in again later.
+
+### Sign-in pages
+
+People sign in, register and reset their password on Keycloak's own pages.
+[`keycloak-theme/`](keycloak-theme) gives those pages the FairShare look. It is
+a small React project built with [Keycloakify](https://www.keycloakify.dev),
+and `compose.yaml` builds it into the local Keycloak. The theme covers only the
+pages: Keycloak's emails and settings are not part of it.
+
+To use it on another Keycloak (26 or later):
+
+1. Build the JAR. This needs only Docker, and writes `keycloak-theme/dist_keycloak/fairshare-theme.jar`:
+
+   ```bash
+   docker build --target jar --output keycloak-theme/dist_keycloak keycloak-theme
+   ```
+
+2. Copy the JAR into Keycloak's `providers/` folder. Restart Keycloak, running
+   `kc.sh build` first if it starts with `--optimized`.
+3. In Realm settings > Themes, set **Login theme** to `fairshare`.
+4. In Realm settings > General, set **Display name** to "FairShare".
+5. In Realm settings > Login, turn on **User registration**, **Email as
+   username**, **Forgot password**, **Remember me** and **Verify email**.
+6. In Authentication > Policies > Password policy, add **Minimum length** 8.
+7. In Realm settings > User profile, set the display name of `firstName` to
+   "Your name". For `lastName`, turn off **Required field** and leave only
+   **Admin** under who can edit and view.
+8. On the web app's client, set **Home URL** to the web app's address, which is
+   where "Back to sign in" leads.
+
+The pages are in English. If a realm asks for more when registering, such as
+another field or accepting terms, Keycloak's own form appears in the same
+colours and font.
+
+Importing a realm doesn't change one that already exists. The local Keycloak
+keeps its data inside its container, so recreating the container (`docker
+compose up -d --build` after an update) imports the new realm. The three test
+users are back, but anyone who registered by hand has to register again; the
+API then links them to their old account by email. On a Keycloak with a database
+of its own, change the settings by hand as above.
+
+To work on the theme, with Node 24 in `keycloak-theme/`: `npm ci`, then `npm run
+check` for the formatting, lint, types and tests. To see the pages, rebuild the
+local Keycloak with `docker compose up -d --build keycloak`.
 
 ## Architecture
 
@@ -265,6 +314,7 @@ fair-share-api/
 ├── Dockerfile                      # Production image
 ├── compose.yaml                    # Local stack: Postgres, Keycloak, LocalStack, Mailpit
 ├── docker/                         # Keycloak dev realm, LocalStack bucket script
+├── keycloak-theme/                 # FairShare look for Keycloak's sign-in pages
 ├── docs/
 │   ├── api/openapi.json            # Committed API description, checked by a test
 │   ├── DEPLOYMENT.md               # Running the stack and the image
