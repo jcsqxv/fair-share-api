@@ -230,7 +230,7 @@ class ExpenseService(
                 participants.indices.associate { participants[it].id to (originalShares[it] to converted.shares[it]) }
 
         expense.title = request.title.trim()
-        expense.category = request.category?.trim()
+        expense.category = request.category?.trim()?.ifEmpty { null }
         expense.notes = request.notes?.trim()
         expense.amount = converted.total
         expense.splitType = request.splitType
@@ -380,7 +380,7 @@ class ExpenseService(
                 title = request.title.trim(),
                 amount = groupAmount,
                 splitType = request.splitType,
-                category = request.category?.trim(),
+                category = request.category?.trim()?.ifEmpty { null },
                 expenseDate = request.expenseDate,
                 notes = request.notes?.trim(),
                 createdBy = createdBy,

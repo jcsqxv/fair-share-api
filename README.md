@@ -295,7 +295,7 @@ fair-share-api/
 
 ## Database migrations
 
-The schema is versioned with Flyway (`src/main/resources/db/migration/`), and Hibernate only validates it. There are 33 migrations, `V1` to `V33`.
+The schema is versioned with Flyway (`src/main/resources/db/migration/`), and Hibernate only validates it. There are 34 migrations, `V1` to `V34`.
 
 <details>
 <summary>Every migration</summary>
@@ -335,6 +335,7 @@ The schema is versioned with Flyway (`src/main/resources/db/migration/`), and Hi
 | `V31` | `V31__join_request_cancelled.sql` | Lets a join request be withdrawn (`CANCELLED`) |
 | `V32` | `V32__rate_limit_buckets.sql` | Rate limit counts shared between instances |
 | `V33` | `V33__expense_replay_creator.sql` | Expense responses kept for retries name the creator |
+| `V34` | `V34__blank_expense_categories.sql` | Empty expense categories become null |
 
 </details>
 
