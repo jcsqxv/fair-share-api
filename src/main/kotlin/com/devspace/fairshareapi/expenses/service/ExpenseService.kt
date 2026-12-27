@@ -26,8 +26,10 @@ import com.devspace.fairshareapi.notifications.domain.ResourceType
 import com.devspace.fairshareapi.notifications.service.NotificationService
 import com.devspace.fairshareapi.notifications.service.NotificationTexts
 import com.devspace.fairshareapi.shared.PageableSanitizer
+import com.devspace.fairshareapi.shared.SearchPattern
 import com.devspace.fairshareapi.shared.exception.BusinessRuleException
 import com.devspace.fairshareapi.shared.exception.ExpenseNotFoundException
+import com.devspace.fairshareapi.shared.exception.FormerMemberBalanceException
 import com.devspace.fairshareapi.shared.exception.UnauthorizedException
 import com.devspace.fairshareapi.shared.idempotency.IdempotencyScope
 import com.devspace.fairshareapi.shared.idempotency.IdempotencyService
@@ -544,6 +546,7 @@ class ExpenseService(
         requireNoFormerMemberAffected(before, emptyMap(), activeUserIds, usersById, "deleted")
 
         expense.deletedAt = Instant.now()
+        expense.deletedBy = caller.user
         expenseRepository.save(expense)
 
         auditLogService.log(
@@ -568,6 +571,77 @@ class ExpenseService(
         }
     }
 
+    /**
+     * Brings a deleted expense back with what it had, its rate included. One that isn't deleted is returned as it
+     * is, so a repeat, or a second person restoring it at the same time, changes nothing.
+     */
+    @Transactional
+    fun restoreExpense(
+        groupId: UUID,
+        expenseId: UUID,
+    ): ExpenseDetailDTO {
+        val userId = userService.getAuthenticatedUserId()
+
+        if (!groupService.isActiveMember(groupId, userId)) {
+            throw UnauthorizedException("You do not have access to this group.")
+        }
+
+        // Lock before reading anything below, so a second restore waits and then finds the expense back
+        val group = groupService.internalLockGroup(groupId)
+
+        val caller =
+            groupService.internalGetActiveMember(groupId, userId)
+                ?: throw UnauthorizedException("You do not have access to this group.")
+
+        val expense =
+            expenseRepository.findByIdAndGroupIdIncludingDeleted(expenseId, groupId)
+                ?: throw ExpenseNotFoundException(expenseId)
+
+        if (expense.createdBy.id != userId && caller.role != MemberRole.ADMIN) {
+            throw UnauthorizedException("Only the person who added this expense or an admin can restore it.")
+        }
+
+        val payers = expensePayerRepository.findAllWithUserByExpenseId(expenseId)
+        val splits = expenseSplitRepository.findAllWithUserByExpenseId(expenseId)
+        val photos = expensePhotoRepository.findAllWithUserByExpenseId(expenseId)
+        val deletedAt = expense.deletedAt ?: return expense.toDetailDTO(payers, splits, photos, imageUrls)
+
+        group.requireNotArchived()
+
+        val activeUserIds = groupService.internalGetActiveGroupMembers(groupId).map { it.user.id }.toSet()
+        val usersById = (splits.map { it.user } + payers.map { it.user }).associateBy { it.id }
+        val after = netPositions(payers.map { it.user.id to it.amount }, splits.map { it.user.id to it.amount })
+        val affected = formerMembersAffected(emptyMap(), after, activeUserIds, usersById)
+        if (affected.isNotEmpty()) throw FormerMemberBalanceException(affected)
+
+        expense.deletedAt = null
+        expense.deletedBy = null
+        expenseRepository.saveAndFlush(expense)
+
+        auditLogService.log(
+            groupId = groupId,
+            action = AuditAction.EXPENSE_RESTORED,
+            resourceType = AuditResourceType.EXPENSE,
+            resourceId = expense.id,
+            beforeState = mapOf("deletedAt" to deletedAt.toString()),
+            afterState = mapOf("amount" to expense.amount, "title" to expense.title),
+        )
+
+        val recipients = after.keys.filter { it in activeUserIds && it != userId }
+        if (recipients.isNotEmpty()) {
+            notificationService.notify(
+                userIds = recipients,
+                type = NotificationType.EXPENSE_RESTORED,
+                message = NotificationTexts.expenseRestored(caller.user.id, expense.title, expense.amount, group.currency),
+                groupId = groupId,
+                resourceType = ResourceType.EXPENSE,
+                resourceId = expense.id,
+            )
+        }
+
+        return expense.toDetailDTO(payers, splits, photos, imageUrls)
+    }
+
     /** What each person paid minus their share: their contribution to the group's balances. */
     private fun netPositions(
         paid: List<Pair<UUID, Long>>,
@@ -590,18 +664,26 @@ class ExpenseService(
         usersById: Map<UUID, User>,
         action: String,
     ) {
-        val affected =
-            (before.keys + after.keys).filter { userId ->
-                userId !in activeUserIds && (after[userId] ?: 0L) != (before[userId] ?: 0L)
-            }
-        if (affected.isEmpty()) return
+        val names = formerMembersAffected(before, after, activeUserIds, usersById)
+        if (names.isEmpty()) return
 
-        val names = affected.map { usersById[it]?.displayName ?: it.toString() }
         throw BusinessRuleException(
             "This expense can't be $action because it would change the balance of " +
-                "${names.sorted().joinToString(", ")}, who is no longer in the group.",
+                "${names.joinToString(", ")}, who is no longer in the group.",
         )
     }
+
+    /** The names, in order, of people no longer in the group whose balance a change would alter. */
+    private fun formerMembersAffected(
+        before: Map<UUID, Long>,
+        after: Map<UUID, Long>,
+        activeUserIds: Set<UUID>,
+        usersById: Map<UUID, User>,
+    ): List<String> =
+        (before.keys + after.keys)
+            .filter { it !in activeUserIds && (after[it] ?: 0L) != (before[it] ?: 0L) }
+            .map { usersById[it]?.displayName ?: it.toString() }
+            .sorted()
 
     @Transactional(readOnly = true)
     fun getExpenses(
@@ -629,6 +711,7 @@ class ExpenseService(
                 fromDate = filter.fromDate,
                 toDate = filter.toDate,
                 includeDeleted = filter.includeDeleted,
+                pattern = SearchPattern.containing(filter.q),
                 pageable = sanitizedPageable,
             )
 
@@ -641,9 +724,9 @@ class ExpenseService(
         val splitMap = splits.associateBy { it.expense.id }
         val payersByExpense = expensePayerRepository.findAllWithUserByExpenseIdIn(expenseIds).groupBy { it.expense.id }
 
-        val creators =
+        val people =
             userRepository
-                .findAllById(expensesPage.content.map { it.createdBy.id }.toSet())
+                .findAllById(expensesPage.content.flatMap { listOfNotNull(it.createdBy.id, it.deletedBy?.id) }.toSet())
                 .associate { it.id to UserSummaryDTO(it, imageUrls.avatar(it)) }
 
         val dtos =
@@ -651,7 +734,8 @@ class ExpenseService(
                 expense.toSummaryDTO(
                     payers = payersByExpense[expense.id].orEmpty(),
                     split = splitMap[expense.id],
-                    creator = creators.getValue(expense.createdBy.id),
+                    creator = people.getValue(expense.createdBy.id),
+                    deleter = expense.deletedBy?.let { people.getValue(it.id) },
                 )
             }
 

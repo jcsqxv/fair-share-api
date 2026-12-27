@@ -5,11 +5,13 @@ import com.devspace.fairshareapi.expenses.domain.ExpensePayer
 import com.devspace.fairshareapi.expenses.domain.ExpensePhoto
 import com.devspace.fairshareapi.expenses.domain.ExpenseSplit
 import com.devspace.fairshareapi.expenses.domain.SplitType
+import com.devspace.fairshareapi.shared.SearchPattern
 import com.devspace.fairshareapi.shared.openapi.MINOR_UNITS
 import com.devspace.fairshareapi.shared.storage.ImageUrls
 import com.devspace.fairshareapi.shared.validation.NoControlCharacters
 import com.devspace.fairshareapi.shared.validation.SingleLine
 import com.devspace.fairshareapi.users.dto.UserSummaryDTO
+import io.swagger.v3.oas.annotations.Parameter
 import io.swagger.v3.oas.annotations.media.Schema
 import jakarta.validation.Valid
 import jakarta.validation.constraints.Max
@@ -35,6 +37,14 @@ data class ExpenseFilterRequest(
     @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
     val toDate: LocalDate? = null,
     val includeDeleted: Boolean = false,
+    @field:Parameter(
+        description =
+            "Any part of the title, the category, the notes or the name of someone who paid, in any case. " +
+                "Empty means no search.",
+    )
+    @field:SingleLine
+    @field:Size(max = SearchPattern.MAX_LENGTH, message = "A search can't be longer than 100 characters.")
+    val q: String? = null,
 )
 
 data class ExpenseRequest(
@@ -122,6 +132,10 @@ data class ExpenseDetailDTO(
     val photos: List<ExpensePhotoDTO>,
     /** The recurring expense that created this expense; null for one added by hand. */
     val recurringExpenseId: UUID? = null,
+    /** When it was deleted; null when it isn't. */
+    val deletedAt: Instant? = null,
+    /** Who deleted it; null when it isn't deleted, and for some deleted long ago. */
+    val deletedBy: UserSummaryDTO? = null,
 )
 
 /**
@@ -207,6 +221,8 @@ fun Expense.toDetailDTO(
         splits = splits.map { it.toDTO() },
         photos = photos.map { it.toDTO(imageUrls) },
         recurringExpenseId = this.recurringExpenseId,
+        deletedAt = this.deletedAt,
+        deletedBy = this.deletedBy?.let { UserSummaryDTO(it, imageUrls.avatar(it)) },
     )
 
 fun ExpenseSplit.toDTO(): ExpenseSplitDTO =
@@ -255,13 +271,18 @@ data class ExpenseSummaryDTO(
     val deleted: Boolean,
     /** The recurring expense that created this expense; null for one added by hand. */
     val recurringExpenseId: UUID?,
+    /** When it was deleted; null when it isn't. */
+    val deletedAt: Instant?,
+    /** Who deleted it; null when it isn't deleted, and for some deleted long ago. */
+    val deletedBy: UserSummaryDTO?,
 )
 
-/** [creator] is passed in, as reading it from each expense would add a query for every person on the page. */
+/** [creator] and [deleter] are passed in, as reading them from each expense would add a query for every person on the page. */
 fun Expense.toSummaryDTO(
     payers: List<ExpensePayer>,
     split: ExpenseSplit?,
     creator: UserSummaryDTO,
+    deleter: UserSummaryDTO?,
 ): ExpenseSummaryDTO =
     ExpenseSummaryDTO(
         id = this.id,
@@ -284,4 +305,6 @@ fun Expense.toSummaryDTO(
         updatedAt = this.updatedAt,
         deleted = this.deletedAt != null,
         recurringExpenseId = this.recurringExpenseId,
+        deletedAt = this.deletedAt,
+        deletedBy = deleter,
     )

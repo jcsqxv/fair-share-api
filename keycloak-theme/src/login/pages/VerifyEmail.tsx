@@ -12,7 +12,6 @@ export function VerifyEmail({ kcContext }: VerifyEmailProps) {
     <Page
       kcContext={kcContext}
       title="Check your email"
-      mark="apart"
       lead={
         <>
           We sent a link to <b>{user?.email ?? 'your address'}</b>. Open it to

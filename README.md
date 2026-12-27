@@ -346,7 +346,7 @@ fair-share-api/
 
 ## Database migrations
 
-The schema is versioned with Flyway (`src/main/resources/db/migration/`), and Hibernate only validates it. There are 36 migrations, `V1` to `V36`.
+The schema is versioned with Flyway (`src/main/resources/db/migration/`), and Hibernate only validates it. There are 37 migrations, `V1` to `V37`.
 
 <details>
 <summary>Every migration</summary>
@@ -387,8 +387,9 @@ The schema is versioned with Flyway (`src/main/resources/db/migration/`), and Hi
 | `V32` | `V32__rate_limit_buckets.sql` | Rate limit counts shared between instances |
 | `V33` | `V33__expense_replay_creator.sql` | Expense responses kept for retries name the creator |
 | `V34` | `V34__blank_expense_categories.sql` | Empty expense categories become null |
-| `V35` | `V35__expense_photos.sql` | An expense's photos, with who added each and when |
-| `V36` | `V36__move_receipts_and_proofs_to_photos.sql` | Moves receipts and payer proofs into the photos |
+| `V35` | `V35__expense_deleted_by.sql` | Who deleted an expense, filled for older ones from the activity |
+| `V36` | `V36__expense_photos.sql` | An expense's photos, with who added each and when |
+| `V37` | `V37__move_receipts_and_proofs_to_photos.sql` | Moves receipts and payer proofs into the photos |
 
 </details>
 

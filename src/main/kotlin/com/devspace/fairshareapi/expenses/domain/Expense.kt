@@ -52,6 +52,10 @@ class Expense(
     @Column(nullable = false)
     var updatedAt: Instant = Instant.now(),
     var deletedAt: Instant? = null,
+    // Empty for an expense that isn't deleted, or was before this was kept and the activity doesn't say
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "deleted_by")
+    var deletedBy: User? = null,
     // What was entered, and the market rate (with its date) that converted it into [amount]
     @Column(nullable = false, length = 3)
     var originalCurrency: String = group.currency,

@@ -4,11 +4,15 @@ import com.devspace.fairshareapi.notifications.dto.MarkAllReadDTO
 import com.devspace.fairshareapi.notifications.dto.NotificationDTO
 import com.devspace.fairshareapi.notifications.dto.UnreadCountDTO
 import com.devspace.fairshareapi.notifications.service.NotificationService
+import com.devspace.fairshareapi.shared.SearchRequest
+import io.swagger.v3.oas.annotations.Operation
+import jakarta.validation.Valid
 import org.springdoc.core.annotations.ParameterObject
 import org.springframework.data.domain.Page
 import org.springframework.data.domain.Pageable
 import org.springframework.data.web.PageableDefault
 import org.springframework.web.bind.annotation.GetMapping
+import org.springframework.web.bind.annotation.ModelAttribute
 import org.springframework.web.bind.annotation.PatchMapping
 import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.RequestMapping
@@ -22,12 +26,14 @@ import java.util.UUID
 class NotificationController(
     private val notificationService: NotificationService,
 ) {
+    @Operation(description = "The caller's notifications, newest first. `q` looks in the title and the body.")
     @GetMapping
     fun getNotifications(
         @RequestParam(required = false) read: Boolean?,
         @RequestParam(required = false) groupId: UUID?,
+        @Valid @ParameterObject @ModelAttribute search: SearchRequest,
         @ParameterObject @PageableDefault(size = 20) pageable: Pageable,
-    ): Page<NotificationDTO> = notificationService.getNotifications(read, groupId, pageable)
+    ): Page<NotificationDTO> = notificationService.getNotifications(read, groupId, search.q, pageable)
 
     @GetMapping("/unread-count")
     fun getUnreadCount(): UnreadCountDTO = notificationService.getUnreadCount()

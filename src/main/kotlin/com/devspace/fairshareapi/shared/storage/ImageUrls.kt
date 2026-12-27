@@ -14,5 +14,10 @@ class ImageUrls(
     fun presigned(key: String?): String? = key?.let(storageService::generatePresignedUrl)
 
     /** The user's uploaded avatar, or else the sign-in provider's picture. */
-    fun avatar(user: User): String? = presigned(user.avatarKey) ?: user.providerAvatarUrl
+    fun avatar(user: User): String? = avatar(user.avatarKey, user.providerAvatarUrl)
+
+    fun avatar(
+        avatarKey: String?,
+        providerAvatarUrl: String?,
+    ): String? = presigned(avatarKey) ?: providerAvatarUrl
 }

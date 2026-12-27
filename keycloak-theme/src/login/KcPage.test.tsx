@@ -118,6 +118,7 @@ describe('sign in', () => {
     const status = await screen.findByRole('status')
     expect(status).toHaveTextContent('Check your email')
     expect(status).toHaveTextContent('If there’s an account')
+    expect(status).toHaveClass('is-waiting')
   })
 
   it('offers the other ways to sign in that the realm has', async () => {
@@ -449,7 +450,28 @@ describe('a page outside the design', () => {
     showPage(getKcContextMock({ pageId: 'logout-confirm.ftl' }))
 
     const main = await screen.findByRole('main')
-    expect(within(main).getByText('FairShare')).toBeVisible()
+    expect(
+      within(screen.getByRole('banner')).getByText('FairShare'),
+    ).toBeVisible()
     expect(within(main).getByRole('heading', { level: 1 })).toBeVisible()
   })
+})
+
+describe('beside the form', () => {
+  it.each([
+    'login.ftl',
+    'login-verify-email.ftl',
+    'error.ftl',
+    'logout-confirm.ftl',
+  ] as const)(
+    '%s has the four blocks, which are not read out',
+    async (pageId) => {
+      const { container } = showPage(getKcContextMock({ pageId }))
+      await screen.findByRole('main')
+
+      const blocks = container.querySelector('.blocks')
+      expect(blocks).toHaveAttribute('aria-hidden', 'true')
+      expect(blocks?.querySelectorAll('.block > svg')).toHaveLength(4)
+    },
+  )
 })

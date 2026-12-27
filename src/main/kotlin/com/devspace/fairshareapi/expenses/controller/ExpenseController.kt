@@ -7,6 +7,7 @@ import com.devspace.fairshareapi.expenses.dto.ExpenseSummaryDTO
 import com.devspace.fairshareapi.expenses.service.ExpensePhotoService
 import com.devspace.fairshareapi.expenses.service.ExpenseService
 import com.devspace.fairshareapi.shared.idempotency.IdempotentResult
+import io.swagger.v3.oas.annotations.Operation
 import jakarta.validation.Valid
 import org.springdoc.core.annotations.ParameterObject
 import org.springframework.data.domain.Page
@@ -67,6 +68,19 @@ class ExpenseController(
         @PathVariable expenseId: UUID,
     ) = expenseService.deleteExpense(groupId, expenseId)
 
+    /** Brings a deleted expense back as it was. One that isn't deleted is answered as it is. */
+    @Operation(
+        description =
+            "Brings a deleted expense back as it was, with the exchange rate it had. Allowed to whoever may delete it. " +
+                "One that isn't deleted is answered as it is. `400 FORMER_MEMBER_BALANCE` when someone who has left " +
+                "the group would have a balance again; the message has their names.",
+    )
+    @PostMapping("/{expenseId}/restore")
+    fun restoreExpense(
+        @PathVariable groupId: UUID,
+        @PathVariable expenseId: UUID,
+    ): ExpenseDetailDTO = expenseService.restoreExpense(groupId, expenseId)
+
     /**
      * Adds one photo: a JPEG, PNG or WebP of up to 5 MB, sent as the multipart part `file`. At most 5 on an expense.
      * Only whoever added the expense, anyone who paid it or an admin. An optional `Idempotency-Key` (a UUID) makes a
@@ -93,7 +107,7 @@ class ExpenseController(
     @GetMapping
     fun getExpenses(
         @PathVariable groupId: UUID,
-        @ParameterObject @ModelAttribute filter: ExpenseFilterRequest,
+        @Valid @ParameterObject @ModelAttribute filter: ExpenseFilterRequest,
         @ParameterObject
         @PageableDefault(size = 20, sort = ["expenseDate"], direction = Sort.Direction.DESC)
         pageable: Pageable,

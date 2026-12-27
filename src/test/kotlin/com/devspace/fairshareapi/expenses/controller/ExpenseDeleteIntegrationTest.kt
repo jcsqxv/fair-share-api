@@ -12,7 +12,9 @@ import com.devspace.fairshareapi.groups.domain.Group
 import com.devspace.fairshareapi.groups.domain.GroupStatus
 import com.devspace.fairshareapi.groups.domain.MemberStatus
 import com.devspace.fairshareapi.notifications.shown
+import com.devspace.fairshareapi.shared.countQueries
 import com.devspace.fairshareapi.shared.security.ApiSecurityTestBase
+import jakarta.persistence.EntityManagerFactory
 import org.hamcrest.Matchers.containsString
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -51,6 +53,9 @@ class ExpenseDeleteIntegrationTest : ApiSecurityTestBase() {
 
     @Autowired
     private lateinit var jdbcTemplate: JdbcTemplate
+
+    @Autowired
+    private lateinit var entityManagerFactory: EntityManagerFactory
 
     // Ama is the admin; Kofi and Yaw are members
     private lateinit var ama: TestUser
@@ -179,6 +184,43 @@ class ExpenseDeleteIntegrationTest : ApiSecurityTestBase() {
     }
 
     @Test
+    fun `a deleted expense says who deleted it and when`() {
+        val expense = saveExpense(payer = kofi, createdBy = kofi, kofi to 500L, yaw to 500L)
+        read(yaw, "/${expense.id}").andExpect {
+            jsonPath("$.deletedBy") { value(null) }
+            jsonPath("$.deletedAt") { value(null) }
+        }
+
+        deleteExpense(ama, expense.id).andExpect { status { isNoContent() } }
+
+        read(yaw, "/${expense.id}").andExpect {
+            jsonPath("$.deletedBy.id") { value(ama.id.toString()) }
+            jsonPath("$.deletedBy.displayName") { value("Ama") }
+            jsonPath("$.deletedAt") { isNotEmpty() }
+        }
+        read(yaw, "?includeDeleted=true").andExpect {
+            jsonPath("$.content[0].deletedBy.displayName") { value("Ama") }
+            jsonPath("$.content[0].deletedAt") { isNotEmpty() }
+        }
+    }
+
+    @Test
+    fun `listing deleted expenses takes the same number of queries however many people deleted them`() {
+        fun addAndDelete(by: TestUser) =
+            deleteExpense(by, saveExpense(payer = ama, createdBy = by, ama to 500L, yaw to 500L).id).andExpect { status { isNoContent() } }
+
+        fun count() = entityManagerFactory.countQueries { read(ama, "?includeDeleted=true").andExpect { status { isOk() } } }
+        addAndDelete(ama)
+        // Someone's first request ever also links their account
+        count()
+        val withOne = count()
+
+        listOf(kofi, yaw).forEach { addAndDelete(it) }
+
+        assertEquals(withOne, count())
+    }
+
+    @Test
     fun `balances ignore a deleted expense, so a member who only owed for it can leave`() {
         val expense = saveExpense(payer = ama, createdBy = ama, ama to 500L, kofi to 500L)
         assertEquals(-500L, balanceService.getDerivedBalance(group.id, kofi.id))
@@ -298,6 +340,11 @@ class ExpenseDeleteIntegrationTest : ApiSecurityTestBase() {
         mockMvc.delete("/api/v1/groups/$groupId/expenses/$expenseId") {
             header("Authorization", user.bearer)
         }
+
+    private fun read(
+        user: TestUser,
+        path: String,
+    ): ResultActionsDsl = mockMvc.get("/api/v1/groups/${group.id}/expenses$path") { header("Authorization", user.bearer) }
 
     private fun deletedAt(expenseId: UUID): Timestamp? =
         jdbcTemplate.queryForObject("SELECT deleted_at FROM expenses WHERE id = ?", Timestamp::class.java, expenseId)

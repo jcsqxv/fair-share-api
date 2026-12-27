@@ -14,7 +14,7 @@ import java.time.Instant
 import java.util.UUID
 import javax.sql.DataSource
 
-/** V35 adds an expense's photos, and V36 moves every receipt and payer proof into them. Runs in a schema of its own, filled as it was before. */
+/** V36 adds an expense's photos, and V37 moves every receipt and payer proof into them. Runs in a schema of its own, filled as it was before. */
 class ExpensePhotoMigrationTest : BaseIntegrationTest() {
     @Autowired
     private lateinit var dataSource: DataSource
@@ -33,7 +33,7 @@ class ExpensePhotoMigrationTest : BaseIntegrationTest() {
 
     @BeforeEach
     fun setUp() {
-        migrate("34")
+        migrate("35")
         inSchema {
             mapOf(ama to "Ama", kofi to "Kofi", yaw to "Yaw").forEach { (id, name) ->
                 jdbcTemplate.update("INSERT INTO users (id, email, display_name) VALUES (?, ?, ?)", id, "$name@example.com", name)
@@ -55,7 +55,7 @@ class ExpensePhotoMigrationTest : BaseIntegrationTest() {
         val settlement = storeReply("SETTLEMENT_CREATE", "\"${UUID.randomUUID()}\"")
         val settlementBefore = reply(settlement)
 
-        migrate("35")
+        migrate("36")
 
         assertThat(reply(expense)).contains("\"photos\": []").contains("Dinner")
         assertThat(reply(unfinished)).isNull()
@@ -69,7 +69,7 @@ class ExpensePhotoMigrationTest : BaseIntegrationTest() {
         val rent = expense(by = kofi, receipt = null, proofs = mapOf(ama to "payment-proofs/ama.png", yaw to "payment-proofs/yaw.png"))
         val plain = expense(by = ama, receipt = null, proofs = mapOf(ama to null))
 
-        migrate("36")
+        migrate("37")
 
         assertThat(photos(dinner)).containsExactlyInAnyOrder("receipts/dinner.jpg" to ama, "payment-proofs/kofi.jpg" to kofi)
         assertThat(photos(rent)).containsExactlyInAnyOrder("payment-proofs/ama.png" to ama, "payment-proofs/yaw.png" to yaw)
@@ -93,7 +93,7 @@ class ExpensePhotoMigrationTest : BaseIntegrationTest() {
         logged(dinner, "2026-03-04T10:00:00Z", mapOf("payerId" to "$kofi", "proofKey" to "payment-proofs/kofi.jpg"))
         logged(dinner, "2026-03-05T10:00:00Z", mapOf("title" to "Edited"))
 
-        migrate("36")
+        migrate("37")
 
         assertThat(addedAt("receipts/new.jpg")).isEqualTo(Instant.parse("2026-03-03T10:00:00Z"))
         assertThat(addedAt("payment-proofs/kofi.jpg")).isEqualTo(Instant.parse("2026-03-04T10:00:00Z"))
@@ -112,7 +112,7 @@ class ExpensePhotoMigrationTest : BaseIntegrationTest() {
         }
         val crowded = expense(by = ama, receipt = "receipts/crowded.jpg", proofs = payers.associateWith { "payment-proofs/$it.jpg" })
 
-        migrate("36")
+        migrate("37")
 
         assertThat(photos(deleted)).hasSize(2)
         assertThat(photos(crowded)).hasSize(7)
@@ -123,7 +123,7 @@ class ExpensePhotoMigrationTest : BaseIntegrationTest() {
         val dinner = expense(by = ama, receipt = "receipts/dinner.jpg", proofs = mapOf(kofi to null))
         logged(dinner, "2026-03-02T10:00:00Z", mapOf("receiptKey" to "receipts/dinner.jpg"))
 
-        migrate("36")
+        migrate("37")
 
         val oldColumns =
             jdbcTemplate.queryForObject(
