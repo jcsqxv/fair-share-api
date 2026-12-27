@@ -1,4 +1,4 @@
-val awsSdkVersion = "2.61.6"
+val awsSdkVersion = "2.61.7"
 val mockitoKotlinVersion = "6.4.0"
 val shedLockVersion = "6.6.1"
 
@@ -34,7 +34,7 @@ dependencies {
     implementation("org.springframework.boot:spring-boot-starter-mail")
 
     // --- API description and Swagger UI (served only in the dev profile) ---
-    implementation("org.springdoc:springdoc-openapi-starter-webmvc-ui:3.3.0")
+    implementation("org.springdoc:springdoc-openapi-starter-webmvc-ui:3.3.1")
     implementation("org.springframework.boot:spring-boot-starter-data-jpa")
     implementation("org.springframework.boot:spring-boot-starter-actuator")
     implementation("org.springframework.boot:spring-boot-starter-cache")
