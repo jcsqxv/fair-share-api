@@ -223,6 +223,17 @@
           "deleted" : {
             "type" : "boolean"
           },
+          "deletedAt" : {
+            "format" : "date-time",
+            "type" : [ "string", "null" ]
+          },
+          "deletedBy" : {
+            "oneOf" : [ {
+              "$ref" : "#/components/schemas/UserSummaryDTO"
+            }, {
+              "type" : "null"
+            } ]
+          },
           "exchangeRate" : {
             "type" : "number"
           },
@@ -463,6 +474,17 @@
           },
           "deleted" : {
             "type" : "boolean"
+          },
+          "deletedAt" : {
+            "format" : "date-time",
+            "type" : [ "string", "null" ]
+          },
+          "deletedBy" : {
+            "oneOf" : [ {
+              "$ref" : "#/components/schemas/UserSummaryDTO"
+            }, {
+              "type" : "null"
+            } ]
           },
           "expenseDate" : {
             "format" : "date",

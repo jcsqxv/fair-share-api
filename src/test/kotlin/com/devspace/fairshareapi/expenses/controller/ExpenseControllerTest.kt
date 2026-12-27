@@ -304,5 +304,7 @@ class ExpenseControllerTest {
             yourShare = 50L,
             yourShareCurrency = "USD",
             recurringExpenseId = null,
+            deletedAt = null,
+            deletedBy = null,
         )
 }

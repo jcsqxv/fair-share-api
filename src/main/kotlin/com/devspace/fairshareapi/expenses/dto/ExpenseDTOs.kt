@@ -130,6 +130,10 @@ data class ExpenseDetailDTO(
     val splits: List<ExpenseSplitDTO>,
     /** The recurring expense that created this expense; null for one added by hand. */
     val recurringExpenseId: UUID? = null,
+    /** When it was deleted; null when it isn't. */
+    val deletedAt: Instant? = null,
+    /** Who deleted it; null when it isn't deleted, and for some deleted long ago. */
+    val deletedBy: UserSummaryDTO? = null,
 )
 
 /**
@@ -202,6 +206,8 @@ fun Expense.toDetailDTO(
         deleted = this.deletedAt != null,
         splits = splits.map { it.toDTO() },
         recurringExpenseId = this.recurringExpenseId,
+        deletedAt = this.deletedAt,
+        deletedBy = this.deletedBy?.let { UserSummaryDTO(it, imageUrls.avatar(it)) },
     )
 
 fun ExpenseSplit.toDTO(): ExpenseSplitDTO =
@@ -251,13 +257,18 @@ data class ExpenseSummaryDTO(
     val deleted: Boolean,
     /** The recurring expense that created this expense; null for one added by hand. */
     val recurringExpenseId: UUID?,
+    /** When it was deleted; null when it isn't. */
+    val deletedAt: Instant?,
+    /** Who deleted it; null when it isn't deleted, and for some deleted long ago. */
+    val deletedBy: UserSummaryDTO?,
 )
 
-/** [creator] is passed in, as reading it from each expense would add a query for every person on the page. */
+/** [creator] and [deleter] are passed in, as reading them from each expense would add a query for every person on the page. */
 fun Expense.toSummaryDTO(
     payers: List<ExpensePayer>,
     split: ExpenseSplit?,
     creator: UserSummaryDTO,
+    deleter: UserSummaryDTO?,
     imageUrls: ImageUrls,
 ): ExpenseSummaryDTO =
     ExpenseSummaryDTO(
@@ -282,4 +293,6 @@ fun Expense.toSummaryDTO(
         updatedAt = this.updatedAt,
         deleted = this.deletedAt != null,
         recurringExpenseId = this.recurringExpenseId,
+        deletedAt = this.deletedAt,
+        deletedBy = deleter,
     )

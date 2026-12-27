@@ -550,6 +550,7 @@ class ExpenseService(
         requireNoFormerMemberAffected(before, emptyMap(), activeUserIds, usersById, "deleted")
 
         expense.deletedAt = Instant.now()
+        expense.deletedBy = caller.user
         expenseRepository.save(expense)
 
         auditLogService.log(
@@ -648,9 +649,9 @@ class ExpenseService(
         val splitMap = splits.associateBy { it.expense.id }
         val payersByExpense = expensePayerRepository.findAllWithUserByExpenseIdIn(expenseIds).groupBy { it.expense.id }
 
-        val creators =
+        val people =
             userRepository
-                .findAllById(expensesPage.content.map { it.createdBy.id }.toSet())
+                .findAllById(expensesPage.content.flatMap { listOfNotNull(it.createdBy.id, it.deletedBy?.id) }.toSet())
                 .associate { it.id to UserSummaryDTO(it, imageUrls.avatar(it)) }
 
         val dtos =
@@ -658,7 +659,8 @@ class ExpenseService(
                 expense.toSummaryDTO(
                     payers = payersByExpense[expense.id].orEmpty(),
                     split = splitMap[expense.id],
-                    creator = creators.getValue(expense.createdBy.id),
+                    creator = people.getValue(expense.createdBy.id),
+                    deleter = expense.deletedBy?.let { people.getValue(it.id) },
                     imageUrls = imageUrls,
                 )
             }
