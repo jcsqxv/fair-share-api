@@ -5,11 +5,13 @@ import com.devspace.fairshareapi.groups.domain.GroupMember
 import com.devspace.fairshareapi.groups.domain.GroupStatus
 import com.devspace.fairshareapi.groups.domain.MemberRole
 import com.devspace.fairshareapi.groups.domain.MemberStatus
+import com.devspace.fairshareapi.shared.SearchPattern
 import com.devspace.fairshareapi.shared.openapi.MINOR_UNITS
 import com.devspace.fairshareapi.shared.storage.ImageUrls
 import com.devspace.fairshareapi.shared.validation.NoControlCharacters
 import com.devspace.fairshareapi.shared.validation.SingleLine
 import com.devspace.fairshareapi.users.dto.UserSummaryDTO
+import io.swagger.v3.oas.annotations.Parameter
 import io.swagger.v3.oas.annotations.media.Schema
 import jakarta.validation.constraints.Future
 import jakarta.validation.constraints.NotBlank
@@ -49,10 +51,43 @@ fun Group.toDetailDTO(
     joinApprovalRequired = this.joinApprovalRequired,
 )
 
+/** Filters for the caller's groups; they combine, and one left out doesn't filter. */
+data class GroupFilterRequest(
+    @field:Parameter(
+        description =
+            "Any part of the group's name, its description or the name of another active member, in any case. " +
+                "Empty means no search.",
+    )
+    @field:SingleLine
+    @field:Size(max = SearchPattern.MAX_LENGTH, message = "A search can't be longer than 100 characters.")
+    val q: String? = null,
+    @field:Parameter(description = "How the caller stands in the group. Repeat it for groups that match any of the values.")
+    val balance: List<GroupBalance>? = null,
+    val status: GroupStatus? = null,
+)
+
+@Schema(description = "`OWED`: the caller is owed money. `OWING`: they owe money. `SQUARE`: neither.")
+enum class GroupBalance {
+    OWED,
+    OWING,
+    SQUARE,
+    ;
+
+    companion object {
+        fun of(yourBalance: Long) =
+            when {
+                yourBalance > 0 -> OWED
+                yourBalance < 0 -> OWING
+                else -> SQUARE
+            }
+    }
+}
+
 /**
  * One group in the caller's list. [yourBalance] is the caller's net balance in minor units of [currency]:
  * positive when they are owed, negative when they owe. [lastActivityAt] is the latest change to the group,
- * its expenses, its settlements or its members, and the list is ordered by it, most recent first.
+ * its expenses, its settlements or its members, and unless `sort` says otherwise the list is ordered by it, most
+ * recent first.
  */
 data class GroupSummaryDTO(
     val id: UUID,

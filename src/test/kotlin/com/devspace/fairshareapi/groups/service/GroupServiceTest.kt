@@ -11,12 +11,14 @@ import com.devspace.fairshareapi.groups.domain.GroupStatus
 import com.devspace.fairshareapi.groups.domain.MemberRole
 import com.devspace.fairshareapi.groups.domain.MemberStatus
 import com.devspace.fairshareapi.groups.dto.CreateGroupRequest
+import com.devspace.fairshareapi.groups.dto.GroupFilterRequest
 import com.devspace.fairshareapi.groups.dto.UpdateGroupRequest
 import com.devspace.fairshareapi.groups.dto.UpdateMemberRoleRequest
 import com.devspace.fairshareapi.groups.repository.GroupListQueries
 import com.devspace.fairshareapi.groups.repository.GroupListRow
 import com.devspace.fairshareapi.groups.repository.GroupMemberRepository
 import com.devspace.fairshareapi.groups.repository.GroupRepository
+import com.devspace.fairshareapi.groups.repository.GroupSearch
 import com.devspace.fairshareapi.notifications.service.NotificationService
 import com.devspace.fairshareapi.shared.exception.ArchivedGroupException
 import com.devspace.fairshareapi.shared.exception.BadRequestException
@@ -128,10 +130,10 @@ class GroupServiceTest {
     fun `getGroups adds the caller's balance to each group on the page`() {
         val group = buildGroup()
         val quiet = buildGroup()
-        whenever(groupListQueries.findPage(owner.id, 20, 0)).thenReturn(listOf(row(group), row(quiet)))
+        whenever(groupListQueries.findPage(eq(GroupSearch(owner.id)), any(), anyOrNull())).thenReturn(listOf(row(group), row(quiet)))
         whenever(balanceService.deriveCallerBalances(owner.id, listOf(group.id, quiet.id))).thenReturn(mapOf(group.id to -250L))
 
-        val result = service.getGroups(PageRequest.of(0, 20))
+        val result = service.getGroups(GroupFilterRequest(), PageRequest.of(0, 20))
 
         assertThat(result.content.map { it.id }).containsExactly(group.id, quiet.id)
         assertThat(result.content.map { it.yourBalance }).containsExactly(-250L, 0L)
@@ -141,20 +143,20 @@ class GroupServiceTest {
 
     @Test
     fun `getGroups returns an empty page when user has no active group memberships`() {
-        whenever(groupListQueries.findPage(owner.id, 20, 0)).thenReturn(emptyList())
+        whenever(groupListQueries.findPage(any(), any(), anyOrNull())).thenReturn(emptyList())
 
-        val result = service.getGroups(PageRequest.of(0, 20))
+        val result = service.getGroups(GroupFilterRequest(), PageRequest.of(0, 20))
 
         assertThat(result.content).isEmpty()
         assertThat(result.totalElements).isZero()
     }
 
     @Test
-    fun `getGroups caps the page size and refuses a sort`() {
-        whenever(groupListQueries.findPage(owner.id, 100, 0)).thenReturn(emptyList())
+    fun `getGroups caps the page size and refuses an unknown sort`() {
+        whenever(groupListQueries.findPage(any(), any(), anyOrNull())).thenReturn(emptyList())
 
-        assertThat(service.getGroups(PageRequest.of(0, 500)).size).isEqualTo(100)
-        assertThrows<BadRequestException> { service.getGroups(PageRequest.of(0, 20, Sort.by("name"))) }
+        assertThat(service.getGroups(GroupFilterRequest(), PageRequest.of(0, 500)).size).isEqualTo(100)
+        assertThrows<BadRequestException> { service.getGroups(GroupFilterRequest(), PageRequest.of(0, 20, Sort.by("currency"))) }
     }
 
     private fun row(group: Group) =

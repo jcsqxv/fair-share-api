@@ -2005,8 +2005,40 @@
     },
     "/api/v1/groups" : {
       "get" : {
+        "description" : "The caller's groups. Paged with `page` and `size` (default 20, at most 100). `sort` by `lastActivityAt` or `name`; without it, most recent activity comes first.",
         "operationId" : "getGroups",
         "parameters" : [ {
+          "description" : "Any part of the group's name, its description or the name of another active member, in any case. Empty means no search.",
+          "in" : "query",
+          "name" : "q",
+          "required" : false,
+          "schema" : {
+            "maxLength" : 100,
+            "minLength" : 0,
+            "type" : "string"
+          }
+        }, {
+          "description" : "How the caller stands in the group. Repeat it for groups that match any of the values.",
+          "in" : "query",
+          "name" : "balance",
+          "required" : false,
+          "schema" : {
+            "items" : {
+              "description" : "`OWED`: the caller is owed money. `OWING`: they owe money. `SQUARE`: neither.",
+              "enum" : [ "OWED", "OWING", "SQUARE" ],
+              "type" : "string"
+            },
+            "type" : "array"
+          }
+        }, {
+          "in" : "query",
+          "name" : "status",
+          "required" : false,
+          "schema" : {
+            "enum" : [ "ACTIVE", "ARCHIVED" ],
+            "type" : "string"
+          }
+        }, {
           "description" : "Zero-based page index (0..N)",
           "in" : "query",
           "name" : "page",

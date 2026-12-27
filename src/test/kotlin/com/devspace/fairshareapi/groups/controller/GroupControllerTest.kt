@@ -107,7 +107,7 @@ class GroupControllerTest {
 
     @Test
     fun `GET groups returns 200 with list of group summaries`() {
-        whenever(groupService.getGroups(any())).thenReturn(PageImpl(listOf(buildGroupSummaryDTO())))
+        whenever(groupService.getGroups(any(), any())).thenReturn(PageImpl(listOf(buildGroupSummaryDTO())))
 
         mockMvc
             .get("/api/v1/groups") {
@@ -124,7 +124,7 @@ class GroupControllerTest {
 
     @Test
     fun `GET groups returns 200 with empty list when no groups`() {
-        whenever(groupService.getGroups(any())).thenReturn(PageImpl(emptyList()))
+        whenever(groupService.getGroups(any(), any())).thenReturn(PageImpl(emptyList()))
 
         mockMvc
             .get("/api/v1/groups") {
