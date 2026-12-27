@@ -66,7 +66,7 @@ with `Could not resolve placeholder '<NAME>'`.
 | `DB_USERNAME`              | Database user                                                              |
 | `DB_PASSWORD`              | Database password                                                          |
 | `KEYCLOAK_ISSUER_URI`      | The realm's issuer, as tokens name it                                      |
-| `S3_BUCKET`                | Bucket for avatars, receipts and payment proofs                            |
+| `S3_BUCKET`                | Bucket for avatars, expense photos and settlement proofs                   |
 | `S3_REGION`                | The bucket's region                                                        |
 | `SES_REGION`               | Region for sending email through SES                                       |
 | `EMAIL_FROM`               | Sender, e.g. `FairShare <no-reply@example.com>`; verified in SES           |

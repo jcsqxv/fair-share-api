@@ -233,7 +233,6 @@ class ExpenseDetailIntegrationTest : ApiSecurityTestBase() {
                         category = null,
                         expenseDate = LocalDate.now(),
                         notes = null,
-                        receiptKey = null,
                         createdBy = ama.user,
                     ),
                 )

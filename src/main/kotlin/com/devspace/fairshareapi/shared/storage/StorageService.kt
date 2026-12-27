@@ -94,8 +94,7 @@ enum class ImageKind(
     val folder: String,
 ) {
     AVATAR("avatars"),
-    RECEIPT("receipts"),
-    PAYMENT_PROOF("payment-proofs"),
+    EXPENSE_PHOTO("expense-photos"),
     SETTLEMENT_PROOF("settlement-proofs"),
 }
 

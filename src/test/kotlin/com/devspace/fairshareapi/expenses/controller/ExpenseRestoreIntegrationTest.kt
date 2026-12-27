@@ -68,10 +68,16 @@ class ExpenseRestoreIntegrationTest : ApiSecurityTestBase() {
         jdbcTemplate.update(
             """
             UPDATE expenses SET original_currency = 'EUR', original_amount = 900, exchange_rate = 1.1111111111,
-                                rate_date = '2026-01-02', receipt_key = 'receipts/kept.jpg'
+                                rate_date = '2026-01-02'
             WHERE id = ?
             """.trimIndent(),
             id,
+        )
+        jdbcTemplate.update(
+            "INSERT INTO expense_photos (id, expense_id, photo_key, added_by) VALUES (?, ?, 'expense-photos/kept.jpg', ?)",
+            UUID.randomUUID(),
+            id,
+            kofi.id,
         )
         val balances = balances()
         val before = JsonPath.parse(body(get(ama, id)))
@@ -96,7 +102,8 @@ class ExpenseRestoreIntegrationTest : ApiSecurityTestBase() {
             "createdBy.id",
             "createdAt",
         ).forEach { assertThat(restored.read<Any>("$.$it")).`as`(it).isEqualTo(before.read<Any>("$.$it")) }
-        assertThat(restored.read<String>("$.receiptUrl")).contains("receipts/kept.jpg")
+        assertThat(restored.read<List<String>>("$.photos[*].addedBy.displayName")).containsExactly("Kofi")
+        assertThat(restored.read<List<String>>("$.photos[*].url").single()).contains("expense-photos/kept.jpg")
         assertThat(restored.read<Boolean>("$.deleted")).isFalse()
         find(kofi, expenses).andExpect { jsonPath("$.page.totalElements") { value(2) } }
     }

@@ -287,17 +287,6 @@ class MultiPayerExpenseIntegrationTest : ApiSecurityTestBase() {
     }
 
     @Test
-    fun `any payer can change the receipt, but other members can't`() {
-        val id = addId(ama, body(amount = 900, payers = listOf(ama to 600L, kofi to 300L)))
-
-        removeReceipt(kofi, id).andExpect { status { isNoContent() } }
-        removeReceipt(yaw, id).andExpect {
-            status { isForbidden() }
-            jsonPath("$.error.code") { value("ACCESS_DENIED") }
-        }
-    }
-
-    @Test
     fun `adding notifies the payers and participants, but not whoever added it or anyone else`() {
         val id = addId(ama, body(amount = 900, payers = listOf(ama to 600L, kofi to 300L), shares = listOf(ama to 450, yaw to 450)))
 
@@ -416,11 +405,6 @@ class MultiPayerExpenseIntegrationTest : ApiSecurityTestBase() {
         caller: TestUser,
         id: UUID,
     ): ResultActionsDsl = mockMvc.get("/api/v1/groups/${group.id}/expenses/$id") { header("Authorization", caller.bearer) }
-
-    private fun removeReceipt(
-        caller: TestUser,
-        id: UUID,
-    ): ResultActionsDsl = mockMvc.delete("/api/v1/groups/${group.id}/expenses/$id/receipt") { header("Authorization", caller.bearer) }
 
     private fun idOf(json: String): UUID = UUID.fromString(JsonPath.read(json, "$.id"))
 

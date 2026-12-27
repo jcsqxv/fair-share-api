@@ -14,6 +14,7 @@ import com.devspace.fairshareapi.expenses.dto.ExpenseSummaryDTO
 import com.devspace.fairshareapi.expenses.dto.toDetailDTO
 import com.devspace.fairshareapi.expenses.dto.toSummaryDTO
 import com.devspace.fairshareapi.expenses.repository.ExpensePayerRepository
+import com.devspace.fairshareapi.expenses.repository.ExpensePhotoRepository
 import com.devspace.fairshareapi.expenses.repository.ExpenseRateKey
 import com.devspace.fairshareapi.expenses.repository.ExpenseRepository
 import com.devspace.fairshareapi.expenses.repository.ExpenseSplitRepository
@@ -33,7 +34,6 @@ import com.devspace.fairshareapi.shared.exception.UnauthorizedException
 import com.devspace.fairshareapi.shared.idempotency.IdempotencyScope
 import com.devspace.fairshareapi.shared.idempotency.IdempotencyService
 import com.devspace.fairshareapi.shared.idempotency.IdempotentResult
-import com.devspace.fairshareapi.shared.storage.ImageUploads
 import com.devspace.fairshareapi.shared.storage.ImageUrls
 import com.devspace.fairshareapi.users.domain.User
 import com.devspace.fairshareapi.users.dto.UserSummaryDTO
@@ -55,6 +55,7 @@ class ExpenseService(
     private val expenseRepository: ExpenseRepository,
     private val expenseSplitRepository: ExpenseSplitRepository,
     private val expensePayerRepository: ExpensePayerRepository,
+    private val expensePhotoRepository: ExpensePhotoRepository,
     private val groupService: GroupService,
     private val userService: UserService,
     private val userRepository: UserRepository,
@@ -62,7 +63,6 @@ class ExpenseService(
     private val notificationService: NotificationService,
     private val exchangeRateService: ExchangeRateService,
     private val imageUrls: ImageUrls,
-    private val imageUploads: ImageUploads,
     private val idempotencyService: IdempotencyService,
 ) {
     /**
@@ -139,7 +139,7 @@ class ExpenseService(
         dispatchAuditLog(expense, savedPayers, user.id)
         dispatchNotifications(expense, (payers + participants).map { it.id }, user)
 
-        return expense.toDetailDTO(savedPayers, splits, imageUrls)
+        return expense.toDetailDTO(savedPayers, splits, emptyList(), imageUrls)
     }
 
     /**
@@ -249,11 +249,7 @@ class ExpenseService(
             } else {
                 expensePayerRepository.deleteAllByExpenseId(expenseId)
                 expenseSplitRepository.deleteAllByExpenseId(expenseId)
-                // A payer who stays keeps their proof of payment; a removed payer's file goes once this commits
-                val proofs = oldPayers.associate { it.user.id to it.proofKey }
-                val removedProofs = oldPayers.filter { old -> payers.none { it.id == old.user.id } }.mapNotNull { it.proofKey }
-                imageUploads.deleteAfterCommit(removedProofs)
-                savePayers(expense, payers, originalPaid.map { it.second }, converted.paid, proofs) to
+                savePayers(expense, payers, originalPaid.map { it.second }, converted.paid) to
                     saveSplits(expense, participants, originalShares, converted.shares)
             }
 
@@ -278,7 +274,7 @@ class ExpenseService(
             )
         }
 
-        return expense.toDetailDTO(savedPayers, splits, imageUrls)
+        return expense.toDetailDTO(savedPayers, splits, expensePhotoRepository.findAllWithUserByExpenseId(expenseId), imageUrls)
     }
 
     private fun Expense.auditSnapshot(
@@ -402,7 +398,6 @@ class ExpenseService(
         payers: List<User>,
         originalPaid: List<Long>,
         groupPaid: List<Long>,
-        proofs: Map<UUID, String?> = emptyMap(),
     ): List<ExpensePayer> =
         expensePayerRepository.saveAll(
             payers.mapIndexed { index, payer ->
@@ -411,7 +406,6 @@ class ExpenseService(
                     user = payer,
                     amount = groupPaid[index],
                     originalAmount = originalPaid[index],
-                    proofKey = proofs[payer.id],
                 )
             },
         )
@@ -510,6 +504,7 @@ class ExpenseService(
         return expense.toDetailDTO(
             expensePayerRepository.findAllWithUserByExpenseId(expenseId),
             expenseSplitRepository.findAllWithUserByExpenseId(expenseId),
+            expensePhotoRepository.findAllWithUserByExpenseId(expenseId),
             imageUrls,
         )
     }
@@ -608,7 +603,8 @@ class ExpenseService(
 
         val payers = expensePayerRepository.findAllWithUserByExpenseId(expenseId)
         val splits = expenseSplitRepository.findAllWithUserByExpenseId(expenseId)
-        val deletedAt = expense.deletedAt ?: return expense.toDetailDTO(payers, splits, imageUrls)
+        val photos = expensePhotoRepository.findAllWithUserByExpenseId(expenseId)
+        val deletedAt = expense.deletedAt ?: return expense.toDetailDTO(payers, splits, photos, imageUrls)
 
         group.requireNotArchived()
 
@@ -643,7 +639,7 @@ class ExpenseService(
             )
         }
 
-        return expense.toDetailDTO(payers, splits, imageUrls)
+        return expense.toDetailDTO(payers, splits, photos, imageUrls)
     }
 
     /** What each person paid minus their share: their contribution to the group's balances. */
@@ -740,7 +736,6 @@ class ExpenseService(
                     split = splitMap[expense.id],
                     creator = people.getValue(expense.createdBy.id),
                     deleter = expense.deletedBy?.let { people.getValue(it.id) },
-                    imageUrls = imageUrls,
                 )
             }
 

@@ -43,8 +43,7 @@ class MalformedUploadIntegrationTest : ApiSecurityTestBase() {
         val expense = UUID.randomUUID()
         listOf(
             "/api/v1/account/avatar",
-            "/api/v1/groups/$group/expenses/$expense/receipt",
-            "/api/v1/groups/$group/expenses/$expense/payers/${UUID.randomUUID()}/proof",
+            "/api/v1/groups/$group/expenses/$expense/photos",
         ).forEach { path ->
             val response = upload(path, "multipart/form-data; boundary=XB", cutShort)
             assertThat(response.statusCode()).`as`("$path: ${response.body()}").isEqualTo(400)

@@ -31,7 +31,7 @@ interface ExpenseRepository : JpaRepository<Expense, UUID> {
         @Param("date") date: LocalDate,
     ): Boolean
 
-    /** Who added an expense, read before the group lock to check who may change its receipt. */
+    /** Who added an expense, read before the group lock to check who may add a photo. */
     @Query("SELECT e.createdBy.id FROM Expense e WHERE e.id = :id AND e.group.id = :groupId")
     fun findCreatedById(
         @Param("id") id: UUID,

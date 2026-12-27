@@ -274,12 +274,15 @@
             },
             "type" : "array"
           },
+          "photos" : {
+            "items" : {
+              "$ref" : "#/components/schemas/ExpensePhotoDTO"
+            },
+            "type" : "array"
+          },
           "rateDate" : {
             "format" : "date",
             "type" : "string"
-          },
-          "receiptUrl" : {
-            "type" : [ "string", "null" ]
           },
           "recurringExpenseId" : {
             "format" : "uuid",
@@ -303,7 +306,7 @@
             "type" : "string"
           }
         },
-        "required" : [ "createdAt", "createdBy", "deleted", "exchangeRate", "expenseDate", "groupAmount", "groupCurrency", "groupId", "id", "originalAmount", "originalCurrency", "payers", "rateDate", "splitType", "splits", "title", "updatedAt" ],
+        "required" : [ "createdAt", "createdBy", "deleted", "exchangeRate", "expenseDate", "groupAmount", "groupCurrency", "groupId", "id", "originalAmount", "originalCurrency", "payers", "photos", "rateDate", "splitType", "splits", "title", "updatedAt" ],
         "type" : "object"
       },
       "ExpensePayerDTO" : {
@@ -320,9 +323,6 @@
             "description" : "Money in the currency's minor units, as a whole number: 1050 is 10.50 GHS or USD. A currency without minor units, such as JPY, counts whole units.",
             "format" : "int64",
             "type" : "integer"
-          },
-          "proofUrl" : {
-            "type" : [ "string", "null" ]
           },
           "userId" : {
             "format" : "uuid",
@@ -347,6 +347,26 @@
           }
         },
         "required" : [ "userId" ],
+        "type" : "object"
+      },
+      "ExpensePhotoDTO" : {
+        "properties" : {
+          "addedAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "addedBy" : {
+            "$ref" : "#/components/schemas/UserSummaryDTO"
+          },
+          "id" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "url" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "addedAt", "addedBy", "id", "url" ],
         "type" : "object"
       },
       "ExpenseRequest" : {
@@ -522,9 +542,6 @@
               "$ref" : "#/components/schemas/ExpensePayerDTO"
             },
             "type" : "array"
-          },
-          "receiptUrl" : {
-            "type" : [ "string", "null" ]
           },
           "recurringExpenseId" : {
             "format" : "uuid",
@@ -3691,93 +3708,9 @@
         "tags" : [ "expense-controller" ]
       }
     },
-    "/api/v1/groups/{groupId}/expenses/{expenseId}/payers/{userId}/proof" : {
-      "delete" : {
-        "operationId" : "removePayerProof",
-        "parameters" : [ {
-          "in" : "path",
-          "name" : "groupId",
-          "required" : true,
-          "schema" : {
-            "format" : "uuid",
-            "type" : "string"
-          }
-        }, {
-          "in" : "path",
-          "name" : "expenseId",
-          "required" : true,
-          "schema" : {
-            "format" : "uuid",
-            "type" : "string"
-          }
-        }, {
-          "in" : "path",
-          "name" : "userId",
-          "required" : true,
-          "schema" : {
-            "format" : "uuid",
-            "type" : "string"
-          }
-        } ],
-        "responses" : {
-          "204" : {
-            "description" : "No Content"
-          },
-          "400" : {
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description" : "The request breaks a rule: `VALIDATION_ERROR` lists the fields in `details`; other codes name the rule, such as `ARCHIVED_GROUP`, `UNSETTLED_BALANCE` or `INVALID_STATE_TRANSITION`."
-          },
-          "401" : {
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description" : "No valid access token: `UNAUTHORIZED`."
-          },
-          "403" : {
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description" : "Not allowed for this person, such as a non-member or non-admin: `ACCESS_DENIED`."
-          },
-          "404" : {
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description" : "Not found, or not visible to this person: a `*_NOT_FOUND` code."
-          },
-          "429" : {
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description" : "Too many requests: `RATE_LIMITED`. The `Retry-After` header gives the seconds to wait."
-          }
-        },
-        "tags" : [ "expense-controller" ]
-      },
+    "/api/v1/groups/{groupId}/expenses/{expenseId}/photos" : {
       "post" : {
-        "operationId" : "attachPayerProof",
+        "operationId" : "addPhoto",
         "parameters" : [ {
           "in" : "path",
           "name" : "groupId",
@@ -3795,9 +3728,9 @@
             "type" : "string"
           }
         }, {
-          "in" : "path",
-          "name" : "userId",
-          "required" : true,
+          "in" : "header",
+          "name" : "Idempotency-Key",
+          "required" : false,
           "schema" : {
             "format" : "uuid",
             "type" : "string"
@@ -3820,7 +3753,7 @@
           }
         },
         "responses" : {
-          "200" : {
+          "201" : {
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -3828,7 +3761,7 @@
                 }
               }
             },
-            "description" : "OK"
+            "description" : "Created"
           },
           "400" : {
             "content" : {
@@ -3884,9 +3817,9 @@
         "tags" : [ "expense-controller" ]
       }
     },
-    "/api/v1/groups/{groupId}/expenses/{expenseId}/receipt" : {
+    "/api/v1/groups/{groupId}/expenses/{expenseId}/photos/{photoId}" : {
       "delete" : {
-        "operationId" : "removeReceipt",
+        "operationId" : "removePhoto",
         "parameters" : [ {
           "in" : "path",
           "name" : "groupId",
@@ -3898,6 +3831,14 @@
         }, {
           "in" : "path",
           "name" : "expenseId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "in" : "path",
+          "name" : "photoId",
           "required" : true,
           "schema" : {
             "format" : "uuid",
@@ -3907,105 +3848,6 @@
         "responses" : {
           "204" : {
             "description" : "No Content"
-          },
-          "400" : {
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description" : "The request breaks a rule: `VALIDATION_ERROR` lists the fields in `details`; other codes name the rule, such as `ARCHIVED_GROUP`, `UNSETTLED_BALANCE` or `INVALID_STATE_TRANSITION`."
-          },
-          "401" : {
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description" : "No valid access token: `UNAUTHORIZED`."
-          },
-          "403" : {
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description" : "Not allowed for this person, such as a non-member or non-admin: `ACCESS_DENIED`."
-          },
-          "404" : {
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description" : "Not found, or not visible to this person: a `*_NOT_FOUND` code."
-          },
-          "429" : {
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description" : "Too many requests: `RATE_LIMITED`. The `Retry-After` header gives the seconds to wait."
-          }
-        },
-        "tags" : [ "expense-controller" ]
-      },
-      "post" : {
-        "operationId" : "attachReceipt",
-        "parameters" : [ {
-          "in" : "path",
-          "name" : "groupId",
-          "required" : true,
-          "schema" : {
-            "format" : "uuid",
-            "type" : "string"
-          }
-        }, {
-          "in" : "path",
-          "name" : "expenseId",
-          "required" : true,
-          "schema" : {
-            "format" : "uuid",
-            "type" : "string"
-          }
-        } ],
-        "requestBody" : {
-          "content" : {
-            "multipart/form-data" : {
-              "schema" : {
-                "properties" : {
-                  "file" : {
-                    "format" : "binary",
-                    "type" : "string"
-                  }
-                },
-                "required" : [ "file" ],
-                "type" : "object"
-              }
-            }
-          }
-        },
-        "responses" : {
-          "200" : {
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ExpenseDetailDTO"
-                }
-              }
-            },
-            "description" : "OK"
           },
           "400" : {
             "content" : {

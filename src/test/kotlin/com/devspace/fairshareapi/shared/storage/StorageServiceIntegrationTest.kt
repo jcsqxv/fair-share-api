@@ -82,22 +82,22 @@ class StorageServiceIntegrationTest {
     @Test
     fun `upload valid JPEG returns key in correct format`() {
         val groupId = UUID.randomUUID()
-        val file = MockMultipartFile("file", "receipt.jpg", "image/jpeg", jpegBytes())
+        val file = MockMultipartFile("file", "photo.jpg", "image/jpeg", jpegBytes())
 
-        val key = storageService.upload(file, ImageKind.RECEIPT, groupId)
+        val key = storageService.upload(file, ImageKind.EXPENSE_PHOTO, groupId)
 
-        assertThat(key).startsWith("receipts/$groupId/")
+        assertThat(key).startsWith("expense-photos/$groupId/")
         assertThat(key).endsWith(".jpg")
     }
 
     @Test
     fun `upload valid PNG returns key in correct format`() {
         val groupId = UUID.randomUUID()
-        val file = MockMultipartFile("file", "receipt.png", "image/png", pngBytes())
+        val file = MockMultipartFile("file", "photo.png", "image/png", pngBytes())
 
-        val key = storageService.upload(file, ImageKind.RECEIPT, groupId)
+        val key = storageService.upload(file, ImageKind.EXPENSE_PHOTO, groupId)
 
-        assertThat(key).startsWith("receipts/$groupId/")
+        assertThat(key).startsWith("expense-photos/$groupId/")
         assertThat(key).endsWith(".png")
     }
 
@@ -106,9 +106,9 @@ class StorageServiceIntegrationTest {
         val groupId = UUID.randomUUID()
         val file = MockMultipartFile("file", "proof.webp", "image/webp", webpBytes())
 
-        val key = storageService.upload(file, ImageKind.RECEIPT, groupId)
+        val key = storageService.upload(file, ImageKind.EXPENSE_PHOTO, groupId)
 
-        assertThat(key).startsWith("receipts/$groupId/")
+        assertThat(key).startsWith("expense-photos/$groupId/")
         assertThat(key).endsWith(".webp")
     }
 
@@ -130,7 +130,7 @@ class StorageServiceIntegrationTest {
         val file = MockMultipartFile("file", "large.jpg", "image/jpeg", oversizedContent)
 
         assertThrows<FileTooLargeException> {
-            storageService.upload(file, ImageKind.RECEIPT, groupId)
+            storageService.upload(file, ImageKind.EXPENSE_PHOTO, groupId)
         }
     }
 
@@ -140,15 +140,15 @@ class StorageServiceIntegrationTest {
         val file = MockMultipartFile("file", "document.pdf", "application/pdf", ByteArray(1024))
 
         assertThrows<UnsupportedFileTypeException> {
-            storageService.upload(file, ImageKind.RECEIPT, groupId)
+            storageService.upload(file, ImageKind.EXPENSE_PHOTO, groupId)
         }
     }
 
     @Test
     fun `generatePresignedUrl returns non-null URL containing the key`() {
         val groupId = UUID.randomUUID()
-        val file = MockMultipartFile("file", "receipt.jpg", "image/jpeg", jpegBytes())
-        val key = storageService.upload(file, ImageKind.RECEIPT, groupId)
+        val file = MockMultipartFile("file", "photo.jpg", "image/jpeg", jpegBytes())
+        val key = storageService.upload(file, ImageKind.EXPENSE_PHOTO, groupId)
 
         val url = storageService.generatePresignedUrl(key)
 
@@ -159,8 +159,8 @@ class StorageServiceIntegrationTest {
     @Test
     fun `delete removes object from bucket`() {
         val groupId = UUID.randomUUID()
-        val file = MockMultipartFile("file", "receipt.jpg", "image/jpeg", jpegBytes())
-        val key = storageService.upload(file, ImageKind.RECEIPT, groupId)
+        val file = MockMultipartFile("file", "photo.jpg", "image/jpeg", jpegBytes())
+        val key = storageService.upload(file, ImageKind.EXPENSE_PHOTO, groupId)
 
         storageService.delete(key)
 
@@ -181,7 +181,7 @@ class StorageServiceIntegrationTest {
         val file = MockMultipartFile("file", "avatar.png", "image/png", html)
 
         assertThrows<UnsupportedFileTypeException> {
-            storageService.upload(file, ImageKind.RECEIPT, UUID.randomUUID())
+            storageService.upload(file, ImageKind.EXPENSE_PHOTO, UUID.randomUUID())
         }
         assertBucketEmpty()
     }
@@ -189,10 +189,10 @@ class StorageServiceIntegrationTest {
     @Test
     fun `upload rejects PDF declared as image png`() {
         val pdf = "%PDF-1.7\n%\u00e2\u00e3\n1 0 obj\n<<>>\nendobj\n".toByteArray() + ByteArray(512)
-        val file = MockMultipartFile("file", "receipt.png", "image/png", pdf)
+        val file = MockMultipartFile("file", "photo.png", "image/png", pdf)
 
         assertThrows<UnsupportedFileTypeException> {
-            storageService.upload(file, ImageKind.RECEIPT, UUID.randomUUID())
+            storageService.upload(file, ImageKind.EXPENSE_PHOTO, UUID.randomUUID())
         }
         assertBucketEmpty()
     }
@@ -202,7 +202,7 @@ class StorageServiceIntegrationTest {
         val file = MockMultipartFile("file", "empty.png", "image/png", ByteArray(0))
 
         assertThrows<UnsupportedFileTypeException> {
-            storageService.upload(file, ImageKind.RECEIPT, UUID.randomUUID())
+            storageService.upload(file, ImageKind.EXPENSE_PHOTO, UUID.randomUUID())
         }
         assertBucketEmpty()
     }
@@ -212,7 +212,7 @@ class StorageServiceIntegrationTest {
         val file = MockMultipartFile("file", "cut.png", "image/png", PNG_SIGNATURE.copyOf(4))
 
         assertThrows<UnsupportedFileTypeException> {
-            storageService.upload(file, ImageKind.RECEIPT, UUID.randomUUID())
+            storageService.upload(file, ImageKind.EXPENSE_PHOTO, UUID.randomUUID())
         }
         assertBucketEmpty()
     }
@@ -225,7 +225,7 @@ class StorageServiceIntegrationTest {
         listOf(truncated, wave).forEach { content ->
             val file = MockMultipartFile("file", "proof.webp", "image/webp", content)
             assertThrows<UnsupportedFileTypeException> {
-                storageService.upload(file, ImageKind.RECEIPT, UUID.randomUUID())
+                storageService.upload(file, ImageKind.EXPENSE_PHOTO, UUID.randomUUID())
             }
         }
         assertBucketEmpty()
@@ -238,9 +238,9 @@ class StorageServiceIntegrationTest {
         val jpegWithoutType = MockMultipartFile("file", "photo.bin", "application/octet-stream", jpegBytes())
         val webpWithoutType = MockMultipartFile("file", "photo", null, webpBytes())
 
-        val pngKey = storageService.upload(pngDeclaredAsJpeg, ImageKind.RECEIPT, groupId)
-        val jpegKey = storageService.upload(jpegWithoutType, ImageKind.RECEIPT, groupId)
-        val webpKey = storageService.upload(webpWithoutType, ImageKind.RECEIPT, groupId)
+        val pngKey = storageService.upload(pngDeclaredAsJpeg, ImageKind.EXPENSE_PHOTO, groupId)
+        val jpegKey = storageService.upload(jpegWithoutType, ImageKind.EXPENSE_PHOTO, groupId)
+        val webpKey = storageService.upload(webpWithoutType, ImageKind.EXPENSE_PHOTO, groupId)
 
         assertThat(pngKey).endsWith(".png")
         assertThat(storedContentType(pngKey)).isEqualTo("image/png")
@@ -261,7 +261,7 @@ class StorageServiceIntegrationTest {
             )
 
         uploads.forEach { (type, bytes) ->
-            val key = storageService.upload(MockMultipartFile("file", "photo", type, bytes), ImageKind.RECEIPT, groupId)
+            val key = storageService.upload(MockMultipartFile("file", "photo", type, bytes), ImageKind.EXPENSE_PHOTO, groupId)
 
             val stored = storedBytes(key)
             assertThat(String(stored, Charsets.ISO_8859_1)).doesNotContain(TestImages.LEAK)
@@ -274,7 +274,7 @@ class StorageServiceIntegrationTest {
         val jpeg = TestImages.jpeg()
         val file = MockMultipartFile("file", "cut.jpg", "image/jpeg", jpeg.copyOf(jpeg.size / 2))
 
-        val ex = assertThrows<UnsupportedFileTypeException> { storageService.upload(file, ImageKind.RECEIPT, UUID.randomUUID()) }
+        val ex = assertThrows<UnsupportedFileTypeException> { storageService.upload(file, ImageKind.EXPENSE_PHOTO, UUID.randomUUID()) }
 
         assertThat(ex.message).isEqualTo("The file is damaged or not a valid JPEG, PNG or WebP image.")
         assertBucketEmpty()
@@ -286,7 +286,7 @@ class StorageServiceIntegrationTest {
         val file = MockMultipartFile("file", "big.html", "text/html", oversizedHtml)
 
         assertThrows<FileTooLargeException> {
-            storageService.upload(file, ImageKind.RECEIPT, UUID.randomUUID())
+            storageService.upload(file, ImageKind.EXPENSE_PHOTO, UUID.randomUUID())
         }
     }
 

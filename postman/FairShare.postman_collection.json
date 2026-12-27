@@ -2,7 +2,7 @@
   "info": {
     "_postman_id": "2292404d-9391-56a7-b48f-1473a831a08d",
     "name": "FairShare API",
-    "description": "Every endpoint of the FairShare API, ready to run against the Docker stack.\n\n## Start the stack\n\n```bash\ndocker compose --profile app up -d --build --wait\n```\n\nThe API runs on <http://localhost:8186>, Keycloak on <http://localhost:8080> and Mailpit (the emails) on\n<http://localhost:8025>. Import `FairShare-Docker.postman_environment.json` and select it.\n\n## Signing in\n\nNothing to copy: before each request, the collection signs in with Keycloak and reuses the token until it\nis about to expire. A request named \"... (as alex)\" runs as that person; any other runs as the `user`\nvariable (`dev` by default). The realm has three verified users, `dev`, `alex` and `sam`, all with the\npassword `dev-password`.\n\n## Running it\n\nThe folders tell one story, top to bottom: three people share a flat, spend money, settle up and get\ntold about it. Requests save the ids they create (`groupId`, `expenseId`, ...) for the ones after them,\nso run the whole collection with the Runner, or go through it in order. Each run makes new groups, so it\ncan be run again, within the rate limits: a run makes about 50 calls as `dev` (the limit is 120 a minute)\nand 3 joins as `sam` (the limit is 10 an hour). So wait a minute between runs, and after three runs in an\nhour restart the API, which keeps its counts in memory: `docker compose restart app`.\n\nUploads use `postman/receipt.png`. In the Postman app, if a file shows as missing, select it in the\nrequest's Body tab.\n\n## Conventions\n\n- **Money** is a whole number in the currency's minor units: GHS 300.00 is `30000`.\n- **Errors** share one shape: `{\"error\": {\"code\", \"message\", \"details\"}}`. `details` lists the fields for\n  `VALIDATION_ERROR`, and the figures for some rules. `401` means no valid token, `403 ACCESS_DENIED` not\n  allowed for this person, `404` not found (or not visible), `400` a broken rule, named by `code`.\n- **Rate limits:** each person may make 120 calls a minute, each address 300, and 10 joins an hour. Over\n  the limit the answer is `429 RATE_LIMITED` with a `Retry-After` header in seconds.\n- **Retries:** adding an expense, a recurring expense or a settlement accepts an `Idempotency-Key` header\n  (a UUID). Sending it again with the same body returns the first result, with\n  `Idempotent-Replayed: true`.\n- **Image links** are signed and work for an hour; they are signed afresh on every read.\n- **Dates** are `YYYY-MM-DD`; times are UTC.",
+    "description": "Every endpoint of the FairShare API, ready to run against the Docker stack.\n\n## Start the stack\n\n```bash\ndocker compose --profile app up -d --build --wait\n```\n\nThe API runs on <http://localhost:8186>, Keycloak on <http://localhost:8080> and Mailpit (the emails) on\n<http://localhost:8025>. Import `FairShare-Docker.postman_environment.json` and select it.\n\n## Signing in\n\nNothing to copy: before each request, the collection signs in with Keycloak and reuses the token until it\nis about to expire. A request named \"... (as alex)\" runs as that person; any other runs as the `user`\nvariable (`dev` by default). The realm has three verified users, `dev`, `alex` and `sam`, all with the\npassword `dev-password`.\n\n## Running it\n\nThe folders tell one story, top to bottom: three people share a flat, spend money, settle up and get\ntold about it. Requests save the ids they create (`groupId`, `expenseId`, ...) for the ones after them,\nso run the whole collection with the Runner, or go through it in order. Each run makes new groups, so it\ncan be run again, within the rate limits: a run makes about 50 calls as `dev` (the limit is 120 a minute)\nand 3 joins as `sam` (the limit is 10 an hour). So wait a minute between runs, and after three runs in an\nhour restart the API, which keeps its counts in memory: `docker compose restart app`.\n\nUploads use `postman/receipt.png`. In the Postman app, if a file shows as missing, select it in the\nrequest's Body tab.\n\n## Conventions\n\n- **Money** is a whole number in the currency's minor units: GHS 300.00 is `30000`.\n- **Errors** share one shape: `{\"error\": {\"code\", \"message\", \"details\"}}`. `details` lists the fields for\n  `VALIDATION_ERROR`, and the figures for some rules. `401` means no valid token, `403 ACCESS_DENIED` not\n  allowed for this person, `404` not found (or not visible), `400` a broken rule, named by `code`.\n- **Rate limits:** each person may make 120 calls a minute, each address 300, and 10 joins an hour. Over\n  the limit the answer is `429 RATE_LIMITED` with a `Retry-After` header in seconds.\n- **Retries:** adding an expense, a photo, a recurring expense or a settlement accepts an `Idempotency-Key` header\n  (a UUID). Sending it again with the same body returns the first result, with\n  `Idempotent-Replayed: true`.\n- **Image links** are signed and work for an hour; they are signed afresh on every read.\n- **Dates** are `YYYY-MM-DD`; times are UTC.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "auth": {
@@ -122,6 +122,16 @@
     },
     {
       "key": "expenseId",
+      "value": "",
+      "description": "Saved by the requests that create it"
+    },
+    {
+      "key": "photoIdempotencyKey",
+      "value": "",
+      "description": "Saved by the requests that create it"
+    },
+    {
+      "key": "photoId",
       "value": "",
       "description": "Saved by the requests that create it"
     },
@@ -2638,7 +2648,7 @@
                   "value": "application/json"
                 }
               ],
-              "body": "{\n  \"id\": \"01a2b8ff-9052-72a5-8e8b-39ffffbab762\",\n  \"groupId\": \"01a2b8ff-88f4-736a-94a3-d2d356d7e843\",\n  \"payers\": [\n    {\n      \"userId\": \"01a2b8ff-842f-7104-98f9-0387fbabb6fc\",\n      \"displayName\": \"Dev User\",\n      \"originalAmount\": 30000,\n      \"groupAmount\": 30000,\n      \"proofUrl\": null\n    }\n  ],\n  \"title\": \"Groceries\",\n  \"originalAmount\": 30000,\n  \"originalCurrency\": \"GHS\",\n  \"groupAmount\": 30000,\n  \"groupCurrency\": \"GHS\",\n  \"exchangeRate\": 1,\n  \"rateDate\": \"2026-12-27\",\n  \"splitType\": \"EQUAL\",\n  \"category\": \"Food\",\n  \"expenseDate\": \"2026-12-27\",\n  \"notes\": null,\n  \"receiptUrl\": null,\n  \"createdBy\": {\n    \"id\": \"01a2b8ff-842f-7104-98f9-0387fbabb6fc\",\n    \"displayName\": \"Dev User\",\n    \"avatarUrl\": null\n  },\n  \"createdAt\": \"2026-12-27T19:34:46.099625576Z\",\n  \"updatedAt\": \"2026-12-27T19:34:46.099625576Z\",\n  \"deleted\": false,\n  \"splits\": [\n    {\n      \"id\": \"01a2b8ff-9156-727e-ba0b-a301fc4a5e66\",\n      \"userId\": \"01a2b8ff-842f-7104-98f9-0387fbabb6fc\",\n      \"displayName\": \"Dev User\",\n      \"originalAmount\": 10000,\n      \"groupAmount\": 10000,\n      \"targetAmount\": 10000,\n      \"targetCurrency\": \"GHS\",\n      \"exchangeRate\": 1\n    },\n    {\n      \"id\": \"01a2b8ff-9156-727f-ac60-feb42b47f347\",\n      \"userId\": \"01a2b8ff-856d-748f-aa9a-6f7845bf6c4e\",\n      \"displayName\": \"Alex User\",\n      \"originalAmount\": 10000,\n      \"groupAmount\": 10000,\n      \"targetAmount\": 839,\n      \"targetCurrency\": \"USD\",\n      \"exchangeRate\": 0.083918\n    },\n    {\n      \"id\": \"01a2b8ff-9156-7280-904d-9ab37bafbf7d\",\n      \"userId\": \"01a2b8ff-85ee-7481-a9d1-41f0b8dd54bc\",\n      \"displayName\": \"Sam User\",\n      \"originalAmount\": 10000,\n      \"groupAmount\": 10000,\n      \"targetAmount\": 839,\n      \"targetCurrency\": \"USD\",\n      \"exchangeRate\": 0.083918\n    }\n  ],\n  \"recurringExpenseId\": null,\n  \"deletedAt\": null,\n  \"deletedBy\": null\n}",
+              "body": "{\n  \"id\": \"01a2b8ff-9052-72a5-8e8b-39ffffbab762\",\n  \"groupId\": \"01a2b8ff-88f4-736a-94a3-d2d356d7e843\",\n  \"payers\": [\n    {\n      \"userId\": \"01a2b8ff-842f-7104-98f9-0387fbabb6fc\",\n      \"displayName\": \"Dev User\",\n      \"originalAmount\": 30000,\n      \"groupAmount\": 30000\n    }\n  ],\n  \"title\": \"Groceries\",\n  \"originalAmount\": 30000,\n  \"originalCurrency\": \"GHS\",\n  \"groupAmount\": 30000,\n  \"groupCurrency\": \"GHS\",\n  \"exchangeRate\": 1,\n  \"rateDate\": \"2026-12-27\",\n  \"splitType\": \"EQUAL\",\n  \"category\": \"Food\",\n  \"expenseDate\": \"2026-12-27\",\n  \"notes\": null,\n  \"createdBy\": {\n    \"id\": \"01a2b8ff-842f-7104-98f9-0387fbabb6fc\",\n    \"displayName\": \"Dev User\",\n    \"avatarUrl\": null\n  },\n  \"createdAt\": \"2026-12-27T19:34:46.099625576Z\",\n  \"updatedAt\": \"2026-12-27T19:34:46.099625576Z\",\n  \"deleted\": false,\n  \"splits\": [\n    {\n      \"id\": \"01a2b8ff-9156-727e-ba0b-a301fc4a5e66\",\n      \"userId\": \"01a2b8ff-842f-7104-98f9-0387fbabb6fc\",\n      \"displayName\": \"Dev User\",\n      \"originalAmount\": 10000,\n      \"groupAmount\": 10000,\n      \"targetAmount\": 10000,\n      \"targetCurrency\": \"GHS\",\n      \"exchangeRate\": 1\n    },\n    {\n      \"id\": \"01a2b8ff-9156-727f-ac60-feb42b47f347\",\n      \"userId\": \"01a2b8ff-856d-748f-aa9a-6f7845bf6c4e\",\n      \"displayName\": \"Alex User\",\n      \"originalAmount\": 10000,\n      \"groupAmount\": 10000,\n      \"targetAmount\": 839,\n      \"targetCurrency\": \"USD\",\n      \"exchangeRate\": 0.083918\n    },\n    {\n      \"id\": \"01a2b8ff-9156-7280-904d-9ab37bafbf7d\",\n      \"userId\": \"01a2b8ff-85ee-7481-a9d1-41f0b8dd54bc\",\n      \"displayName\": \"Sam User\",\n      \"originalAmount\": 10000,\n      \"groupAmount\": 10000,\n      \"targetAmount\": 839,\n      \"targetCurrency\": \"USD\",\n      \"exchangeRate\": 0.083918\n    }\n  ],\n  \"photos\": [],\n  \"recurringExpenseId\": null,\n  \"deletedAt\": null,\n  \"deletedBy\": null\n}",
               "_postman_previewlanguage": "json"
             }
           ]
@@ -2748,7 +2758,7 @@
                   "value": "application/json"
                 }
               ],
-              "body": "{\n  \"id\": \"01a2b8ff-9052-72a5-8e8b-39ffffbab762\",\n  \"groupId\": \"01a2b8ff-88f4-736a-94a3-d2d356d7e843\",\n  \"payers\": [\n    {\n      \"userId\": \"01a2b8ff-842f-7104-98f9-0387fbabb6fc\",\n      \"displayName\": \"Dev User\",\n      \"originalAmount\": 30000,\n      \"groupAmount\": 30000,\n      \"proofUrl\": null\n    }\n  ],\n  \"title\": \"Groceries\",\n  \"originalAmount\": 30000,\n  \"originalCurrency\": \"GHS\",\n  \"groupAmount\": 30000,\n  \"groupCurrency\": \"GHS\",\n  \"exchangeRate\": 1,\n  \"rateDate\": \"2026-12-27\",\n  \"splitType\": \"EQUAL\",\n  \"category\": \"Food\",\n  \"expenseDate\": \"2026-12-27\",\n  \"notes\": null,\n  \"receiptUrl\": null,\n  \"createdBy\": {\n    \"id\": \"01a2b8ff-842f-7104-98f9-0387fbabb6fc\",\n    \"displayName\": \"Dev User\",\n    \"avatarUrl\": null\n  },\n  \"createdAt\": \"2026-12-27T19:34:46.099625576Z\",\n  \"updatedAt\": \"2026-12-27T19:34:46.099625576Z\",\n  \"deleted\": false,\n  \"splits\": [\n    {\n      \"id\": \"01a2b8ff-9156-727e-ba0b-a301fc4a5e66\",\n      \"userId\": \"01a2b8ff-842f-7104-98f9-0387fbabb6fc\",\n      \"displayName\": \"Dev User\",\n      \"originalAmount\": 10000,\n      \"groupAmount\": 10000,\n      \"targetAmount\": 10000,\n      \"targetCurrency\": \"GHS\",\n      \"exchangeRate\": 1\n    },\n    {\n      \"id\": \"01a2b8ff-9156-727f-ac60-feb42b47f347\",\n      \"userId\": \"01a2b8ff-856d-748f-aa9a-6f7845bf6c4e\",\n      \"displayName\": \"Alex User\",\n      \"originalAmount\": 10000,\n      \"groupAmount\": 10000,\n      \"targetAmount\": 839,\n      \"targetCurrency\": \"USD\",\n      \"exchangeRate\": 0.083918\n    },\n    {\n      \"id\": \"01a2b8ff-9156-7280-904d-9ab37bafbf7d\",\n      \"userId\": \"01a2b8ff-85ee-7481-a9d1-41f0b8dd54bc\",\n      \"displayName\": \"Sam User\",\n      \"originalAmount\": 10000,\n      \"groupAmount\": 10000,\n      \"targetAmount\": 839,\n      \"targetCurrency\": \"USD\",\n      \"exchangeRate\": 0.083918\n    }\n  ],\n  \"recurringExpenseId\": null,\n  \"deletedAt\": null,\n  \"deletedBy\": null\n}",
+              "body": "{\n  \"id\": \"01a2b8ff-9052-72a5-8e8b-39ffffbab762\",\n  \"groupId\": \"01a2b8ff-88f4-736a-94a3-d2d356d7e843\",\n  \"payers\": [\n    {\n      \"userId\": \"01a2b8ff-842f-7104-98f9-0387fbabb6fc\",\n      \"displayName\": \"Dev User\",\n      \"originalAmount\": 30000,\n      \"groupAmount\": 30000\n    }\n  ],\n  \"title\": \"Groceries\",\n  \"originalAmount\": 30000,\n  \"originalCurrency\": \"GHS\",\n  \"groupAmount\": 30000,\n  \"groupCurrency\": \"GHS\",\n  \"exchangeRate\": 1,\n  \"rateDate\": \"2026-12-27\",\n  \"splitType\": \"EQUAL\",\n  \"category\": \"Food\",\n  \"expenseDate\": \"2026-12-27\",\n  \"notes\": null,\n  \"createdBy\": {\n    \"id\": \"01a2b8ff-842f-7104-98f9-0387fbabb6fc\",\n    \"displayName\": \"Dev User\",\n    \"avatarUrl\": null\n  },\n  \"createdAt\": \"2026-12-27T19:34:46.099625576Z\",\n  \"updatedAt\": \"2026-12-27T19:34:46.099625576Z\",\n  \"deleted\": false,\n  \"splits\": [\n    {\n      \"id\": \"01a2b8ff-9156-727e-ba0b-a301fc4a5e66\",\n      \"userId\": \"01a2b8ff-842f-7104-98f9-0387fbabb6fc\",\n      \"displayName\": \"Dev User\",\n      \"originalAmount\": 10000,\n      \"groupAmount\": 10000,\n      \"targetAmount\": 10000,\n      \"targetCurrency\": \"GHS\",\n      \"exchangeRate\": 1\n    },\n    {\n      \"id\": \"01a2b8ff-9156-727f-ac60-feb42b47f347\",\n      \"userId\": \"01a2b8ff-856d-748f-aa9a-6f7845bf6c4e\",\n      \"displayName\": \"Alex User\",\n      \"originalAmount\": 10000,\n      \"groupAmount\": 10000,\n      \"targetAmount\": 839,\n      \"targetCurrency\": \"USD\",\n      \"exchangeRate\": 0.083918\n    },\n    {\n      \"id\": \"01a2b8ff-9156-7280-904d-9ab37bafbf7d\",\n      \"userId\": \"01a2b8ff-85ee-7481-a9d1-41f0b8dd54bc\",\n      \"displayName\": \"Sam User\",\n      \"originalAmount\": 10000,\n      \"groupAmount\": 10000,\n      \"targetAmount\": 839,\n      \"targetCurrency\": \"USD\",\n      \"exchangeRate\": 0.083918\n    }\n  ],\n  \"photos\": [],\n  \"recurringExpenseId\": null,\n  \"deletedAt\": null,\n  \"deletedBy\": null\n}",
               "_postman_previewlanguage": "json"
             }
           ]
@@ -2845,7 +2855,7 @@
                   "value": "application/json"
                 }
               ],
-              "body": "{\n  \"id\": \"01a2b8ff-920d-7786-82f9-9f898e8f16d6\",\n  \"groupId\": \"01a2b8ff-88f4-736a-94a3-d2d356d7e843\",\n  \"payers\": [\n    {\n      \"userId\": \"01a2b8ff-856d-748f-aa9a-6f7845bf6c4e\",\n      \"displayName\": \"Alex User\",\n      \"originalAmount\": 8000,\n      \"groupAmount\": 8000,\n      \"proofUrl\": null\n    },\n    {\n      \"userId\": \"01a2b8ff-85ee-7481-a9d1-41f0b8dd54bc\",\n      \"displayName\": \"Sam User\",\n      \"originalAmount\": 4000,\n      \"groupAmount\": 4000,\n      \"proofUrl\": null\n    }\n  ],\n  \"title\": \"Electricity\",\n  \"originalAmount\": 12000,\n  \"originalCurrency\": \"GHS\",\n  \"groupAmount\": 12000,\n  \"groupCurrency\": \"GHS\",\n  \"exchangeRate\": 1,\n  \"rateDate\": \"2026-12-27\",\n  \"splitType\": \"EXACT\",\n  \"category\": \"Bills\",\n  \"expenseDate\": \"2026-12-27\",\n  \"notes\": null,\n  \"receiptUrl\": null,\n  \"createdBy\": {\n    \"id\": \"01a2b8ff-856d-748f-aa9a-6f7845bf6c4e\",\n    \"displayName\": \"Alex User\",\n    \"avatarUrl\": null\n  },\n  \"createdAt\": \"2026-12-27T19:34:46.541448564Z\",\n  \"updatedAt\": \"2026-12-27T19:34:46.541448564Z\",\n  \"deleted\": false,\n  \"splits\": [\n    {\n      \"id\": \"01a2b8ff-920e-7050-a6b7-81db1c6d3a9b\",\n      \"userId\": \"01a2b8ff-842f-7104-98f9-0387fbabb6fc\",\n      \"displayName\": \"Dev User\",\n      \"originalAmount\": 6000,\n      \"groupAmount\": 6000,\n      \"targetAmount\": 6000,\n      \"targetCurrency\": \"GHS\",\n      \"exchangeRate\": 1\n    },\n    {\n      \"id\": \"01a2b8ff-920e-7051-a3ff-68c27e9ebb71\",\n      \"userId\": \"01a2b8ff-856d-748f-aa9a-6f7845bf6c4e\",\n      \"displayName\": \"Alex User\",\n      \"originalAmount\": 3000,\n      \"groupAmount\": 3000,\n      \"targetAmount\": 251,\n      \"targetCurrency\": \"USD\",\n      \"exchangeRate\": 0.083918\n    },\n    {\n      \"id\": \"01a2b8ff-920e-7052-89ba-96be494fe2b4\",\n      \"userId\": \"01a2b8ff-85ee-7481-a9d1-41f0b8dd54bc\",\n      \"displayName\": \"Sam User\",\n      \"originalAmount\": 3000,\n      \"groupAmount\": 3000,\n      \"targetAmount\": 251,\n      \"targetCurrency\": \"USD\",\n      \"exchangeRate\": 0.083918\n    }\n  ],\n  \"recurringExpenseId\": null,\n  \"deletedAt\": null,\n  \"deletedBy\": null\n}",
+              "body": "{\n  \"id\": \"01a2b8ff-920d-7786-82f9-9f898e8f16d6\",\n  \"groupId\": \"01a2b8ff-88f4-736a-94a3-d2d356d7e843\",\n  \"payers\": [\n    {\n      \"userId\": \"01a2b8ff-856d-748f-aa9a-6f7845bf6c4e\",\n      \"displayName\": \"Alex User\",\n      \"originalAmount\": 8000,\n      \"groupAmount\": 8000\n    },\n    {\n      \"userId\": \"01a2b8ff-85ee-7481-a9d1-41f0b8dd54bc\",\n      \"displayName\": \"Sam User\",\n      \"originalAmount\": 4000,\n      \"groupAmount\": 4000\n    }\n  ],\n  \"title\": \"Electricity\",\n  \"originalAmount\": 12000,\n  \"originalCurrency\": \"GHS\",\n  \"groupAmount\": 12000,\n  \"groupCurrency\": \"GHS\",\n  \"exchangeRate\": 1,\n  \"rateDate\": \"2026-12-27\",\n  \"splitType\": \"EXACT\",\n  \"category\": \"Bills\",\n  \"expenseDate\": \"2026-12-27\",\n  \"notes\": null,\n  \"createdBy\": {\n    \"id\": \"01a2b8ff-856d-748f-aa9a-6f7845bf6c4e\",\n    \"displayName\": \"Alex User\",\n    \"avatarUrl\": null\n  },\n  \"createdAt\": \"2026-12-27T19:34:46.541448564Z\",\n  \"updatedAt\": \"2026-12-27T19:34:46.541448564Z\",\n  \"deleted\": false,\n  \"splits\": [\n    {\n      \"id\": \"01a2b8ff-920e-7050-a6b7-81db1c6d3a9b\",\n      \"userId\": \"01a2b8ff-842f-7104-98f9-0387fbabb6fc\",\n      \"displayName\": \"Dev User\",\n      \"originalAmount\": 6000,\n      \"groupAmount\": 6000,\n      \"targetAmount\": 6000,\n      \"targetCurrency\": \"GHS\",\n      \"exchangeRate\": 1\n    },\n    {\n      \"id\": \"01a2b8ff-920e-7051-a3ff-68c27e9ebb71\",\n      \"userId\": \"01a2b8ff-856d-748f-aa9a-6f7845bf6c4e\",\n      \"displayName\": \"Alex User\",\n      \"originalAmount\": 3000,\n      \"groupAmount\": 3000,\n      \"targetAmount\": 251,\n      \"targetCurrency\": \"USD\",\n      \"exchangeRate\": 0.083918\n    },\n    {\n      \"id\": \"01a2b8ff-920e-7052-89ba-96be494fe2b4\",\n      \"userId\": \"01a2b8ff-85ee-7481-a9d1-41f0b8dd54bc\",\n      \"displayName\": \"Sam User\",\n      \"originalAmount\": 3000,\n      \"groupAmount\": 3000,\n      \"targetAmount\": 251,\n      \"targetCurrency\": \"USD\",\n      \"exchangeRate\": 0.083918\n    }\n  ],\n  \"photos\": [],\n  \"recurringExpenseId\": null,\n  \"deletedAt\": null,\n  \"deletedBy\": null\n}",
               "_postman_previewlanguage": "json"
             }
           ]
@@ -2942,7 +2952,7 @@
                   "value": "application/json"
                 }
               ],
-              "body": "{\n  \"id\": \"01a2b8ff-9415-73ac-8986-3fd414b0d336\",\n  \"groupId\": \"01a2b8ff-88f4-736a-94a3-d2d356d7e843\",\n  \"payers\": [\n    {\n      \"userId\": \"01a2b8ff-85ee-7481-a9d1-41f0b8dd54bc\",\n      \"displayName\": \"Sam User\",\n      \"originalAmount\": 1500,\n      \"groupAmount\": 17875,\n      \"proofUrl\": null\n    }\n  ],\n  \"title\": \"Streaming\",\n  \"originalAmount\": 1500,\n  \"originalCurrency\": \"USD\",\n  \"groupAmount\": 17875,\n  \"groupCurrency\": \"GHS\",\n  \"exchangeRate\": 11.9164,\n  \"rateDate\": \"2026-12-27\",\n  \"splitType\": \"EQUAL\",\n  \"category\": null,\n  \"expenseDate\": \"2026-12-27\",\n  \"notes\": null,\n  \"receiptUrl\": null,\n  \"createdBy\": {\n    \"id\": \"01a2b8ff-85ee-7481-a9d1-41f0b8dd54bc\",\n    \"displayName\": \"Sam User\",\n    \"avatarUrl\": null\n  },\n  \"createdAt\": \"2026-12-27T19:34:47.062188628Z\",\n  \"updatedAt\": \"2026-12-27T19:34:47.062188628Z\",\n  \"deleted\": false,\n  \"splits\": [\n    {\n      \"id\": \"01a2b8ff-9417-763b-86e4-9516245571f4\",\n      \"userId\": \"01a2b8ff-85ee-7481-a9d1-41f0b8dd54bc\",\n      \"displayName\": \"Sam User\",\n      \"originalAmount\": 1500,\n      \"groupAmount\": 17875,\n      \"targetAmount\": 1500,\n      \"targetCurrency\": \"USD\",\n      \"exchangeRate\": 0.083918\n    }\n  ],\n  \"recurringExpenseId\": null,\n  \"deletedAt\": null,\n  \"deletedBy\": null\n}",
+              "body": "{\n  \"id\": \"01a2b8ff-9415-73ac-8986-3fd414b0d336\",\n  \"groupId\": \"01a2b8ff-88f4-736a-94a3-d2d356d7e843\",\n  \"payers\": [\n    {\n      \"userId\": \"01a2b8ff-85ee-7481-a9d1-41f0b8dd54bc\",\n      \"displayName\": \"Sam User\",\n      \"originalAmount\": 1500,\n      \"groupAmount\": 17875\n    }\n  ],\n  \"title\": \"Streaming\",\n  \"originalAmount\": 1500,\n  \"originalCurrency\": \"USD\",\n  \"groupAmount\": 17875,\n  \"groupCurrency\": \"GHS\",\n  \"exchangeRate\": 11.9164,\n  \"rateDate\": \"2026-12-27\",\n  \"splitType\": \"EQUAL\",\n  \"category\": null,\n  \"expenseDate\": \"2026-12-27\",\n  \"notes\": null,\n  \"createdBy\": {\n    \"id\": \"01a2b8ff-85ee-7481-a9d1-41f0b8dd54bc\",\n    \"displayName\": \"Sam User\",\n    \"avatarUrl\": null\n  },\n  \"createdAt\": \"2026-12-27T19:34:47.062188628Z\",\n  \"updatedAt\": \"2026-12-27T19:34:47.062188628Z\",\n  \"deleted\": false,\n  \"splits\": [\n    {\n      \"id\": \"01a2b8ff-9417-763b-86e4-9516245571f4\",\n      \"userId\": \"01a2b8ff-85ee-7481-a9d1-41f0b8dd54bc\",\n      \"displayName\": \"Sam User\",\n      \"originalAmount\": 1500,\n      \"groupAmount\": 17875,\n      \"targetAmount\": 1500,\n      \"targetCurrency\": \"USD\",\n      \"exchangeRate\": 0.083918\n    }\n  ],\n  \"photos\": [],\n  \"recurringExpenseId\": null,\n  \"deletedAt\": null,\n  \"deletedBy\": null\n}",
               "_postman_previewlanguage": "json"
             }
           ]
@@ -3102,7 +3112,7 @@
                   "value": "application/json"
                 }
               ],
-              "body": "{\n  \"content\": [\n    {\n      \"id\": \"01a2b8ff-9415-73ac-8986-3fd414b0d336\",\n      \"groupId\": \"01a2b8ff-88f4-736a-94a3-d2d356d7e843\",\n      \"payers\": [\n        {\n          \"userId\": \"01a2b8ff-85ee-7481-a9d1-41f0b8dd54bc\",\n          \"displayName\": \"Sam User\",\n          \"originalAmount\": 1500,\n          \"groupAmount\": 17875,\n          \"proofUrl\": null\n        }\n      ],\n      \"title\": \"Streaming\",\n      \"category\": null,\n      \"expenseDate\": \"2026-12-27\",\n      \"originalAmount\": 1500,\n      \"originalCurrency\": \"USD\",\n      \"groupAmount\": 17875,\n      \"groupCurrency\": \"GHS\",\n      \"splitType\": \"EQUAL\",\n      \"notes\": null,\n      \"yourGroupShare\": 0,\n      \"yourShare\": 0,\n      \"yourShareCurrency\": null,\n      \"receiptUrl\": null,\n      \"createdBy\": {\n        \"id\": \"01a2b8ff-85ee-7481-a9d1-41f0b8dd54bc\",\n        \"displayName\": \"Sam User\",\n        \"avatarUrl\": null\n      },\n      \"createdAt\": \"2026-12-27T19:34:47.062189Z\",\n      \"updatedAt\": \"2026-12-27T19:34:47.062189Z\",\n      \"deleted\": false,\n      \"recurringExpenseId\": null,\n      \"deletedAt\": null,\n      \"deletedBy\": null\n    },\n    {\n      \"id\": \"01a2b8ff-920d-7786-82f9-9f898e8f16d6\",\n      \"groupId\": \"01a2b8ff-88f4-736a-94a3-d2d356d7e843\",\n      \"payers\": [\n        {\n          \"userId\": \"01a2b8ff-856d-748f-aa9a-6f7845bf6c4e\",\n          \"displayName\": \"Alex User\",\n          \"originalAmount\": 8000,\n          \"groupAmount\": 8000,\n          \"proofUrl\": null\n        },\n        {\n          \"userId\": \"01a2b8ff-85ee-7481-a9d1-41f0b8dd54bc\",\n          \"displayName\": \"Sam User\",\n          \"originalAmount\": 4000,\n          \"groupAmount\": 4000,\n          \"proofUrl\": null\n        }\n      ],\n      \"title\": \"Electricity\",\n      \"category\": \"Bills\",\n      \"expenseDate\": \"2026-12-27\",\n      \"originalAmount\": 12000,\n      \"originalCurrency\": \"GHS\",\n      \"groupAmount\": 12000,\n      \"groupCurrency\": \"GHS\",\n      \"splitType\": \"EXACT\",\n      \"notes\": null,\n      \"yourGroupShare\": 6000,\n      \"yourShare\": 6000,\n      \"yourShareCurrency\": \"GHS\",\n      \"receiptUrl\": null,\n      \"createdBy\": {\n        \"id\": \"01a2b8ff-856d-748f-aa9a-6f7845bf6c4e\",\n        \"displayName\": \"Alex User\",\n        \"avatarUrl\": null\n      },\n      \"createdAt\": \"2026-12-27T19:34:46.541449Z\",\n      \"updatedAt\": \"2026-12-27T19:34:46.541449Z\",\n      \"deleted\": false,\n      \"recurringExpenseId\": null,\n      \"deletedAt\": null,\n      \"deletedBy\": null\n    },\n    {\n      \"id\": \"01a2b8ff-9052-72a5-8e8b-39ffffbab762\",\n      \"groupId\": \"01a2b8ff-88f4-736a-94a3-d2d356d7e843\",\n      \"payers\": [\n        {\n          \"userId\": \"01a2b8ff-842f-7104-98f9-0387fbabb6fc\",\n          \"displayName\": \"Dev User\",\n          \"originalAmount\": 30000,\n          \"groupAmount\": 30000,\n          \"proofUrl\": null\n        }\n      ],\n      \"title\": \"Groceries\",\n      \"category\": \"Food\",\n      \"expenseDate\": \"2026-12-27\",\n      \"originalAmount\": 30000,\n      \"originalCurrency\": \"GHS\",\n      \"groupAmount\": 30000,\n      \"groupCurrency\": \"GHS\",\n      \"splitType\": \"EQUAL\",\n      \"notes\": null,\n      \"yourGroupShare\": 10000,\n      \"yourShare\": 10000,\n      \"yourShareCurrency\": \"GHS\",\n      \"receiptUrl\": null,\n      \"createdBy\": {\n        \"id\": \"01a2b8ff-842f-7104-98f9-0387fbabb6fc\",\n        \"displayName\": \"Dev User\",\n        \"avatarUrl\": null\n      },\n      \"createdAt\": \"2026-12-27T19:34:46.099626Z\",\n      \"updatedAt\": \"2026-12-27T19:34:46.099626Z\",\n      \"deleted\": false,\n      \"recurringExpenseId\": null,\n      \"deletedAt\": null,\n      \"deletedBy\": null\n    }\n  ],\n  \"page\": {\n    \"size\": 20,\n    \"number\": 0,\n    \"totalElements\": 3,\n    \"totalPages\": 1\n  }\n}",
+              "body": "{\n  \"content\": [\n    {\n      \"id\": \"01a2b8ff-9415-73ac-8986-3fd414b0d336\",\n      \"groupId\": \"01a2b8ff-88f4-736a-94a3-d2d356d7e843\",\n      \"payers\": [\n        {\n          \"userId\": \"01a2b8ff-85ee-7481-a9d1-41f0b8dd54bc\",\n          \"displayName\": \"Sam User\",\n          \"originalAmount\": 1500,\n          \"groupAmount\": 17875\n        }\n      ],\n      \"title\": \"Streaming\",\n      \"category\": null,\n      \"expenseDate\": \"2026-12-27\",\n      \"originalAmount\": 1500,\n      \"originalCurrency\": \"USD\",\n      \"groupAmount\": 17875,\n      \"groupCurrency\": \"GHS\",\n      \"splitType\": \"EQUAL\",\n      \"notes\": null,\n      \"yourGroupShare\": 0,\n      \"yourShare\": 0,\n      \"yourShareCurrency\": null,\n      \"createdBy\": {\n        \"id\": \"01a2b8ff-85ee-7481-a9d1-41f0b8dd54bc\",\n        \"displayName\": \"Sam User\",\n        \"avatarUrl\": null\n      },\n      \"createdAt\": \"2026-12-27T19:34:47.062189Z\",\n      \"updatedAt\": \"2026-12-27T19:34:47.062189Z\",\n      \"deleted\": false,\n      \"recurringExpenseId\": null,\n      \"deletedAt\": null,\n      \"deletedBy\": null\n    },\n    {\n      \"id\": \"01a2b8ff-920d-7786-82f9-9f898e8f16d6\",\n      \"groupId\": \"01a2b8ff-88f4-736a-94a3-d2d356d7e843\",\n      \"payers\": [\n        {\n          \"userId\": \"01a2b8ff-856d-748f-aa9a-6f7845bf6c4e\",\n          \"displayName\": \"Alex User\",\n          \"originalAmount\": 8000,\n          \"groupAmount\": 8000\n        },\n        {\n          \"userId\": \"01a2b8ff-85ee-7481-a9d1-41f0b8dd54bc\",\n          \"displayName\": \"Sam User\",\n          \"originalAmount\": 4000,\n          \"groupAmount\": 4000\n        }\n      ],\n      \"title\": \"Electricity\",\n      \"category\": \"Bills\",\n      \"expenseDate\": \"2026-12-27\",\n      \"originalAmount\": 12000,\n      \"originalCurrency\": \"GHS\",\n      \"groupAmount\": 12000,\n      \"groupCurrency\": \"GHS\",\n      \"splitType\": \"EXACT\",\n      \"notes\": null,\n      \"yourGroupShare\": 6000,\n      \"yourShare\": 6000,\n      \"yourShareCurrency\": \"GHS\",\n      \"createdBy\": {\n        \"id\": \"01a2b8ff-856d-748f-aa9a-6f7845bf6c4e\",\n        \"displayName\": \"Alex User\",\n        \"avatarUrl\": null\n      },\n      \"createdAt\": \"2026-12-27T19:34:46.541449Z\",\n      \"updatedAt\": \"2026-12-27T19:34:46.541449Z\",\n      \"deleted\": false,\n      \"recurringExpenseId\": null,\n      \"deletedAt\": null,\n      \"deletedBy\": null\n    },\n    {\n      \"id\": \"01a2b8ff-9052-72a5-8e8b-39ffffbab762\",\n      \"groupId\": \"01a2b8ff-88f4-736a-94a3-d2d356d7e843\",\n      \"payers\": [\n        {\n          \"userId\": \"01a2b8ff-842f-7104-98f9-0387fbabb6fc\",\n          \"displayName\": \"Dev User\",\n          \"originalAmount\": 30000,\n          \"groupAmount\": 30000\n        }\n      ],\n      \"title\": \"Groceries\",\n      \"category\": \"Food\",\n      \"expenseDate\": \"2026-12-27\",\n      \"originalAmount\": 30000,\n      \"originalCurrency\": \"GHS\",\n      \"groupAmount\": 30000,\n      \"groupCurrency\": \"GHS\",\n      \"splitType\": \"EQUAL\",\n      \"notes\": null,\n      \"yourGroupShare\": 10000,\n      \"yourShare\": 10000,\n      \"yourShareCurrency\": \"GHS\",\n      \"createdBy\": {\n        \"id\": \"01a2b8ff-842f-7104-98f9-0387fbabb6fc\",\n        \"displayName\": \"Dev User\",\n        \"avatarUrl\": null\n      },\n      \"createdAt\": \"2026-12-27T19:34:46.099626Z\",\n      \"updatedAt\": \"2026-12-27T19:34:46.099626Z\",\n      \"deleted\": false,\n      \"recurringExpenseId\": null,\n      \"deletedAt\": null,\n      \"deletedBy\": null\n    }\n  ],\n  \"page\": {\n    \"size\": 20,\n    \"number\": 0,\n    \"totalElements\": 3,\n    \"totalPages\": 1\n  }\n}",
               "_postman_previewlanguage": "json"
             }
           ]
@@ -3209,7 +3219,7 @@
               ],
               "query": []
             },
-            "description": "One expense with its payers, splits, receipt link and who added it (`createdBy`), for any active member.\n\n**Errors:** `403 ACCESS_DENIED`, `404 EXPENSE_NOT_FOUND`.\n\nErrors share one shape: `{\"error\": {\"code\", \"message\", \"details\"}}`. Every call can also answer\n`401 UNAUTHORIZED` (no valid token) and `429 RATE_LIMITED` (wait for the `Retry-After` seconds)."
+            "description": "One expense with its payers, splits, photos and who added it (`createdBy`), for any active member.\n\n**Errors:** `403 ACCESS_DENIED`, `404 EXPENSE_NOT_FOUND`.\n\nErrors share one shape: `{\"error\": {\"code\", \"message\", \"details\"}}`. Every call can also answer\n`401 UNAUTHORIZED` (no valid token) and `429 RATE_LIMITED` (wait for the `Retry-After` seconds)."
           },
           "response": [
             {
@@ -3242,7 +3252,7 @@
                   "value": "application/json"
                 }
               ],
-              "body": "{\n  \"id\": \"01a2b8ff-9052-72a5-8e8b-39ffffbab762\",\n  \"groupId\": \"01a2b8ff-88f4-736a-94a3-d2d356d7e843\",\n  \"payers\": [\n    {\n      \"userId\": \"01a2b8ff-842f-7104-98f9-0387fbabb6fc\",\n      \"displayName\": \"Dev User\",\n      \"originalAmount\": 30000,\n      \"groupAmount\": 30000,\n      \"proofUrl\": null\n    }\n  ],\n  \"title\": \"Groceries\",\n  \"originalAmount\": 30000,\n  \"originalCurrency\": \"GHS\",\n  \"groupAmount\": 30000,\n  \"groupCurrency\": \"GHS\",\n  \"exchangeRate\": 1.0,\n  \"rateDate\": \"2026-12-27\",\n  \"splitType\": \"EQUAL\",\n  \"category\": \"Food\",\n  \"expenseDate\": \"2026-12-27\",\n  \"notes\": null,\n  \"receiptUrl\": null,\n  \"createdBy\": {\n    \"id\": \"01a2b8ff-842f-7104-98f9-0387fbabb6fc\",\n    \"displayName\": \"Dev User\",\n    \"avatarUrl\": null\n  },\n  \"createdAt\": \"2026-12-27T19:34:46.099626Z\",\n  \"updatedAt\": \"2026-12-27T19:34:46.099626Z\",\n  \"deleted\": false,\n  \"splits\": [\n    {\n      \"id\": \"01a2b8ff-9156-727f-ac60-feb42b47f347\",\n      \"userId\": \"01a2b8ff-856d-748f-aa9a-6f7845bf6c4e\",\n      \"displayName\": \"Alex User\",\n      \"originalAmount\": 10000,\n      \"groupAmount\": 10000,\n      \"targetAmount\": 839,\n      \"targetCurrency\": \"USD\",\n      \"exchangeRate\": 0.083918\n    },\n    {\n      \"id\": \"01a2b8ff-9156-727e-ba0b-a301fc4a5e66\",\n      \"userId\": \"01a2b8ff-842f-7104-98f9-0387fbabb6fc\",\n      \"displayName\": \"Dev User\",\n      \"originalAmount\": 10000,\n      \"groupAmount\": 10000,\n      \"targetAmount\": 10000,\n      \"targetCurrency\": \"GHS\",\n      \"exchangeRate\": 1.0\n    },\n    {\n      \"id\": \"01a2b8ff-9156-7280-904d-9ab37bafbf7d\",\n      \"userId\": \"01a2b8ff-85ee-7481-a9d1-41f0b8dd54bc\",\n      \"displayName\": \"Sam User\",\n      \"originalAmount\": 10000,\n      \"groupAmount\": 10000,\n      \"targetAmount\": 839,\n      \"targetCurrency\": \"USD\",\n      \"exchangeRate\": 0.083918\n    }\n  ],\n  \"recurringExpenseId\": null,\n  \"deletedAt\": null,\n  \"deletedBy\": null\n}",
+              "body": "{\n  \"id\": \"01a2b8ff-9052-72a5-8e8b-39ffffbab762\",\n  \"groupId\": \"01a2b8ff-88f4-736a-94a3-d2d356d7e843\",\n  \"payers\": [\n    {\n      \"userId\": \"01a2b8ff-842f-7104-98f9-0387fbabb6fc\",\n      \"displayName\": \"Dev User\",\n      \"originalAmount\": 30000,\n      \"groupAmount\": 30000\n    }\n  ],\n  \"title\": \"Groceries\",\n  \"originalAmount\": 30000,\n  \"originalCurrency\": \"GHS\",\n  \"groupAmount\": 30000,\n  \"groupCurrency\": \"GHS\",\n  \"exchangeRate\": 1.0,\n  \"rateDate\": \"2026-12-27\",\n  \"splitType\": \"EQUAL\",\n  \"category\": \"Food\",\n  \"expenseDate\": \"2026-12-27\",\n  \"notes\": null,\n  \"createdBy\": {\n    \"id\": \"01a2b8ff-842f-7104-98f9-0387fbabb6fc\",\n    \"displayName\": \"Dev User\",\n    \"avatarUrl\": null\n  },\n  \"createdAt\": \"2026-12-27T19:34:46.099626Z\",\n  \"updatedAt\": \"2026-12-27T19:34:46.099626Z\",\n  \"deleted\": false,\n  \"splits\": [\n    {\n      \"id\": \"01a2b8ff-9156-727f-ac60-feb42b47f347\",\n      \"userId\": \"01a2b8ff-856d-748f-aa9a-6f7845bf6c4e\",\n      \"displayName\": \"Alex User\",\n      \"originalAmount\": 10000,\n      \"groupAmount\": 10000,\n      \"targetAmount\": 839,\n      \"targetCurrency\": \"USD\",\n      \"exchangeRate\": 0.083918\n    },\n    {\n      \"id\": \"01a2b8ff-9156-727e-ba0b-a301fc4a5e66\",\n      \"userId\": \"01a2b8ff-842f-7104-98f9-0387fbabb6fc\",\n      \"displayName\": \"Dev User\",\n      \"originalAmount\": 10000,\n      \"groupAmount\": 10000,\n      \"targetAmount\": 10000,\n      \"targetCurrency\": \"GHS\",\n      \"exchangeRate\": 1.0\n    },\n    {\n      \"id\": \"01a2b8ff-9156-7280-904d-9ab37bafbf7d\",\n      \"userId\": \"01a2b8ff-85ee-7481-a9d1-41f0b8dd54bc\",\n      \"displayName\": \"Sam User\",\n      \"originalAmount\": 10000,\n      \"groupAmount\": 10000,\n      \"targetAmount\": 839,\n      \"targetCurrency\": \"USD\",\n      \"exchangeRate\": 0.083918\n    }\n  ],\n  \"photos\": [],\n  \"recurringExpenseId\": null,\n  \"deletedAt\": null,\n  \"deletedBy\": null\n}",
               "_postman_previewlanguage": "json"
             }
           ]
@@ -3321,7 +3331,7 @@
                   "value": "application/json"
                 }
               ],
-              "body": "{\n  \"content\": [\n    {\n      \"id\": \"01a2b8ff-920d-7786-82f9-9f898e8f16d6\",\n      \"groupId\": \"01a2b8ff-88f4-736a-94a3-d2d356d7e843\",\n      \"payers\": [\n        {\n          \"userId\": \"01a2b8ff-856d-748f-aa9a-6f7845bf6c4e\",\n          \"displayName\": \"Alex User\",\n          \"originalAmount\": 8000,\n          \"groupAmount\": 8000,\n          \"proofUrl\": null\n        },\n        {\n          \"userId\": \"01a2b8ff-85ee-7481-a9d1-41f0b8dd54bc\",\n          \"displayName\": \"Sam User\",\n          \"originalAmount\": 4000,\n          \"groupAmount\": 4000,\n          \"proofUrl\": null\n        }\n      ],\n      \"title\": \"Electricity\",\n      \"category\": \"Bills\",\n      \"expenseDate\": \"2026-12-27\",\n      \"originalAmount\": 12000,\n      \"originalCurrency\": \"GHS\",\n      \"groupAmount\": 12000,\n      \"groupCurrency\": \"GHS\",\n      \"splitType\": \"EXACT\",\n      \"notes\": null,\n      \"yourGroupShare\": 6000,\n      \"yourShare\": 6000,\n      \"yourShareCurrency\": \"GHS\",\n      \"receiptUrl\": null,\n      \"createdBy\": {\n        \"id\": \"01a2b8ff-856d-748f-aa9a-6f7845bf6c4e\",\n        \"displayName\": \"Alex User\",\n        \"avatarUrl\": null\n      },\n      \"createdAt\": \"2026-12-27T19:34:46.541449Z\",\n      \"updatedAt\": \"2026-12-27T19:34:46.541449Z\",\n      \"deleted\": false,\n      \"recurringExpenseId\": null,\n      \"deletedAt\": null,\n      \"deletedBy\": null\n    }\n  ],\n  \"page\": {\n    \"size\": 20,\n    \"number\": 0,\n    \"totalElements\": 1,\n    \"totalPages\": 1\n  }\n}",
+              "body": "{\n  \"content\": [\n    {\n      \"id\": \"01a2b8ff-920d-7786-82f9-9f898e8f16d6\",\n      \"groupId\": \"01a2b8ff-88f4-736a-94a3-d2d356d7e843\",\n      \"payers\": [\n        {\n          \"userId\": \"01a2b8ff-856d-748f-aa9a-6f7845bf6c4e\",\n          \"displayName\": \"Alex User\",\n          \"originalAmount\": 8000,\n          \"groupAmount\": 8000\n        },\n        {\n          \"userId\": \"01a2b8ff-85ee-7481-a9d1-41f0b8dd54bc\",\n          \"displayName\": \"Sam User\",\n          \"originalAmount\": 4000,\n          \"groupAmount\": 4000\n        }\n      ],\n      \"title\": \"Electricity\",\n      \"category\": \"Bills\",\n      \"expenseDate\": \"2026-12-27\",\n      \"originalAmount\": 12000,\n      \"originalCurrency\": \"GHS\",\n      \"groupAmount\": 12000,\n      \"groupCurrency\": \"GHS\",\n      \"splitType\": \"EXACT\",\n      \"notes\": null,\n      \"yourGroupShare\": 6000,\n      \"yourShare\": 6000,\n      \"yourShareCurrency\": \"GHS\",\n      \"createdBy\": {\n        \"id\": \"01a2b8ff-856d-748f-aa9a-6f7845bf6c4e\",\n        \"displayName\": \"Alex User\",\n        \"avatarUrl\": null\n      },\n      \"createdAt\": \"2026-12-27T19:34:46.541449Z\",\n      \"updatedAt\": \"2026-12-27T19:34:46.541449Z\",\n      \"deleted\": false,\n      \"recurringExpenseId\": null,\n      \"deletedAt\": null,\n      \"deletedBy\": null\n    }\n  ],\n  \"page\": {\n    \"size\": 20,\n    \"number\": 0,\n    \"totalElements\": 1,\n    \"totalPages\": 1\n  }\n}",
               "_postman_previewlanguage": "json"
             }
           ]
@@ -3419,31 +3429,51 @@
                   "value": "application/json"
                 }
               ],
-              "body": "{\n  \"id\": \"01a2b8ff-9052-72a5-8e8b-39ffffbab762\",\n  \"groupId\": \"01a2b8ff-88f4-736a-94a3-d2d356d7e843\",\n  \"payers\": [\n    {\n      \"userId\": \"01a2b8ff-842f-7104-98f9-0387fbabb6fc\",\n      \"displayName\": \"Dev User\",\n      \"originalAmount\": 30000,\n      \"groupAmount\": 30000,\n      \"proofUrl\": null\n    }\n  ],\n  \"title\": \"Groceries\",\n  \"originalAmount\": 30000,\n  \"originalCurrency\": \"GHS\",\n  \"groupAmount\": 30000,\n  \"groupCurrency\": \"GHS\",\n  \"exchangeRate\": 1.0,\n  \"rateDate\": \"2026-12-27\",\n  \"splitType\": \"EQUAL\",\n  \"category\": \"Food\",\n  \"expenseDate\": \"2026-12-27\",\n  \"notes\": \"Market run, Saturday\",\n  \"receiptUrl\": null,\n  \"createdBy\": {\n    \"id\": \"01a2b8ff-842f-7104-98f9-0387fbabb6fc\",\n    \"displayName\": \"Dev User\",\n    \"avatarUrl\": null\n  },\n  \"createdAt\": \"2026-12-27T19:34:46.099626Z\",\n  \"updatedAt\": \"2026-12-27T19:34:47.341077070Z\",\n  \"deleted\": false,\n  \"splits\": [\n    {\n      \"id\": \"01a2b8ff-9156-727f-ac60-feb42b47f347\",\n      \"userId\": \"01a2b8ff-856d-748f-aa9a-6f7845bf6c4e\",\n      \"displayName\": \"Alex User\",\n      \"originalAmount\": 10000,\n      \"groupAmount\": 10000,\n      \"targetAmount\": 839,\n      \"targetCurrency\": \"USD\",\n      \"exchangeRate\": 0.083918\n    },\n    {\n      \"id\": \"01a2b8ff-9156-727e-ba0b-a301fc4a5e66\",\n      \"userId\": \"01a2b8ff-842f-7104-98f9-0387fbabb6fc\",\n      \"displayName\": \"Dev User\",\n      \"originalAmount\": 10000,\n      \"groupAmount\": 10000,\n      \"targetAmount\": 10000,\n      \"targetCurrency\": \"GHS\",\n      \"exchangeRate\": 1.0\n    },\n    {\n      \"id\": \"01a2b8ff-9156-7280-904d-9ab37bafbf7d\",\n      \"userId\": \"01a2b8ff-85ee-7481-a9d1-41f0b8dd54bc\",\n      \"displayName\": \"Sam User\",\n      \"originalAmount\": 10000,\n      \"groupAmount\": 10000,\n      \"targetAmount\": 839,\n      \"targetCurrency\": \"USD\",\n      \"exchangeRate\": 0.083918\n    }\n  ],\n  \"recurringExpenseId\": null,\n  \"deletedAt\": null,\n  \"deletedBy\": null\n}",
+              "body": "{\n  \"id\": \"01a2b8ff-9052-72a5-8e8b-39ffffbab762\",\n  \"groupId\": \"01a2b8ff-88f4-736a-94a3-d2d356d7e843\",\n  \"payers\": [\n    {\n      \"userId\": \"01a2b8ff-842f-7104-98f9-0387fbabb6fc\",\n      \"displayName\": \"Dev User\",\n      \"originalAmount\": 30000,\n      \"groupAmount\": 30000\n    }\n  ],\n  \"title\": \"Groceries\",\n  \"originalAmount\": 30000,\n  \"originalCurrency\": \"GHS\",\n  \"groupAmount\": 30000,\n  \"groupCurrency\": \"GHS\",\n  \"exchangeRate\": 1.0,\n  \"rateDate\": \"2026-12-27\",\n  \"splitType\": \"EQUAL\",\n  \"category\": \"Food\",\n  \"expenseDate\": \"2026-12-27\",\n  \"notes\": \"Market run, Saturday\",\n  \"createdBy\": {\n    \"id\": \"01a2b8ff-842f-7104-98f9-0387fbabb6fc\",\n    \"displayName\": \"Dev User\",\n    \"avatarUrl\": null\n  },\n  \"createdAt\": \"2026-12-27T19:34:46.099626Z\",\n  \"updatedAt\": \"2026-12-27T19:34:47.341077070Z\",\n  \"deleted\": false,\n  \"splits\": [\n    {\n      \"id\": \"01a2b8ff-9156-727f-ac60-feb42b47f347\",\n      \"userId\": \"01a2b8ff-856d-748f-aa9a-6f7845bf6c4e\",\n      \"displayName\": \"Alex User\",\n      \"originalAmount\": 10000,\n      \"groupAmount\": 10000,\n      \"targetAmount\": 839,\n      \"targetCurrency\": \"USD\",\n      \"exchangeRate\": 0.083918\n    },\n    {\n      \"id\": \"01a2b8ff-9156-727e-ba0b-a301fc4a5e66\",\n      \"userId\": \"01a2b8ff-842f-7104-98f9-0387fbabb6fc\",\n      \"displayName\": \"Dev User\",\n      \"originalAmount\": 10000,\n      \"groupAmount\": 10000,\n      \"targetAmount\": 10000,\n      \"targetCurrency\": \"GHS\",\n      \"exchangeRate\": 1.0\n    },\n    {\n      \"id\": \"01a2b8ff-9156-7280-904d-9ab37bafbf7d\",\n      \"userId\": \"01a2b8ff-85ee-7481-a9d1-41f0b8dd54bc\",\n      \"displayName\": \"Sam User\",\n      \"originalAmount\": 10000,\n      \"groupAmount\": 10000,\n      \"targetAmount\": 839,\n      \"targetCurrency\": \"USD\",\n      \"exchangeRate\": 0.083918\n    }\n  ],\n  \"photos\": [],\n  \"recurringExpenseId\": null,\n  \"deletedAt\": null,\n  \"deletedBy\": null\n}",
               "_postman_previewlanguage": "json"
             }
           ]
         },
         {
-          "id": "83a11f84-737e-5fd2-9c38-65d44b99ef72",
-          "name": "Attach a receipt (as dev)",
+          "id": "e5d62f2d-80f9-58f3-b11c-61487fb98dbb",
+          "name": "Add a photo (as dev)",
           "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set(\"photoIdempotencyKey\", pm.variables.replaceIn(\"{{$guid}}\"));"
+                ]
+              }
+            },
             {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test(\"200 OK\", () => pm.response.to.have.status(200));",
-                  "pm.test(\"has a receipt link\", () => pm.expect(pm.response.json().receiptUrl).to.be.a(\"string\"));"
+                  "pm.test(\"201 Created\", () => pm.response.to.have.status(201));",
+                  "const photos = pm.response.json().photos;",
+                  "pm.test(\"has the photo, with a link and who added it\", () => {",
+                  "  pm.expect(photos).to.have.lengthOf(1);",
+                  "  pm.expect(photos[0].url).to.be.a(\"string\");",
+                  "  pm.expect(photos[0].addedBy.id).to.eql(pm.collectionVariables.get(\"devId\"));",
+                  "});",
+                  "pm.collectionVariables.set(\"photoId\", photos[0].id);"
                 ]
               }
             }
           ],
           "request": {
             "method": "POST",
-            "header": [],
+            "header": [
+              {
+                "key": "Idempotency-Key",
+                "value": "{{photoIdempotencyKey}}"
+              }
+            ],
             "url": {
-              "raw": "{{baseUrl}}/api/v1/groups/{{groupId}}/expenses/{{expenseId}}/receipt",
+              "raw": "{{baseUrl}}/api/v1/groups/{{groupId}}/expenses/{{expenseId}}/photos",
               "host": [
                 "{{baseUrl}}"
               ],
@@ -3454,11 +3484,11 @@
                 "{{groupId}}",
                 "expenses",
                 "{{expenseId}}",
-                "receipt"
+                "photos"
               ],
               "query": []
             },
-            "description": "Attaches a receipt image, replacing any earlier one. Receipts are optional. Send a JPEG, PNG or WebP of up to 5 MB as the multipart part `file`. The type is read from the file's bytes, not its name; metadata such as a photo's GPS position is removed before it is stored. Other types answer `415 UNSUPPORTED_MEDIA_TYPE`, larger files `413 FILE_TOO_LARGE`. Only the person\nwho added the expense, one of its payers, or an admin.\n\nThe answer is the expense with `receiptUrl`, a signed link that works for an hour.\n\nIn the Postman app, if the file shows as missing, pick `postman/receipt.png` in the Body tab, or put it in Postman's working directory (Settings > General).\n\nErrors share one shape: `{\"error\": {\"code\", \"message\", \"details\"}}`. Every call can also answer\n`401 UNAUTHORIZED` (no valid token) and `429 RATE_LIMITED` (wait for the `Retry-After` seconds).",
+            "description": "Adds one photo, such as a receipt or a transfer screenshot. Photos are optional, and an expense can have at most 5. Send a JPEG, PNG or WebP of up to 5 MB as the multipart part `file`. The type is read from the file's bytes, not its name; metadata such as a photo's GPS position is removed before it is stored. Only the person\nwho added the expense, one of its payers, or an admin.\n\nThe answer is the expense. `photos` lists each photo, oldest first, with who added it, when, and `url`, a signed link that works for an hour.\n\nAn optional `Idempotency-Key` (a UUID) makes a retry safe: the same photo sent again with the same key is added only once.\n\n**Errors:** `400 PHOTO_LIMIT_REACHED`, with the `maximum` in `details`; `400 ARCHIVED_GROUP`; `403 ACCESS_DENIED`; `404 EXPENSE_NOT_FOUND`; `413 FILE_TOO_LARGE`; `415 UNSUPPORTED_MEDIA_TYPE`; `422 IDEMPOTENCY_KEY_REUSED` for a different photo with the same key.\n\nIn the Postman app, if the file shows as missing, pick `postman/receipt.png` in the Body tab, or put it in Postman's working directory (Settings > General).\n\nErrors share one shape: `{\"error\": {\"code\", \"message\", \"details\"}}`. Every call can also answer\n`401 UNAUTHORIZED` (no valid token) and `429 RATE_LIMITED` (wait for the `Retry-After` seconds).",
             "body": {
               "mode": "formdata",
               "formdata": [
@@ -3472,13 +3502,18 @@
           },
           "response": [
             {
-              "id": "5f749f53-008f-5eff-a339-401d358aafee",
-              "name": "200 OK",
+              "id": "2ac57e82-8ca5-59b2-9923-79a85807ec0c",
+              "name": "201 Created",
               "originalRequest": {
                 "method": "POST",
-                "header": [],
+                "header": [
+                  {
+                    "key": "Idempotency-Key",
+                    "value": "{{photoIdempotencyKey}}"
+                  }
+                ],
                 "url": {
-                  "raw": "{{baseUrl}}/api/v1/groups/{{groupId}}/expenses/{{expenseId}}/receipt",
+                  "raw": "{{baseUrl}}/api/v1/groups/{{groupId}}/expenses/{{expenseId}}/photos",
                   "host": [
                     "{{baseUrl}}"
                   ],
@@ -3489,7 +3524,7 @@
                     "{{groupId}}",
                     "expenses",
                     "{{expenseId}}",
-                    "receipt"
+                    "photos"
                   ],
                   "query": []
                 },
@@ -3504,22 +3539,130 @@
                   ]
                 }
               },
-              "status": "OK",
-              "code": 200,
+              "status": "Created",
+              "code": 201,
               "header": [
                 {
                   "key": "Content-Type",
                   "value": "application/json"
                 }
               ],
-              "body": "{\n  \"id\": \"01a2b8ff-9052-72a5-8e8b-39ffffbab762\",\n  \"groupId\": \"01a2b8ff-88f4-736a-94a3-d2d356d7e843\",\n  \"payers\": [\n    {\n      \"userId\": \"01a2b8ff-842f-7104-98f9-0387fbabb6fc\",\n      \"displayName\": \"Dev User\",\n      \"originalAmount\": 30000,\n      \"groupAmount\": 30000,\n      \"proofUrl\": null\n    }\n  ],\n  \"title\": \"Groceries\",\n  \"originalAmount\": 30000,\n  \"originalCurrency\": \"GHS\",\n  \"groupAmount\": 30000,\n  \"groupCurrency\": \"GHS\",\n  \"exchangeRate\": 1.0,\n  \"rateDate\": \"2026-12-27\",\n  \"splitType\": \"EQUAL\",\n  \"category\": \"Food\",\n  \"expenseDate\": \"2026-12-27\",\n  \"notes\": \"Market run, Saturday\",\n  \"receiptUrl\": \"http://127.0.0.1:4566/fair-share-dev/receipts/01a2b8ff-88f4-736a-94a3-d2d356d7e843/b261aa03-8204-4503-97ad-7c04a604626b.png?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Date=20261227T193447Z&X-Amz-SignedHeaders=host&X-Amz-Credential=test%2F20261227%2Fus-east-1%2Fs3%2Faws4_request&X-Amz-Expires=3600&X-Amz-Signature=57a4b89288045014430dc8f868c8852986079536d0a7f6c1ce7cca70e2b77238\",\n  \"createdBy\": {\n    \"id\": \"01a2b8ff-842f-7104-98f9-0387fbabb6fc\",\n    \"displayName\": \"Dev User\",\n    \"avatarUrl\": null\n  },\n  \"createdAt\": \"2026-12-27T19:34:46.099626Z\",\n  \"updatedAt\": \"2026-12-27T19:34:47.419382643Z\",\n  \"deleted\": false,\n  \"splits\": [\n    {\n      \"id\": \"01a2b8ff-9156-727f-ac60-feb42b47f347\",\n      \"userId\": \"01a2b8ff-856d-748f-aa9a-6f7845bf6c4e\",\n      \"displayName\": \"Alex User\",\n      \"originalAmount\": 10000,\n      \"groupAmount\": 10000,\n      \"targetAmount\": 839,\n      \"targetCurrency\": \"USD\",\n      \"exchangeRate\": 0.083918\n    },\n    {\n      \"id\": \"01a2b8ff-9156-727e-ba0b-a301fc4a5e66\",\n      \"userId\": \"01a2b8ff-842f-7104-98f9-0387fbabb6fc\",\n      \"displayName\": \"Dev User\",\n      \"originalAmount\": 10000,\n      \"groupAmount\": 10000,\n      \"targetAmount\": 10000,\n      \"targetCurrency\": \"GHS\",\n      \"exchangeRate\": 1.0\n    },\n    {\n      \"id\": \"01a2b8ff-9156-7280-904d-9ab37bafbf7d\",\n      \"userId\": \"01a2b8ff-85ee-7481-a9d1-41f0b8dd54bc\",\n      \"displayName\": \"Sam User\",\n      \"originalAmount\": 10000,\n      \"groupAmount\": 10000,\n      \"targetAmount\": 839,\n      \"targetCurrency\": \"USD\",\n      \"exchangeRate\": 0.083918\n    }\n  ],\n  \"recurringExpenseId\": null,\n  \"deletedAt\": null,\n  \"deletedBy\": null\n}",
+              "body": "{\n  \"id\": \"01a2acbb-676d-704e-90aa-1e9bc897c9fb\",\n  \"groupId\": \"01a2acbb-65cd-74b5-b8e3-df3f01b35d50\",\n  \"payers\": [\n    {\n      \"userId\": \"01a2acbb-268c-73e1-8bac-b042805cbf21\",\n      \"displayName\": \"Dev User\",\n      \"originalAmount\": 30000,\n      \"groupAmount\": 30000\n    }\n  ],\n  \"title\": \"Groceries\",\n  \"originalAmount\": 30000,\n  \"originalCurrency\": \"GHS\",\n  \"groupAmount\": 30000,\n  \"groupCurrency\": \"GHS\",\n  \"exchangeRate\": 1.0,\n  \"rateDate\": \"2026-12-25\",\n  \"splitType\": \"EQUAL\",\n  \"category\": \"Food\",\n  \"expenseDate\": \"2026-12-25\",\n  \"notes\": \"Market run, Saturday\",\n  \"createdBy\": {\n    \"id\": \"01a2acbb-268c-73e1-8bac-b042805cbf21\",\n    \"displayName\": \"Dev User\",\n    \"avatarUrl\": null\n  },\n  \"createdAt\": \"2026-12-25T10:24:52.590004Z\",\n  \"updatedAt\": \"2026-12-25T10:24:52.759526861Z\",\n  \"deleted\": false,\n  \"splits\": [\n    {\n      \"id\": \"01a2acbb-676e-736e-a6df-064a326151f4\",\n      \"userId\": \"01a2acbb-2730-75c1-8076-2f77e4c35df4\",\n      \"displayName\": \"Alex User\",\n      \"originalAmount\": 10000,\n      \"groupAmount\": 10000,\n      \"targetAmount\": 838,\n      \"targetCurrency\": \"USD\",\n      \"exchangeRate\": 0.083861\n    },\n    {\n      \"id\": \"01a2acbb-676e-736d-8189-4576ee40eed8\",\n      \"userId\": \"01a2acbb-268c-73e1-8bac-b042805cbf21\",\n      \"displayName\": \"Dev User\",\n      \"originalAmount\": 10000,\n      \"groupAmount\": 10000,\n      \"targetAmount\": 10000,\n      \"targetCurrency\": \"GHS\",\n      \"exchangeRate\": 1.0\n    },\n    {\n      \"id\": \"01a2acbb-676e-736f-9c75-d6c6bdc8830d\",\n      \"userId\": \"01a2acbb-2780-7297-b506-e034e8bb4bfd\",\n      \"displayName\": \"Sam User\",\n      \"originalAmount\": 10000,\n      \"groupAmount\": 10000,\n      \"targetAmount\": 838,\n      \"targetCurrency\": \"USD\",\n      \"exchangeRate\": 0.083861\n    }\n  ],\n  \"photos\": [\n    {\n      \"id\": \"01a2acbb-6a10-7c1e-9d54-3b7e52c0a8f1\",\n      \"url\": \"http://127.0.0.1:4566/fair-share-dev/expense-photos/01a2acbb-65cd-74b5-b8e3-df3f01b35d50/d97c3af5-7c0e-47f1-bdfa-810de243e17f.png?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Date=20261225T102452Z&X-Amz-SignedHeaders=host&X-Amz-Credential=test%2F20261225%2Fus-east-1%2Fs3%2Faws4_request&X-Amz-Expires=3600&X-Amz-Signature=879e0e2134a280f515011dce45ffd9a22d6de0553c90c9a2a87dd96a8348378f\",\n      \"addedBy\": {\n        \"id\": \"01a2acbb-268c-73e1-8bac-b042805cbf21\",\n        \"displayName\": \"Dev User\",\n        \"avatarUrl\": null\n      },\n      \"addedAt\": \"2026-12-25T10:24:52.741208Z\"\n    }\n  ],\n  \"recurringExpenseId\": null\n}",
               "_postman_previewlanguage": "json"
             }
           ]
         },
         {
-          "id": "601eedb0-ce96-5e38-ac87-c652d0161864",
-          "name": "Remove a receipt (as dev)",
+          "id": "cd75b5e2-3666-5089-ad8a-fd0c92b6d5d5",
+          "name": "Retry the same photo (as dev)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"201 Created\", () => pm.response.to.have.status(201));",
+                  "pm.test(\"replayed\", () => pm.expect(pm.response.headers.get(\"Idempotent-Replayed\")).to.eql(\"true\"));",
+                  "pm.test(\"still one photo\", () => pm.expect(pm.response.json().photos.map((photo) => photo.id)).to.eql([pm.collectionVariables.get(\"photoId\")]));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Idempotency-Key",
+                "value": "{{photoIdempotencyKey}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/groups/{{groupId}}/expenses/{{expenseId}}/photos",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "groups",
+                "{{groupId}}",
+                "expenses",
+                "{{expenseId}}",
+                "photos"
+              ],
+              "query": []
+            },
+            "description": "The same photo with the same `Idempotency-Key`, as a client would send after a timeout: it answers with the\nexpense and `Idempotent-Replayed: true`, and adds nothing new. The links are new, so they work.\n\nErrors share one shape: `{\"error\": {\"code\", \"message\", \"details\"}}`. Every call can also answer\n`401 UNAUTHORIZED` (no valid token) and `429 RATE_LIMITED` (wait for the `Retry-After` seconds).",
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "file",
+                  "type": "file",
+                  "src": "receipt.png"
+                }
+              ]
+            }
+          },
+          "response": [
+            {
+              "id": "1898757e-c2b3-5e8b-adf4-455a8fc98998",
+              "name": "201 Created",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Idempotency-Key",
+                    "value": "{{photoIdempotencyKey}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/groups/{{groupId}}/expenses/{{expenseId}}/photos",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "groups",
+                    "{{groupId}}",
+                    "expenses",
+                    "{{expenseId}}",
+                    "photos"
+                  ],
+                  "query": []
+                },
+                "body": {
+                  "mode": "formdata",
+                  "formdata": [
+                    {
+                      "key": "file",
+                      "type": "file",
+                      "src": "receipt.png"
+                    }
+                  ]
+                }
+              },
+              "status": "Created",
+              "code": 201,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                },
+                {
+                  "key": "Idempotent-Replayed",
+                  "value": "true"
+                }
+              ],
+              "body": "{\n  \"id\": \"01a2acbb-676d-704e-90aa-1e9bc897c9fb\",\n  \"groupId\": \"01a2acbb-65cd-74b5-b8e3-df3f01b35d50\",\n  \"payers\": [\n    {\n      \"userId\": \"01a2acbb-268c-73e1-8bac-b042805cbf21\",\n      \"displayName\": \"Dev User\",\n      \"originalAmount\": 30000,\n      \"groupAmount\": 30000\n    }\n  ],\n  \"title\": \"Groceries\",\n  \"originalAmount\": 30000,\n  \"originalCurrency\": \"GHS\",\n  \"groupAmount\": 30000,\n  \"groupCurrency\": \"GHS\",\n  \"exchangeRate\": 1.0,\n  \"rateDate\": \"2026-12-25\",\n  \"splitType\": \"EQUAL\",\n  \"category\": \"Food\",\n  \"expenseDate\": \"2026-12-25\",\n  \"notes\": \"Market run, Saturday\",\n  \"createdBy\": {\n    \"id\": \"01a2acbb-268c-73e1-8bac-b042805cbf21\",\n    \"displayName\": \"Dev User\",\n    \"avatarUrl\": null\n  },\n  \"createdAt\": \"2026-12-25T10:24:52.590004Z\",\n  \"updatedAt\": \"2026-12-25T10:24:52.759526861Z\",\n  \"deleted\": false,\n  \"splits\": [\n    {\n      \"id\": \"01a2acbb-676e-736e-a6df-064a326151f4\",\n      \"userId\": \"01a2acbb-2730-75c1-8076-2f77e4c35df4\",\n      \"displayName\": \"Alex User\",\n      \"originalAmount\": 10000,\n      \"groupAmount\": 10000,\n      \"targetAmount\": 838,\n      \"targetCurrency\": \"USD\",\n      \"exchangeRate\": 0.083861\n    },\n    {\n      \"id\": \"01a2acbb-676e-736d-8189-4576ee40eed8\",\n      \"userId\": \"01a2acbb-268c-73e1-8bac-b042805cbf21\",\n      \"displayName\": \"Dev User\",\n      \"originalAmount\": 10000,\n      \"groupAmount\": 10000,\n      \"targetAmount\": 10000,\n      \"targetCurrency\": \"GHS\",\n      \"exchangeRate\": 1.0\n    },\n    {\n      \"id\": \"01a2acbb-676e-736f-9c75-d6c6bdc8830d\",\n      \"userId\": \"01a2acbb-2780-7297-b506-e034e8bb4bfd\",\n      \"displayName\": \"Sam User\",\n      \"originalAmount\": 10000,\n      \"groupAmount\": 10000,\n      \"targetAmount\": 838,\n      \"targetCurrency\": \"USD\",\n      \"exchangeRate\": 0.083861\n    }\n  ],\n  \"photos\": [\n    {\n      \"id\": \"01a2acbb-6a10-7c1e-9d54-3b7e52c0a8f1\",\n      \"url\": \"http://127.0.0.1:4566/fair-share-dev/expense-photos/01a2acbb-65cd-74b5-b8e3-df3f01b35d50/d97c3af5-7c0e-47f1-bdfa-810de243e17f.png?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Date=20261225T102452Z&X-Amz-SignedHeaders=host&X-Amz-Credential=test%2F20261225%2Fus-east-1%2Fs3%2Faws4_request&X-Amz-Expires=3600&X-Amz-Signature=879e0e2134a280f515011dce45ffd9a22d6de0553c90c9a2a87dd96a8348378f\",\n      \"addedBy\": {\n        \"id\": \"01a2acbb-268c-73e1-8bac-b042805cbf21\",\n        \"displayName\": \"Dev User\",\n        \"avatarUrl\": null\n      },\n      \"addedAt\": \"2026-12-25T10:24:52.741208Z\"\n    }\n  ],\n  \"recurringExpenseId\": null\n}",
+              "_postman_previewlanguage": "json"
+            }
+          ]
+        },
+        {
+          "id": "31bda3c2-3a77-5423-8265-deaa768422dc",
+          "name": "Remove a photo (as dev)",
           "event": [
             {
               "listen": "test",
@@ -3535,7 +3678,7 @@
             "method": "DELETE",
             "header": [],
             "url": {
-              "raw": "{{baseUrl}}/api/v1/groups/{{groupId}}/expenses/{{expenseId}}/receipt",
+              "raw": "{{baseUrl}}/api/v1/groups/{{groupId}}/expenses/{{expenseId}}/photos/{{photoId}}",
               "host": [
                 "{{baseUrl}}"
               ],
@@ -3546,21 +3689,22 @@
                 "{{groupId}}",
                 "expenses",
                 "{{expenseId}}",
-                "receipt"
+                "photos",
+                "{{photoId}}"
               ],
               "query": []
             },
-            "description": "Removes the receipt. The same people as for attaching one.\n\nErrors share one shape: `{\"error\": {\"code\", \"message\", \"details\"}}`. Every call can also answer\n`401 UNAUTHORIZED` (no valid token) and `429 RATE_LIMITED` (wait for the `Retry-After` seconds)."
+            "description": "Removes a photo. Only the person who added it or an admin.\n\n**Errors:** `400 ARCHIVED_GROUP`; `403 ACCESS_DENIED`; `404 EXPENSE_NOT_FOUND`; `404 PHOTO_NOT_FOUND` if it is already gone.\n\nErrors share one shape: `{\"error\": {\"code\", \"message\", \"details\"}}`. Every call can also answer\n`401 UNAUTHORIZED` (no valid token) and `429 RATE_LIMITED` (wait for the `Retry-After` seconds)."
           },
           "response": [
             {
-              "id": "93f6af67-e62c-520b-a1bc-7dde073eedce",
+              "id": "d780e494-293f-5db4-809f-4c27516d60d9",
               "name": "204 No Content",
               "originalRequest": {
                 "method": "DELETE",
                 "header": [],
                 "url": {
-                  "raw": "{{baseUrl}}/api/v1/groups/{{groupId}}/expenses/{{expenseId}}/receipt",
+                  "raw": "{{baseUrl}}/api/v1/groups/{{groupId}}/expenses/{{expenseId}}/photos/{{photoId}}",
                   "host": [
                     "{{baseUrl}}"
                   ],
@@ -3571,173 +3715,8 @@
                     "{{groupId}}",
                     "expenses",
                     "{{expenseId}}",
-                    "receipt"
-                  ],
-                  "query": []
-                }
-              },
-              "status": "No Content",
-              "code": 204,
-              "header": [],
-              "body": ""
-            }
-          ]
-        },
-        {
-          "id": "a8abba50-fb5d-55db-9b51-301eab22d268",
-          "name": "Attach a payer's proof (as dev)",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"200 OK\", () => pm.response.to.have.status(200));"
-                ]
-              }
-            }
-          ],
-          "request": {
-            "method": "POST",
-            "header": [],
-            "url": {
-              "raw": "{{baseUrl}}/api/v1/groups/{{groupId}}/expenses/{{expenseId}}/payers/{{devId}}/proof",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "v1",
-                "groups",
-                "{{groupId}}",
-                "expenses",
-                "{{expenseId}}",
-                "payers",
-                "{{devId}}",
-                "proof"
-              ],
-              "query": []
-            },
-            "description": "Attaches an optional proof of what one payer paid, replacing any earlier one. Send a JPEG, PNG or WebP of up to 5 MB as the multipart part `file`. The type is read from the file's bytes, not its name; metadata such as a photo's GPS position is removed before it is stored. Other types answer `415 UNSUPPORTED_MEDIA_TYPE`, larger files `413 FILE_TOO_LARGE`. Only that\npayer or an admin.\n\n**Errors:** `404 PAYER_NOT_FOUND` if that person didn't pay towards the expense, `403 ACCESS_DENIED`.\n\nIn the Postman app, if the file shows as missing, pick `postman/receipt.png` in the Body tab, or put it in Postman's working directory (Settings > General).\n\nErrors share one shape: `{\"error\": {\"code\", \"message\", \"details\"}}`. Every call can also answer\n`401 UNAUTHORIZED` (no valid token) and `429 RATE_LIMITED` (wait for the `Retry-After` seconds).",
-            "body": {
-              "mode": "formdata",
-              "formdata": [
-                {
-                  "key": "file",
-                  "type": "file",
-                  "src": "receipt.png"
-                }
-              ]
-            }
-          },
-          "response": [
-            {
-              "id": "63b7cd62-0bae-579a-b301-6f1c98952a55",
-              "name": "200 OK",
-              "originalRequest": {
-                "method": "POST",
-                "header": [],
-                "url": {
-                  "raw": "{{baseUrl}}/api/v1/groups/{{groupId}}/expenses/{{expenseId}}/payers/{{devId}}/proof",
-                  "host": [
-                    "{{baseUrl}}"
-                  ],
-                  "path": [
-                    "api",
-                    "v1",
-                    "groups",
-                    "{{groupId}}",
-                    "expenses",
-                    "{{expenseId}}",
-                    "payers",
-                    "{{devId}}",
-                    "proof"
-                  ],
-                  "query": []
-                },
-                "body": {
-                  "mode": "formdata",
-                  "formdata": [
-                    {
-                      "key": "file",
-                      "type": "file",
-                      "src": "receipt.png"
-                    }
-                  ]
-                }
-              },
-              "status": "OK",
-              "code": 200,
-              "header": [
-                {
-                  "key": "Content-Type",
-                  "value": "application/json"
-                }
-              ],
-              "body": "{\n  \"id\": \"01a2b8ff-9052-72a5-8e8b-39ffffbab762\",\n  \"groupId\": \"01a2b8ff-88f4-736a-94a3-d2d356d7e843\",\n  \"payers\": [\n    {\n      \"userId\": \"01a2b8ff-842f-7104-98f9-0387fbabb6fc\",\n      \"displayName\": \"Dev User\",\n      \"originalAmount\": 30000,\n      \"groupAmount\": 30000,\n      \"proofUrl\": \"http://127.0.0.1:4566/fair-share-dev/payment-proofs/01a2b8ff-88f4-736a-94a3-d2d356d7e843/60c0566f-5dad-4b09-b9e3-68e264d903ec.png?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Date=20261227T193447Z&X-Amz-SignedHeaders=host&X-Amz-Credential=test%2F20261227%2Fus-east-1%2Fs3%2Faws4_request&X-Amz-Expires=3600&X-Amz-Signature=229dcb3d661489aa7420df089fd41054e70c700d4c8266e116872a41cf00ad8f\"\n    }\n  ],\n  \"title\": \"Groceries\",\n  \"originalAmount\": 30000,\n  \"originalCurrency\": \"GHS\",\n  \"groupAmount\": 30000,\n  \"groupCurrency\": \"GHS\",\n  \"exchangeRate\": 1.0,\n  \"rateDate\": \"2026-12-27\",\n  \"splitType\": \"EQUAL\",\n  \"category\": \"Food\",\n  \"expenseDate\": \"2026-12-27\",\n  \"notes\": \"Market run, Saturday\",\n  \"receiptUrl\": null,\n  \"createdBy\": {\n    \"id\": \"01a2b8ff-842f-7104-98f9-0387fbabb6fc\",\n    \"displayName\": \"Dev User\",\n    \"avatarUrl\": null\n  },\n  \"createdAt\": \"2026-12-27T19:34:46.099626Z\",\n  \"updatedAt\": \"2026-12-27T19:34:47.476117Z\",\n  \"deleted\": false,\n  \"splits\": [\n    {\n      \"id\": \"01a2b8ff-9156-727f-ac60-feb42b47f347\",\n      \"userId\": \"01a2b8ff-856d-748f-aa9a-6f7845bf6c4e\",\n      \"displayName\": \"Alex User\",\n      \"originalAmount\": 10000,\n      \"groupAmount\": 10000,\n      \"targetAmount\": 839,\n      \"targetCurrency\": \"USD\",\n      \"exchangeRate\": 0.083918\n    },\n    {\n      \"id\": \"01a2b8ff-9156-727e-ba0b-a301fc4a5e66\",\n      \"userId\": \"01a2b8ff-842f-7104-98f9-0387fbabb6fc\",\n      \"displayName\": \"Dev User\",\n      \"originalAmount\": 10000,\n      \"groupAmount\": 10000,\n      \"targetAmount\": 10000,\n      \"targetCurrency\": \"GHS\",\n      \"exchangeRate\": 1.0\n    },\n    {\n      \"id\": \"01a2b8ff-9156-7280-904d-9ab37bafbf7d\",\n      \"userId\": \"01a2b8ff-85ee-7481-a9d1-41f0b8dd54bc\",\n      \"displayName\": \"Sam User\",\n      \"originalAmount\": 10000,\n      \"groupAmount\": 10000,\n      \"targetAmount\": 839,\n      \"targetCurrency\": \"USD\",\n      \"exchangeRate\": 0.083918\n    }\n  ],\n  \"recurringExpenseId\": null,\n  \"deletedAt\": null,\n  \"deletedBy\": null\n}",
-              "_postman_previewlanguage": "json"
-            }
-          ]
-        },
-        {
-          "id": "9dbf1fe0-ca2d-55c7-a4ad-c7ec8ade4fb6",
-          "name": "Remove a payer's proof (as dev)",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"204 No Content\", () => pm.response.to.have.status(204));"
-                ]
-              }
-            }
-          ],
-          "request": {
-            "method": "DELETE",
-            "header": [],
-            "url": {
-              "raw": "{{baseUrl}}/api/v1/groups/{{groupId}}/expenses/{{expenseId}}/payers/{{devId}}/proof",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "v1",
-                "groups",
-                "{{groupId}}",
-                "expenses",
-                "{{expenseId}}",
-                "payers",
-                "{{devId}}",
-                "proof"
-              ],
-              "query": []
-            },
-            "description": "Removes that payer's proof. Only that payer or an admin.\n\nErrors share one shape: `{\"error\": {\"code\", \"message\", \"details\"}}`. Every call can also answer\n`401 UNAUTHORIZED` (no valid token) and `429 RATE_LIMITED` (wait for the `Retry-After` seconds)."
-          },
-          "response": [
-            {
-              "id": "f2433acb-c77d-5b6d-9662-8c182784c9b5",
-              "name": "204 No Content",
-              "originalRequest": {
-                "method": "DELETE",
-                "header": [],
-                "url": {
-                  "raw": "{{baseUrl}}/api/v1/groups/{{groupId}}/expenses/{{expenseId}}/payers/{{devId}}/proof",
-                  "host": [
-                    "{{baseUrl}}"
-                  ],
-                  "path": [
-                    "api",
-                    "v1",
-                    "groups",
-                    "{{groupId}}",
-                    "expenses",
-                    "{{expenseId}}",
-                    "payers",
-                    "{{devId}}",
-                    "proof"
+                    "photos",
+                    "{{photoId}}"
                   ],
                   "query": []
                 }
@@ -3841,7 +3820,7 @@
                   "value": "application/json"
                 }
               ],
-              "body": "{\n  \"id\": \"01a2b8ff-964a-7311-bd7a-7a12c9d86b50\",\n  \"groupId\": \"01a2b8ff-88f4-736a-94a3-d2d356d7e843\",\n  \"payers\": [\n    {\n      \"userId\": \"01a2b8ff-842f-7104-98f9-0387fbabb6fc\",\n      \"displayName\": \"Dev User\",\n      \"originalAmount\": 3000,\n      \"groupAmount\": 3000,\n      \"proofUrl\": null\n    }\n  ],\n  \"title\": \"Entered twice\",\n  \"originalAmount\": 3000,\n  \"originalCurrency\": \"GHS\",\n  \"groupAmount\": 3000,\n  \"groupCurrency\": \"GHS\",\n  \"exchangeRate\": 1,\n  \"rateDate\": \"2026-12-27\",\n  \"splitType\": \"EQUAL\",\n  \"category\": \"Food\",\n  \"expenseDate\": \"2026-12-27\",\n  \"notes\": null,\n  \"receiptUrl\": null,\n  \"createdBy\": {\n    \"id\": \"01a2b8ff-842f-7104-98f9-0387fbabb6fc\",\n    \"displayName\": \"Dev User\",\n    \"avatarUrl\": null\n  },\n  \"createdAt\": \"2026-12-27T19:34:47.627109541Z\",\n  \"updatedAt\": \"2026-12-27T19:34:47.627109541Z\",\n  \"deleted\": false,\n  \"splits\": [\n    {\n      \"id\": \"01a2b8ff-964b-76fe-8849-8df2c163f212\",\n      \"userId\": \"01a2b8ff-842f-7104-98f9-0387fbabb6fc\",\n      \"displayName\": \"Dev User\",\n      \"originalAmount\": 1000,\n      \"groupAmount\": 1000,\n      \"targetAmount\": 1000,\n      \"targetCurrency\": \"GHS\",\n      \"exchangeRate\": 1\n    },\n    {\n      \"id\": \"01a2b8ff-964b-76ff-b97c-a53bbc5ede31\",\n      \"userId\": \"01a2b8ff-856d-748f-aa9a-6f7845bf6c4e\",\n      \"displayName\": \"Alex User\",\n      \"originalAmount\": 1000,\n      \"groupAmount\": 1000,\n      \"targetAmount\": 83,\n      \"targetCurrency\": \"USD\",\n      \"exchangeRate\": 0.083918\n    },\n    {\n      \"id\": \"01a2b8ff-964b-7700-bcbd-01389512f712\",\n      \"userId\": \"01a2b8ff-85ee-7481-a9d1-41f0b8dd54bc\",\n      \"displayName\": \"Sam User\",\n      \"originalAmount\": 1000,\n      \"groupAmount\": 1000,\n      \"targetAmount\": 83,\n      \"targetCurrency\": \"USD\",\n      \"exchangeRate\": 0.083918\n    }\n  ],\n  \"recurringExpenseId\": null,\n  \"deletedAt\": null,\n  \"deletedBy\": null\n}",
+              "body": "{\n  \"id\": \"01a2b8ff-964a-7311-bd7a-7a12c9d86b50\",\n  \"groupId\": \"01a2b8ff-88f4-736a-94a3-d2d356d7e843\",\n  \"payers\": [\n    {\n      \"userId\": \"01a2b8ff-842f-7104-98f9-0387fbabb6fc\",\n      \"displayName\": \"Dev User\",\n      \"originalAmount\": 3000,\n      \"groupAmount\": 3000\n    }\n  ],\n  \"title\": \"Entered twice\",\n  \"originalAmount\": 3000,\n  \"originalCurrency\": \"GHS\",\n  \"groupAmount\": 3000,\n  \"groupCurrency\": \"GHS\",\n  \"exchangeRate\": 1,\n  \"rateDate\": \"2026-12-27\",\n  \"splitType\": \"EQUAL\",\n  \"category\": \"Food\",\n  \"expenseDate\": \"2026-12-27\",\n  \"notes\": null,\n  \"createdBy\": {\n    \"id\": \"01a2b8ff-842f-7104-98f9-0387fbabb6fc\",\n    \"displayName\": \"Dev User\",\n    \"avatarUrl\": null\n  },\n  \"createdAt\": \"2026-12-27T19:34:47.627109541Z\",\n  \"updatedAt\": \"2026-12-27T19:34:47.627109541Z\",\n  \"deleted\": false,\n  \"splits\": [\n    {\n      \"id\": \"01a2b8ff-964b-76fe-8849-8df2c163f212\",\n      \"userId\": \"01a2b8ff-842f-7104-98f9-0387fbabb6fc\",\n      \"displayName\": \"Dev User\",\n      \"originalAmount\": 1000,\n      \"groupAmount\": 1000,\n      \"targetAmount\": 1000,\n      \"targetCurrency\": \"GHS\",\n      \"exchangeRate\": 1\n    },\n    {\n      \"id\": \"01a2b8ff-964b-76ff-b97c-a53bbc5ede31\",\n      \"userId\": \"01a2b8ff-856d-748f-aa9a-6f7845bf6c4e\",\n      \"displayName\": \"Alex User\",\n      \"originalAmount\": 1000,\n      \"groupAmount\": 1000,\n      \"targetAmount\": 83,\n      \"targetCurrency\": \"USD\",\n      \"exchangeRate\": 0.083918\n    },\n    {\n      \"id\": \"01a2b8ff-964b-7700-bcbd-01389512f712\",\n      \"userId\": \"01a2b8ff-85ee-7481-a9d1-41f0b8dd54bc\",\n      \"displayName\": \"Sam User\",\n      \"originalAmount\": 1000,\n      \"groupAmount\": 1000,\n      \"targetAmount\": 83,\n      \"targetCurrency\": \"USD\",\n      \"exchangeRate\": 0.083918\n    }\n  ],\n  \"photos\": [],\n  \"recurringExpenseId\": null,\n  \"deletedAt\": null,\n  \"deletedBy\": null\n}",
               "_postman_previewlanguage": "json"
             }
           ]
@@ -3979,7 +3958,7 @@
                   "value": "application/json"
                 }
               ],
-              "body": "{\n  \"id\": \"01a2b8ff-964a-7311-bd7a-7a12c9d86b50\",\n  \"groupId\": \"01a2b8ff-88f4-736a-94a3-d2d356d7e843\",\n  \"payers\": [\n    {\n      \"userId\": \"01a2b8ff-842f-7104-98f9-0387fbabb6fc\",\n      \"displayName\": \"Dev User\",\n      \"originalAmount\": 3000,\n      \"groupAmount\": 3000,\n      \"proofUrl\": null\n    }\n  ],\n  \"title\": \"Entered twice\",\n  \"originalAmount\": 3000,\n  \"originalCurrency\": \"GHS\",\n  \"groupAmount\": 3000,\n  \"groupCurrency\": \"GHS\",\n  \"exchangeRate\": 1.0,\n  \"rateDate\": \"2026-12-27\",\n  \"splitType\": \"EQUAL\",\n  \"category\": \"Food\",\n  \"expenseDate\": \"2026-12-27\",\n  \"notes\": null,\n  \"receiptUrl\": null,\n  \"createdBy\": {\n    \"id\": \"01a2b8ff-842f-7104-98f9-0387fbabb6fc\",\n    \"displayName\": \"Dev User\",\n    \"avatarUrl\": null\n  },\n  \"createdAt\": \"2026-12-27T19:34:47.627110Z\",\n  \"updatedAt\": \"2026-12-27T19:34:47.716022949Z\",\n  \"deleted\": false,\n  \"splits\": [\n    {\n      \"id\": \"01a2b8ff-964b-76ff-b97c-a53bbc5ede31\",\n      \"userId\": \"01a2b8ff-856d-748f-aa9a-6f7845bf6c4e\",\n      \"displayName\": \"Alex User\",\n      \"originalAmount\": 1000,\n      \"groupAmount\": 1000,\n      \"targetAmount\": 83,\n      \"targetCurrency\": \"USD\",\n      \"exchangeRate\": 0.083918\n    },\n    {\n      \"id\": \"01a2b8ff-964b-76fe-8849-8df2c163f212\",\n      \"userId\": \"01a2b8ff-842f-7104-98f9-0387fbabb6fc\",\n      \"displayName\": \"Dev User\",\n      \"originalAmount\": 1000,\n      \"groupAmount\": 1000,\n      \"targetAmount\": 1000,\n      \"targetCurrency\": \"GHS\",\n      \"exchangeRate\": 1.0\n    },\n    {\n      \"id\": \"01a2b8ff-964b-7700-bcbd-01389512f712\",\n      \"userId\": \"01a2b8ff-85ee-7481-a9d1-41f0b8dd54bc\",\n      \"displayName\": \"Sam User\",\n      \"originalAmount\": 1000,\n      \"groupAmount\": 1000,\n      \"targetAmount\": 83,\n      \"targetCurrency\": \"USD\",\n      \"exchangeRate\": 0.083918\n    }\n  ],\n  \"recurringExpenseId\": null,\n  \"deletedAt\": null,\n  \"deletedBy\": null\n}",
+              "body": "{\n  \"id\": \"01a2b8ff-964a-7311-bd7a-7a12c9d86b50\",\n  \"groupId\": \"01a2b8ff-88f4-736a-94a3-d2d356d7e843\",\n  \"payers\": [\n    {\n      \"userId\": \"01a2b8ff-842f-7104-98f9-0387fbabb6fc\",\n      \"displayName\": \"Dev User\",\n      \"originalAmount\": 3000,\n      \"groupAmount\": 3000\n    }\n  ],\n  \"title\": \"Entered twice\",\n  \"originalAmount\": 3000,\n  \"originalCurrency\": \"GHS\",\n  \"groupAmount\": 3000,\n  \"groupCurrency\": \"GHS\",\n  \"exchangeRate\": 1.0,\n  \"rateDate\": \"2026-12-27\",\n  \"splitType\": \"EQUAL\",\n  \"category\": \"Food\",\n  \"expenseDate\": \"2026-12-27\",\n  \"notes\": null,\n  \"createdBy\": {\n    \"id\": \"01a2b8ff-842f-7104-98f9-0387fbabb6fc\",\n    \"displayName\": \"Dev User\",\n    \"avatarUrl\": null\n  },\n  \"createdAt\": \"2026-12-27T19:34:47.627110Z\",\n  \"updatedAt\": \"2026-12-27T19:34:47.716022949Z\",\n  \"deleted\": false,\n  \"splits\": [\n    {\n      \"id\": \"01a2b8ff-964b-76ff-b97c-a53bbc5ede31\",\n      \"userId\": \"01a2b8ff-856d-748f-aa9a-6f7845bf6c4e\",\n      \"displayName\": \"Alex User\",\n      \"originalAmount\": 1000,\n      \"groupAmount\": 1000,\n      \"targetAmount\": 83,\n      \"targetCurrency\": \"USD\",\n      \"exchangeRate\": 0.083918\n    },\n    {\n      \"id\": \"01a2b8ff-964b-76fe-8849-8df2c163f212\",\n      \"userId\": \"01a2b8ff-842f-7104-98f9-0387fbabb6fc\",\n      \"displayName\": \"Dev User\",\n      \"originalAmount\": 1000,\n      \"groupAmount\": 1000,\n      \"targetAmount\": 1000,\n      \"targetCurrency\": \"GHS\",\n      \"exchangeRate\": 1.0\n    },\n    {\n      \"id\": \"01a2b8ff-964b-7700-bcbd-01389512f712\",\n      \"userId\": \"01a2b8ff-85ee-7481-a9d1-41f0b8dd54bc\",\n      \"displayName\": \"Sam User\",\n      \"originalAmount\": 1000,\n      \"groupAmount\": 1000,\n      \"targetAmount\": 83,\n      \"targetCurrency\": \"USD\",\n      \"exchangeRate\": 0.083918\n    }\n  ],\n  \"photos\": [],\n  \"recurringExpenseId\": null,\n  \"deletedAt\": null,\n  \"deletedBy\": null\n}",
               "_postman_previewlanguage": "json"
             }
           ]
