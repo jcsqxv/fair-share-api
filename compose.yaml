@@ -1,6 +1,7 @@
 # Local development stack. `docker compose up -d` starts what the dev profile expects:
 #   Postgres  localhost:5432   database fair_share_db, user postgres, any password
-#   Keycloak  localhost:8080   realm fairshare-dev imported from docker/keycloak; admin console admin/admin
+#   Keycloak  localhost:8080   realm fairshare-dev imported from docker/keycloak; admin console admin/admin;
+#                              built with FairShare's sign-in pages from keycloak-theme, so the first start is slower
 #   S3        localhost:4566   LocalStack, bucket fair-share-dev
 #   Mail      localhost:1025   Mailpit SMTP; read the mail at http://localhost:8025
 # Then run the API as docs/MANUAL_TESTING.md shows.
@@ -28,7 +29,8 @@ services:
       retries: 10
 
   keycloak:
-    image: quay.io/keycloak/keycloak:26.8.4
+    # Keycloak with FairShare's sign-in pages built in
+    build: ./keycloak-theme
     command: ["start-dev", "--import-realm"]
     environment:
       KC_BOOTSTRAP_ADMIN_USERNAME: admin
