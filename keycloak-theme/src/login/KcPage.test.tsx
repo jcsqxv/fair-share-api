@@ -157,7 +157,9 @@ describe('create an account', () => {
     expect(screen.getByLabelText('Email')).toHaveAttribute('type', 'email')
     expect(screen.getAllByRole('textbox')).toHaveLength(2)
     expect(document.querySelector('[type=password]')).toBeNull()
-    expect(screen.getByText(/You choose a password after/)).toBeVisible()
+    expect(
+      screen.getByText(/link to confirm your email\. Then you choose/),
+    ).toBeVisible()
     expect(screen.getByRole('button', { name: 'Create account' })).toBeEnabled()
     expect(screen.getByRole('link', { name: 'Sign in' })).toHaveAttribute(
       'href',

@@ -1,12 +1,11 @@
-import { useEffect, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, type ReactNode } from 'react'
 import { useInitialize } from 'keycloakify/login/Template.useInitialize'
 
 import type { KcContext } from '../login/KcContext'
 import { Blocks } from './Blocks'
 import { Mark } from './Mark'
 
-type PageProps = {
-  kcContext: KcContext
+type FrameProps = {
   title: ReactNode
   /** The browser tab's title, when `title` isn't plain text. */
   tabTitle?: string
@@ -14,14 +13,11 @@ type PageProps = {
   children?: ReactNode
 }
 
-/** The frame every page shares: the logo on top, and the form beside blocks. */
+/** A page of Keycloak's in the frame, with the scripts Keycloak wants on it. */
 export function Page({
   kcContext,
-  title,
-  tabTitle = typeof title === 'string' ? title : undefined,
-  lead,
-  children,
-}: PageProps) {
+  ...frame
+}: FrameProps & { kcContext: KcContext }) {
   // Loads Keycloak's own scripts, such as the one that notices a sign-in that
   // was finished in another tab.
   const { isReadyToRender } = useInitialize({
@@ -29,11 +25,22 @@ export function Page({
     doUseDefaultCss: false,
   })
 
+  return isReadyToRender && <Frame {...frame} />
+}
+
+/** The frame every page shares: the logo on top, and the form beside blocks. */
+export function Frame({
+  title,
+  tabTitle = typeof title === 'string' ? title : undefined,
+  lead,
+  children,
+}: FrameProps) {
+  // The blocks in index.html show until there is a page.
+  useLayoutEffect(() => document.getElementById('opening')?.remove(), [])
+
   useEffect(() => {
     document.title = [tabTitle, 'FairShare'].filter(Boolean).join(' · ')
   }, [tabTitle])
-
-  if (!isReadyToRender) return null
 
   return (
     <div className="page">
