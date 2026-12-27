@@ -25,4 +25,7 @@ class ExpensePhoto(
     val addedBy: User,
     @Column(nullable = false, updatable = false)
     val addedAt: Instant = Instant.now(),
+    // Of the file as it was uploaded, so the same one isn't added twice; null for photos from before this was kept
+    @Column(updatable = false, length = 64)
+    val sha256: String? = null,
 ) : BaseEntity()

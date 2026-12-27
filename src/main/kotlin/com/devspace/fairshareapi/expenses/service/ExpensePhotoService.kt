@@ -14,6 +14,7 @@ import com.devspace.fairshareapi.groups.domain.MemberRole
 import com.devspace.fairshareapi.groups.service.GroupService
 import com.devspace.fairshareapi.shared.exception.ArchivedGroupException
 import com.devspace.fairshareapi.shared.exception.ExpenseNotFoundException
+import com.devspace.fairshareapi.shared.exception.PhotoAlreadyAddedException
 import com.devspace.fairshareapi.shared.exception.PhotoLimitReachedException
 import com.devspace.fairshareapi.shared.exception.PhotoNotFoundException
 import com.devspace.fairshareapi.shared.exception.UnauthorizedException
@@ -48,8 +49,8 @@ class ExpensePhotoService(
     private val imageUploads: ImageUploads,
 ) {
     /**
-     * Adds a photo at most once per [idempotencyKey]. The answer is always the expense as it is now, so that a
-     * retry gets links that still work.
+     * Adds a photo at most once per [idempotencyKey], and never a file that is already on the expense. The answer is
+     * always the expense as it is now, so that a retry gets links that still work.
      */
     fun addPhoto(
         groupId: UUID,
@@ -60,13 +61,14 @@ class ExpensePhotoService(
         val userId = userService.getAuthenticatedUserId()
         checkBeforeUpload(groupId, expenseId, userId)
 
+        val sha256 = sha256(file.bytes)
         // The photo is part of the request, so a retry with a different photo is a different request
-        val fingerprint = mapOf("groupId" to groupId, "expenseId" to expenseId, "photoSha256" to sha256(file.bytes))
+        val fingerprint = mapOf("groupId" to groupId, "expenseId" to expenseId, "photoSha256" to sha256)
         return imageUploads.replace(file, ImageKind.EXPENSE_PHOTO, groupId) { key ->
-            // The limit is checked inside, so retrying the last photo allowed gives its answer, not an error
+            // The copy and the limit are checked inside, so a retry gives the first answer, not an error
             val result =
                 idempotencyService.run(userId, idempotencyKey, IdempotencyScope.EXPENSE_PHOTO_ADD, fingerprint, UUID::class.java) {
-                    savePhoto(groupId, expenseId, userId, key)
+                    savePhoto(groupId, expenseId, userId, key, sha256)
                 }
             // replace() deletes the key returned here: the unused upload of a replayed request
             (if (result.replayed) key else null) to IdempotentResult(currentExpense(groupId, expenseId), result.replayed)
@@ -114,15 +116,19 @@ class ExpensePhotoService(
         expenseId: UUID,
         userId: UUID,
         key: String,
+        sha256: String,
     ): UUID {
         val group = groupService.internalLockGroup(groupId)
         val caller = groupService.internalGetActiveMember(groupId, userId) ?: throw noAccess()
         val expense = expenseRepository.findByIdAndGroupId(expenseId, groupId) ?: throw ExpenseNotFoundException(expenseId)
         requireCanAdd(userId, caller.role, expense.createdBy.id, expenseId)
         group.requireNotArchived()
+        // Before the limit: removing another photo wouldn't help someone sending a copy
+        if (expensePhotoRepository.existsByExpenseIdAndSha256(expenseId, sha256)) throw PhotoAlreadyAddedException()
         if (expensePhotoRepository.countByExpenseId(expenseId) >= MAX_PHOTOS) throw PhotoLimitReachedException(MAX_PHOTOS)
 
-        val photo = expensePhotoRepository.saveAndFlush(ExpensePhoto(expense = expense, photoKey = key, addedBy = caller.user))
+        val photo = ExpensePhoto(expense = expense, photoKey = key, addedBy = caller.user, sha256 = sha256)
+        expensePhotoRepository.saveAndFlush(photo)
         audit(groupId, expenseId, before = null, after = photo.auditSnapshot())
         return photo.id
     }

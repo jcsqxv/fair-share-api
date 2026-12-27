@@ -25,6 +25,12 @@ interface ExpensePhotoRepository : JpaRepository<ExpensePhoto, UUID> {
         @Param("expenseId") expenseId: UUID,
     ): ExpensePhoto?
 
+    @Query("SELECT COUNT(p) > 0 FROM ExpensePhoto p WHERE fk(p.expense) = :expenseId AND p.sha256 = :sha256")
+    fun existsByExpenseIdAndSha256(
+        @Param("expenseId") expenseId: UUID,
+        @Param("sha256") sha256: String,
+    ): Boolean
+
     @Query("SELECT COUNT(p) FROM ExpensePhoto p WHERE fk(p.expense) = :expenseId")
     fun countByExpenseId(
         @Param("expenseId") expenseId: UUID,

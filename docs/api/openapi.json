@@ -3710,6 +3710,7 @@
     },
     "/api/v1/groups/{groupId}/expenses/{expenseId}/photos" : {
       "post" : {
+        "description" : "Adds one photo: a JPEG, PNG or WebP of up to 5 MB. Only whoever added the expense, anyone who paid it or an admin. `400 PHOTO_LIMIT_REACHED` when the expense has 5 already. `409 PHOTO_ALREADY_ADDED` when the same file is on it already, unless this is a retry with the same `Idempotency-Key`.",
         "operationId" : "addPhoto",
         "parameters" : [ {
           "in" : "path",
