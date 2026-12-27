@@ -4,9 +4,11 @@ import com.devspace.fairshareapi.expenses.dto.ExpenseDetailDTO
 import com.devspace.fairshareapi.expenses.dto.ExpenseFilterRequest
 import com.devspace.fairshareapi.expenses.dto.ExpenseRequest
 import com.devspace.fairshareapi.expenses.dto.ExpenseSummaryDTO
+import com.devspace.fairshareapi.expenses.service.ExpensePhotoService
 import com.devspace.fairshareapi.expenses.service.ExpenseService
 import com.devspace.fairshareapi.expenses.service.PayerProofService
 import com.devspace.fairshareapi.expenses.service.ReceiptService
+import com.devspace.fairshareapi.shared.idempotency.IdempotentResult
 import jakarta.validation.Valid
 import org.springdoc.core.annotations.ParameterObject
 import org.springframework.data.domain.Page
@@ -35,6 +37,7 @@ import java.util.UUID
 @RequestMapping("/api/v1/groups/{groupId}/expenses")
 class ExpenseController(
     private val expenseService: ExpenseService,
+    private val expensePhotoService: ExpensePhotoService,
     private val receiptService: ReceiptService,
     private val payerProofService: PayerProofService,
 ) {
@@ -45,12 +48,7 @@ class ExpenseController(
         @PathVariable groupId: UUID,
         @RequestHeader(IDEMPOTENCY_KEY, required = false) idempotencyKey: UUID?,
         @Valid @RequestBody request: ExpenseRequest,
-    ): ResponseEntity<ExpenseDetailDTO> {
-        val result = expenseService.createExpense(groupId, request, idempotencyKey)
-        val response = ResponseEntity.status(HttpStatus.CREATED)
-        if (result.replayed) response.header(IDEMPOTENT_REPLAYED, "true")
-        return response.body(result.body)
-    }
+    ): ResponseEntity<ExpenseDetailDTO> = created(expenseService.createExpense(groupId, request, idempotencyKey))
 
     @GetMapping("/{expenseId}")
     fun getExpense(
@@ -72,6 +70,29 @@ class ExpenseController(
         @PathVariable groupId: UUID,
         @PathVariable expenseId: UUID,
     ) = expenseService.deleteExpense(groupId, expenseId)
+
+    /**
+     * Adds one photo: a JPEG, PNG or WebP of up to 5 MB, sent as the multipart part `file`. At most 5 on an expense.
+     * Only whoever added the expense, anyone who paid it or an admin. An optional `Idempotency-Key` (a UUID) makes a
+     * retry with the same photo add it only once.
+     */
+    @PostMapping("/{expenseId}/photos", consumes = [MediaType.MULTIPART_FORM_DATA_VALUE])
+    @ResponseStatus(HttpStatus.CREATED)
+    fun addPhoto(
+        @PathVariable groupId: UUID,
+        @PathVariable expenseId: UUID,
+        @RequestHeader(IDEMPOTENCY_KEY, required = false) idempotencyKey: UUID?,
+        @RequestPart file: MultipartFile,
+    ): ResponseEntity<ExpenseDetailDTO> = created(expensePhotoService.addPhoto(groupId, expenseId, file, idempotencyKey))
+
+    /** Only whoever added the photo or an admin. */
+    @DeleteMapping("/{expenseId}/photos/{photoId}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    fun removePhoto(
+        @PathVariable groupId: UUID,
+        @PathVariable expenseId: UUID,
+        @PathVariable photoId: UUID,
+    ) = expensePhotoService.removePhoto(groupId, expenseId, photoId)
 
     /** A JPEG, PNG or WebP of up to 5 MB, sent as the multipart part `file`; replaces any receipt already attached. */
     @PostMapping("/{expenseId}/receipt", consumes = [MediaType.MULTIPART_FORM_DATA_VALUE])
@@ -122,6 +143,12 @@ class ExpenseController(
     fun getCategories(
         @PathVariable groupId: UUID,
     ): List<String> = expenseService.getCategories(groupId)
+
+    private fun created(result: IdempotentResult<ExpenseDetailDTO>): ResponseEntity<ExpenseDetailDTO> {
+        val response = ResponseEntity.status(HttpStatus.CREATED)
+        if (result.replayed) response.header(IDEMPOTENT_REPLAYED, "true")
+        return response.body(result.body)
+    }
 }
 
 const val IDEMPOTENCY_KEY = "Idempotency-Key"

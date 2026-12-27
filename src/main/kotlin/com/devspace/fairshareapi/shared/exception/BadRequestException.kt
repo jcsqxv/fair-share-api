@@ -71,6 +71,13 @@ class SettlementExceedsBalanceException(
         "A settlement can't be more than the payer owes or the recipient is owed. The most you can settle now is $maximum.",
     )
 
+class PhotoLimitReachedException(
+    val maximum: Int,
+) : BadRequestException(
+        "PHOTO_LIMIT_REACHED",
+        "An expense can have at most $maximum photos. Remove one to add another.",
+    )
+
 /** One group that keeps a person from deleting their account, and why. */
 data class DeletionBlocker(
     val groupId: java.util.UUID,

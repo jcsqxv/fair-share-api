@@ -14,6 +14,7 @@ import com.devspace.fairshareapi.expenses.dto.ExpenseSummaryDTO
 import com.devspace.fairshareapi.expenses.dto.toDetailDTO
 import com.devspace.fairshareapi.expenses.dto.toSummaryDTO
 import com.devspace.fairshareapi.expenses.repository.ExpensePayerRepository
+import com.devspace.fairshareapi.expenses.repository.ExpensePhotoRepository
 import com.devspace.fairshareapi.expenses.repository.ExpenseRateKey
 import com.devspace.fairshareapi.expenses.repository.ExpenseRepository
 import com.devspace.fairshareapi.expenses.repository.ExpenseSplitRepository
@@ -53,6 +54,7 @@ class ExpenseService(
     private val expenseRepository: ExpenseRepository,
     private val expenseSplitRepository: ExpenseSplitRepository,
     private val expensePayerRepository: ExpensePayerRepository,
+    private val expensePhotoRepository: ExpensePhotoRepository,
     private val groupService: GroupService,
     private val userService: UserService,
     private val userRepository: UserRepository,
@@ -137,7 +139,7 @@ class ExpenseService(
         dispatchAuditLog(expense, savedPayers, user.id)
         dispatchNotifications(expense, (payers + participants).map { it.id }, user)
 
-        return expense.toDetailDTO(savedPayers, splits, imageUrls)
+        return expense.toDetailDTO(savedPayers, splits, emptyList(), imageUrls)
     }
 
     /**
@@ -276,7 +278,7 @@ class ExpenseService(
             )
         }
 
-        return expense.toDetailDTO(savedPayers, splits, imageUrls)
+        return expense.toDetailDTO(savedPayers, splits, expensePhotoRepository.findAllWithUserByExpenseId(expenseId), imageUrls)
     }
 
     private fun Expense.auditSnapshot(
@@ -508,6 +510,7 @@ class ExpenseService(
         return expense.toDetailDTO(
             expensePayerRepository.findAllWithUserByExpenseId(expenseId),
             expenseSplitRepository.findAllWithUserByExpenseId(expenseId),
+            expensePhotoRepository.findAllWithUserByExpenseId(expenseId),
             imageUrls,
         )
     }

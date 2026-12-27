@@ -7,6 +7,7 @@ import com.devspace.fairshareapi.expenses.domain.ExpensePayer
 import com.devspace.fairshareapi.expenses.dto.ExpenseDetailDTO
 import com.devspace.fairshareapi.expenses.dto.toDetailDTO
 import com.devspace.fairshareapi.expenses.repository.ExpensePayerRepository
+import com.devspace.fairshareapi.expenses.repository.ExpensePhotoRepository
 import com.devspace.fairshareapi.expenses.repository.ExpenseRepository
 import com.devspace.fairshareapi.expenses.repository.ExpenseSplitRepository
 import com.devspace.fairshareapi.groups.domain.MemberRole
@@ -33,6 +34,7 @@ class PayerProofService(
     private val expenseRepository: ExpenseRepository,
     private val expensePayerRepository: ExpensePayerRepository,
     private val expenseSplitRepository: ExpenseSplitRepository,
+    private val expensePhotoRepository: ExpensePhotoRepository,
     private val groupService: GroupService,
     private val userService: UserService,
     private val auditLogService: AuditLogService,
@@ -59,6 +61,7 @@ class PayerProofService(
                 expense.toDetailDTO(
                     expensePayerRepository.findAllWithUserByExpenseId(expenseId),
                     expenseSplitRepository.findAllWithUserByExpenseId(expenseId),
+                    expensePhotoRepository.findAllWithUserByExpenseId(expenseId),
                     imageUrls,
                 )
         }

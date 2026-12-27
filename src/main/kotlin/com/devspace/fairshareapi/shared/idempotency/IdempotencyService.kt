@@ -22,6 +22,7 @@ data class IdempotentResult<T>(
 /** The operations that accept an Idempotency-Key; a key used for one can't be reused for another. */
 enum class IdempotencyScope {
     EXPENSE_CREATE,
+    EXPENSE_PHOTO_ADD,
     SETTLEMENT_CREATE,
     RECURRING_EXPENSE_CREATE,
 }

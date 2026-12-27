@@ -7,6 +7,7 @@ import com.devspace.fairshareapi.expenses.domain.Expense
 import com.devspace.fairshareapi.expenses.dto.ExpenseDetailDTO
 import com.devspace.fairshareapi.expenses.dto.toDetailDTO
 import com.devspace.fairshareapi.expenses.repository.ExpensePayerRepository
+import com.devspace.fairshareapi.expenses.repository.ExpensePhotoRepository
 import com.devspace.fairshareapi.expenses.repository.ExpenseRepository
 import com.devspace.fairshareapi.expenses.repository.ExpenseSplitRepository
 import com.devspace.fairshareapi.groups.domain.MemberRole
@@ -32,6 +33,7 @@ import java.util.UUID
 class ReceiptService(
     private val expenseRepository: ExpenseRepository,
     private val expenseSplitRepository: ExpenseSplitRepository,
+    private val expensePhotoRepository: ExpensePhotoRepository,
     private val expensePayerRepository: ExpensePayerRepository,
     private val groupService: GroupService,
     private val userService: UserService,
@@ -57,6 +59,7 @@ class ReceiptService(
                 saved.toDetailDTO(
                     expensePayerRepository.findAllWithUserByExpenseId(expenseId),
                     expenseSplitRepository.findAllWithUserByExpenseId(expenseId),
+                    expensePhotoRepository.findAllWithUserByExpenseId(expenseId),
                     imageUrls,
                 )
         }

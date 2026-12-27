@@ -2,6 +2,7 @@ package com.devspace.fairshareapi.expenses.dto
 
 import com.devspace.fairshareapi.expenses.domain.Expense
 import com.devspace.fairshareapi.expenses.domain.ExpensePayer
+import com.devspace.fairshareapi.expenses.domain.ExpensePhoto
 import com.devspace.fairshareapi.expenses.domain.ExpenseSplit
 import com.devspace.fairshareapi.expenses.domain.SplitType
 import com.devspace.fairshareapi.shared.openapi.MINOR_UNITS
@@ -118,6 +119,8 @@ data class ExpenseDetailDTO(
     val updatedAt: Instant,
     val deleted: Boolean,
     val splits: List<ExpenseSplitDTO>,
+    /** Oldest first. */
+    val photos: List<ExpensePhotoDTO>,
     /** The recurring expense that created this expense; null for one added by hand. */
     val recurringExpenseId: UUID? = null,
 )
@@ -164,10 +167,27 @@ data class ExpenseSplitDTO(
     val exchangeRate: BigDecimal,
 )
 
-/** The receipt and proofs of payment are shown as presigned links, made for this response. */
+/** A photo on an expense. [url]: a presigned link, made for this response. */
+data class ExpensePhotoDTO(
+    val id: UUID,
+    val url: String,
+    val addedBy: UserSummaryDTO,
+    val addedAt: Instant,
+)
+
+fun ExpensePhoto.toDTO(imageUrls: ImageUrls): ExpensePhotoDTO =
+    ExpensePhotoDTO(
+        id = this.id,
+        url = imageUrls.presigned(this.photoKey)!!,
+        addedBy = UserSummaryDTO(this.addedBy, imageUrls.avatar(this.addedBy)),
+        addedAt = this.addedAt,
+    )
+
+/** The photos, receipt and proofs of payment are shown as presigned links, made for this response. */
 fun Expense.toDetailDTO(
     payers: List<ExpensePayer>,
     splits: List<ExpenseSplit>,
+    photos: List<ExpensePhoto>,
     imageUrls: ImageUrls,
 ): ExpenseDetailDTO =
     ExpenseDetailDTO(
@@ -191,6 +211,7 @@ fun Expense.toDetailDTO(
         updatedAt = this.updatedAt,
         deleted = this.deletedAt != null,
         splits = splits.map { it.toDTO() },
+        photos = photos.map { it.toDTO(imageUrls) },
         recurringExpenseId = this.recurringExpenseId,
     )
 

@@ -3,6 +3,7 @@ package com.devspace.fairshareapi.expenses.controller
 import com.devspace.fairshareapi.expenses.domain.SplitType
 import com.devspace.fairshareapi.expenses.dto.ExpenseDetailDTO
 import com.devspace.fairshareapi.expenses.dto.ExpenseSummaryDTO
+import com.devspace.fairshareapi.expenses.service.ExpensePhotoService
 import com.devspace.fairshareapi.expenses.service.ExpenseService
 import com.devspace.fairshareapi.expenses.service.PayerProofService
 import com.devspace.fairshareapi.expenses.service.ReceiptService
@@ -49,6 +50,9 @@ class ExpenseControllerTest {
 
     @MockitoBean
     lateinit var expenseService: ExpenseService
+
+    @MockitoBean
+    lateinit var expensePhotoService: ExpensePhotoService
 
     @MockitoBean
     lateinit var receiptService: ReceiptService
@@ -279,6 +283,7 @@ class ExpenseControllerTest {
             updatedAt = Instant.now(),
             deleted = false,
             splits = emptyList(),
+            photos = emptyList(),
         )
 
     private fun buildExpenseSummaryDTO(groupId: UUID) =
