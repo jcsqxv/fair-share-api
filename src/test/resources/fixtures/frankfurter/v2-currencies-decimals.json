@@ -1,0 +1,52 @@
+[
+  {
+    "iso_code": "GHS",
+    "iso_numeric": "936",
+    "name": "Ghanaian Cedi",
+    "symbol": "₵",
+    "subunit_to_unit": 100,
+    "type": "currency",
+    "start_date": "2007-07-02",
+    "end_date": "2026-12-27"
+  },
+  {
+    "iso_code": "HUF",
+    "iso_numeric": "348",
+    "name": "Hungarian Forint",
+    "symbol": "Ft",
+    "subunit_to_unit": 1,
+    "type": "currency",
+    "start_date": "1993-06-25",
+    "end_date": "2026-12-27"
+  },
+  {
+    "iso_code": "IQD",
+    "iso_numeric": "368",
+    "name": "Iraqi Dinar",
+    "symbol": "ع.د",
+    "subunit_to_unit": 1000,
+    "type": "currency",
+    "start_date": "1999-01-04",
+    "end_date": "2026-12-27"
+  },
+  {
+    "iso_code": "JPY",
+    "iso_numeric": "392",
+    "name": "Japanese Yen",
+    "symbol": "¥",
+    "subunit_to_unit": 1,
+    "type": "currency",
+    "start_date": "1969-12-01",
+    "end_date": "2026-12-28"
+  },
+  {
+    "iso_code": "KWD",
+    "iso_numeric": "414",
+    "name": "Kuwaiti Dinar",
+    "symbol": "د.ك",
+    "subunit_to_unit": 1000,
+    "type": "currency",
+    "start_date": "1991-09-23",
+    "end_date": "2026-12-27"
+  }
+]
