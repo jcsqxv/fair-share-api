@@ -193,8 +193,7 @@
             "type" : "string"
           },
           "createdBy" : {
-            "format" : "uuid",
-            "type" : "string"
+            "$ref" : "#/components/schemas/UserSummaryDTO"
           },
           "deleted" : {
             "type" : "boolean"
@@ -435,8 +434,7 @@
             "type" : "string"
           },
           "createdBy" : {
-            "format" : "uuid",
-            "type" : "string"
+            "$ref" : "#/components/schemas/UserSummaryDTO"
           },
           "deleted" : {
             "type" : "boolean"

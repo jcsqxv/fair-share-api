@@ -8,10 +8,14 @@ import com.devspace.fairshareapi.expenses.repository.ExpensePayerRepository
 import com.devspace.fairshareapi.expenses.repository.ExpenseRepository
 import com.devspace.fairshareapi.expenses.repository.ExpenseSplitRepository
 import com.devspace.fairshareapi.groups.domain.Group
+import com.devspace.fairshareapi.groups.domain.MemberStatus
 import com.devspace.fairshareapi.shared.security.ApiSecurityTestBase
+import jakarta.persistence.EntityManagerFactory
 import org.hamcrest.Matchers.equalTo
 import org.hamcrest.Matchers.hasEntry
 import org.hamcrest.Matchers.nullValue
+import org.hibernate.SessionFactory
+import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
@@ -20,9 +24,10 @@ import org.springframework.test.web.servlet.ResultActionsDsl
 import org.springframework.test.web.servlet.get
 import org.springframework.transaction.support.TransactionTemplate
 import java.math.BigDecimal
+import java.time.Instant
 import java.time.LocalDate
 
-/** What the expense list says about each expense: the caller's share and where it came from. */
+/** What the expense list says about each expense: the caller's share, who added it and where it came from. */
 class ExpenseListResponseIntegrationTest : ApiSecurityTestBase() {
     @Autowired
     private lateinit var expenseRepository: ExpenseRepository
@@ -35,6 +40,9 @@ class ExpenseListResponseIntegrationTest : ApiSecurityTestBase() {
 
     @Autowired
     private lateinit var transactionTemplate: TransactionTemplate
+
+    @Autowired
+    private lateinit var entityManagerFactory: EntityManagerFactory
 
     @Autowired
     private lateinit var jdbcTemplate: JdbcTemplate
@@ -83,6 +91,53 @@ class ExpenseListResponseIntegrationTest : ApiSecurityTestBase() {
 
         listExpenses(ama, group).andExpect {
             jsonPath("$.content[0]", hasEntry(equalTo("recurringExpenseId"), nullValue()))
+        }
+    }
+
+    @Test
+    fun `the person who added an expense is named, also after they leave`() {
+        saveExpense(group, createdBy = kofi, ama to 500L)
+        val membership = groupMemberRepository.findByGroupIdAndUserIdAndStatus(group.id, kofi.id, MemberStatus.ACTIVE)!!
+        membership.status = MemberStatus.LEFT
+        membership.leftAt = Instant.now()
+        groupMemberRepository.save(membership)
+
+        listExpenses(ama, group).andExpect {
+            status { isOk() }
+            jsonPath("$.content[0].createdBy.id") { value(kofi.id.toString()) }
+            jsonPath("$.content[0].createdBy.displayName") { value("Kofi") }
+        }
+    }
+
+    @Test
+    fun `the number of queries does not grow with the number of people who added expenses`() {
+        val others = (1..4).map { createUser("Member$it") }
+        val oneCreator = createGroup(ama, *others.toTypedArray())
+        val manyCreators = createGroup(ama, *others.toTypedArray())
+        // Ama pays them all: payers are loaded with the page, so a creator who paid would hide an extra query
+        others.forEach {
+            saveExpense(oneCreator, createdBy = others.first(), ama to 500L)
+            saveExpense(manyCreators, createdBy = it, ama to 500L)
+        }
+
+        // A user's first request also updates their profile, so get that out of the way
+        listExpenses(ama, group).andExpect { status { isOk() } }
+
+        assertEquals(queriesToList(oneCreator), queriesToList(manyCreators))
+    }
+
+    private fun queriesToList(group: Group): Long {
+        val statistics = entityManagerFactory.unwrap(SessionFactory::class.java).statistics
+        statistics.isStatisticsEnabled = true
+        statistics.clear()
+        try {
+            listExpenses(ama, group).andExpect {
+                status { isOk() }
+                jsonPath("$.content.length()") { value(4) }
+            }
+            return statistics.prepareStatementCount
+        } finally {
+            statistics.isStatisticsEnabled = false
         }
     }
 

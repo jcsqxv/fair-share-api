@@ -9,6 +9,7 @@ import com.devspace.fairshareapi.expenses.service.ReceiptService
 import com.devspace.fairshareapi.shared.exception.BusinessRuleException
 import com.devspace.fairshareapi.shared.exception.GlobalExceptionHandler
 import com.devspace.fairshareapi.shared.idempotency.IdempotentResult
+import com.devspace.fairshareapi.users.dto.UserSummaryDTO
 import com.devspace.fairshareapi.users.service.IdentitySyncService
 import org.junit.jupiter.api.Test
 import org.mockito.kotlin.any
@@ -273,7 +274,7 @@ class ExpenseControllerTest {
             expenseDate = LocalDate.now(),
             notes = null,
             receiptUrl = null,
-            createdBy = UUID.randomUUID(),
+            createdBy = UserSummaryDTO(id = UUID.randomUUID(), displayName = "Ama", avatarUrl = null),
             createdAt = Instant.now(),
             updatedAt = Instant.now(),
             deleted = false,
@@ -295,7 +296,7 @@ class ExpenseControllerTest {
             expenseDate = LocalDate.now(),
             notes = null,
             receiptUrl = null,
-            createdBy = UUID.randomUUID(),
+            createdBy = UserSummaryDTO(id = UUID.randomUUID(), displayName = "Ama", avatarUrl = null),
             createdAt = Instant.now(),
             updatedAt = Instant.now(),
             deleted = false,

@@ -34,6 +34,8 @@ import com.devspace.fairshareapi.shared.idempotency.IdempotentResult
 import com.devspace.fairshareapi.shared.storage.ImageUploads
 import com.devspace.fairshareapi.shared.storage.ImageUrls
 import com.devspace.fairshareapi.users.domain.User
+import com.devspace.fairshareapi.users.dto.UserSummaryDTO
+import com.devspace.fairshareapi.users.repository.UserRepository
 import com.devspace.fairshareapi.users.service.UserService
 import org.springframework.data.domain.Page
 import org.springframework.data.domain.PageImpl
@@ -53,6 +55,7 @@ class ExpenseService(
     private val expensePayerRepository: ExpensePayerRepository,
     private val groupService: GroupService,
     private val userService: UserService,
+    private val userRepository: UserRepository,
     private val auditLogService: AuditLogService,
     private val notificationService: NotificationService,
     private val exchangeRateService: ExchangeRateService,
@@ -62,21 +65,28 @@ class ExpenseService(
 ) {
     /**
      * [createExpense] at most once per [idempotencyKey]: a repeat with the same key and request returns the
-     * first result without saving again. The key is claimed in this same transaction.
+     * first result, with its creator as they are now, without saving again. The key is claimed in this same transaction.
      */
     @Transactional
     fun createExpense(
         groupId: UUID,
         request: ExpenseRequest,
         idempotencyKey: UUID?,
-    ): IdempotentResult<ExpenseDetailDTO> =
-        idempotencyService.run(
-            userId = userService.getAuthenticatedUserId(),
-            key = idempotencyKey,
-            scope = IdempotencyScope.EXPENSE_CREATE,
-            request = mapOf("groupId" to groupId, "body" to request),
-            resultType = ExpenseDetailDTO::class.java,
-        ) { createExpense(groupId, request) }
+    ): IdempotentResult<ExpenseDetailDTO> {
+        val result =
+            idempotencyService.run(
+                userId = userService.getAuthenticatedUserId(),
+                key = idempotencyKey,
+                scope = IdempotencyScope.EXPENSE_CREATE,
+                request = mapOf("groupId" to groupId, "body" to request),
+                resultType = ExpenseDetailDTO::class.java,
+            ) { createExpense(groupId, request) }
+        if (!result.replayed) return result
+
+        // The caller is the creator. Their stored avatar link may have expired, so make a new one
+        val creator = userService.getAuthenticatedUser()
+        return result.copy(body = result.body.copy(createdBy = UserSummaryDTO(creator, imageUrls.avatar(creator))))
+    }
 
     @Transactional
     fun createExpense(
@@ -636,9 +646,19 @@ class ExpenseService(
         val splitMap = splits.associateBy { it.expense.id }
         val payersByExpense = expensePayerRepository.findAllWithUserByExpenseIdIn(expenseIds).groupBy { it.expense.id }
 
+        val creators =
+            userRepository
+                .findAllById(expensesPage.content.map { it.createdBy.id }.toSet())
+                .associate { it.id to UserSummaryDTO(it, imageUrls.avatar(it)) }
+
         val dtos =
             expensesPage.content.map { expense ->
-                expense.toSummaryDTO(payersByExpense[expense.id].orEmpty(), splitMap[expense.id], imageUrls)
+                expense.toSummaryDTO(
+                    payers = payersByExpense[expense.id].orEmpty(),
+                    split = splitMap[expense.id],
+                    creator = creators.getValue(expense.createdBy.id),
+                    imageUrls = imageUrls,
+                )
             }
 
         return PageImpl(dtos, sanitizedPageable, expensesPage.totalElements)

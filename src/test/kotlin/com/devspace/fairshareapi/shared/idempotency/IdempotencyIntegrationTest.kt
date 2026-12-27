@@ -4,14 +4,17 @@ import com.devspace.fairshareapi.groups.domain.Group
 import com.devspace.fairshareapi.shared.security.ApiSecurityTestBase
 import com.jayway.jsonpath.JsonPath
 import org.assertj.core.api.Assertions.assertThat
+import org.hamcrest.Matchers.containsString
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.core.io.ClassPathResource
 import org.springframework.http.MediaType
 import org.springframework.jdbc.core.JdbcTemplate
+import org.springframework.jdbc.datasource.init.ScriptUtils
 import org.springframework.test.web.servlet.ResultActionsDsl
 import org.springframework.test.web.servlet.post
 import java.sql.Connection
@@ -69,6 +72,46 @@ class IdempotencyIntegrationTest : ApiSecurityTestBase() {
             .isEqualTo(1)
         // One per person on the expense other than its creator (here Kofi), not one per request
         assertThat(count("SELECT COUNT(*) FROM notifications WHERE resource_id = ?::uuid", id)).isEqualTo(1)
+    }
+
+    @Test
+    fun `a repeat names the creator as they are now, with a fresh avatar link`() {
+        val key = UUID.randomUUID()
+        val id = JsonPath.read<String>(addExpense(ama, key).body(), "$.id")
+        val avatarKey = "avatars/${ama.id}/new.png"
+        jdbcTemplate.update("UPDATE users SET avatar_key = ? WHERE id = ?", avatarKey, ama.id)
+
+        addExpense(ama, key).andExpect {
+            status { isCreated() }
+            header { string("Idempotent-Replayed", "true") }
+            jsonPath("$.id") { value(id) }
+            jsonPath("$.createdBy.avatarUrl", containsString(avatarKey))
+            jsonPath("$.createdBy.avatarUrl", containsString("X-Amz-Signature"))
+        }
+    }
+
+    @Test
+    fun `a response stored with only the creator's id can still be repeated once migrated`() {
+        val key = UUID.randomUUID()
+        val id = JsonPath.read<String>(addExpense(ama, key).body(), "$.id")
+        jdbcTemplate.update(
+            "UPDATE idempotency_keys SET response = jsonb_set(response, '{createdBy}', to_jsonb(?::text)) WHERE idempotency_key = ?",
+            ama.id.toString(),
+            key,
+        )
+
+        dataSource.connection.use {
+            ScriptUtils.executeSqlScript(it, ClassPathResource("db/migration/V33__expense_replay_creator.sql"))
+        }
+
+        addExpense(ama, key).andExpect {
+            status { isCreated() }
+            header { string("Idempotent-Replayed", "true") }
+            jsonPath("$.id") { value(id) }
+            jsonPath("$.createdBy.id") { value(ama.id.toString()) }
+            jsonPath("$.createdBy.displayName") { value("Ama") }
+        }
+        assertThat(expenseCount()).isEqualTo(1)
     }
 
     @Test
