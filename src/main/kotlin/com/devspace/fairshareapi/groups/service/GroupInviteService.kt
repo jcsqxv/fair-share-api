@@ -14,6 +14,7 @@ import com.devspace.fairshareapi.groups.domain.MemberStatus
 import com.devspace.fairshareapi.groups.dto.GroupDetailDTO
 import com.devspace.fairshareapi.groups.dto.GroupInviteDTO
 import com.devspace.fairshareapi.groups.dto.GroupInviteEntryDTO
+import com.devspace.fairshareapi.groups.dto.InvitePreviewDTO
 import com.devspace.fairshareapi.groups.dto.JoinRequestDTO
 import com.devspace.fairshareapi.groups.dto.JoinResult
 import com.devspace.fairshareapi.groups.dto.toDetailDTO
@@ -131,6 +132,21 @@ class GroupInviteService(
         return updatedInvite.toEntryDTO()
     }
 
+    /** What an invite link is for, before using it. Refuses the links [join] refuses, and changes nothing. */
+    @Transactional(readOnly = true)
+    fun preview(code: String): InvitePreviewDTO {
+        val userId = userService.getAuthenticatedUserId()
+        val group = requireUsableInvite(code).group
+        val membership = groupMemberRepository.findByGroupIdAndUserId(group.id, userId)
+
+        return InvitePreviewDTO(
+            groupName = group.name,
+            memberCount = groupMemberRepository.countByGroupIdAndStatus(group.id, MemberStatus.ACTIVE),
+            approvalRequired = needsApproval(group, membership),
+            groupId = group.id.takeIf { membership?.status == MemberStatus.ACTIVE },
+        )
+    }
+
     /**
      * Uses an invite link: joins at once, or, where an admin must approve, asks the group's
      * admins. Someone who was removed always needs approval; anyone else only if the group asks for it.
@@ -138,17 +154,7 @@ class GroupInviteService(
     @Transactional
     fun join(code: String): JoinResult {
         val user = userService.getAuthenticatedUser()
-        val now = Instant.now()
-
-        val invite =
-            groupInviteRepository.findByCodeAndActiveTrue(code)
-                ?: throw InviteNotFoundException()
-
-        if (invite.expiresAt.isBefore(now)) {
-            throw InvalidInviteException("This invite link has expired.")
-        }
-
-        invite.group.requireNotArchived()
+        val invite = requireUsableInvite(code)
 
         val existingActiveMembers =
             groupMemberRepository.findAllWithUserByGroupIdAndStatus(
@@ -161,7 +167,7 @@ class GroupInviteService(
         }
 
         val formerMember = groupMemberRepository.findByGroupIdAndUserId(invite.group.id, user.id)
-        if (invite.group.joinApprovalRequired || formerMember?.status == MemberStatus.REMOVED) {
+        if (needsApproval(invite.group, formerMember)) {
             return JoinResult.Requested(requestToJoin(invite, user, existingActiveMembers))
         }
 
@@ -265,6 +271,20 @@ class GroupInviteService(
     }
 
     // ─── Private Helpers ─────────────────────────────────────────────────────
+
+    /** The live invite with this [code], for a group that is open. The errors never repeat the code. */
+    private fun requireUsableInvite(code: String): GroupInvite {
+        val invite = groupInviteRepository.findByCodeAndActiveTrue(code) ?: throw InviteNotFoundException()
+        if (invite.expiresAt.isBefore(Instant.now())) throw InvalidInviteException("This invite link has expired.")
+        invite.group.requireNotArchived()
+        return invite
+    }
+
+    /** Whether an admin must let someone in: always after being removed, and otherwise if the group asks for it. */
+    private fun needsApproval(
+        group: Group,
+        membership: GroupMember?,
+    ) = group.joinApprovalRequired || membership?.status == MemberStatus.REMOVED
 
     private fun validateAdminAccess(
         groupId: UUID,

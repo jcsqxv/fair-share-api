@@ -682,6 +682,26 @@
         "required" : [ "duration" ],
         "type" : "object"
       },
+      "InvitePreviewDTO" : {
+        "properties" : {
+          "approvalRequired" : {
+            "type" : "boolean"
+          },
+          "groupId" : {
+            "format" : "uuid",
+            "type" : [ "string", "null" ]
+          },
+          "groupName" : {
+            "type" : "string"
+          },
+          "memberCount" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "required" : [ "approvalRequired", "groupName", "memberCount" ],
+        "type" : "object"
+      },
       "JoinGroupRequest" : {
         "properties" : {
           "code" : {
@@ -5806,6 +5826,82 @@
           }
         },
         "tags" : [ "settlement-controller" ]
+      }
+    },
+    "/api/v1/invites/{code}" : {
+      "get" : {
+        "operationId" : "getInvite",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "code",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/InvitePreviewDTO"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "The request breaks a rule: `VALIDATION_ERROR` lists the fields in `details`; other codes name the rule, such as `ARCHIVED_GROUP`, `UNSETTLED_BALANCE` or `INVALID_STATE_TRANSITION`."
+          },
+          "401" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "No valid access token: `UNAUTHORIZED`."
+          },
+          "403" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "Not allowed for this person, such as a non-member or non-admin: `ACCESS_DENIED`."
+          },
+          "404" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "Not found, or not visible to this person: a `*_NOT_FOUND` code."
+          },
+          "429" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "Too many requests: `RATE_LIMITED`. The `Retry-After` header gives the seconds to wait."
+          }
+        },
+        "tags" : [ "invite-controller" ]
       }
     },
     "/api/v1/notifications" : {

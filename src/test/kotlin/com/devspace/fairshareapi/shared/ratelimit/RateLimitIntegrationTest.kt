@@ -1,9 +1,13 @@
 package com.devspace.fairshareapi.shared.ratelimit
 
+import com.devspace.fairshareapi.groups.domain.GroupInvite
+import com.devspace.fairshareapi.groups.domain.InviteCodeDuration
+import com.devspace.fairshareapi.groups.repository.GroupInviteRepository
 import com.devspace.fairshareapi.shared.security.ApiSecurityTestBase
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import org.mockito.kotlin.whenever
+import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.http.MediaType
 import org.springframework.security.oauth2.jwt.BadJwtException
 import org.springframework.test.context.TestPropertySource
@@ -11,6 +15,7 @@ import org.springframework.test.web.servlet.MockHttpServletRequestDsl
 import org.springframework.test.web.servlet.ResultActionsDsl
 import org.springframework.test.web.servlet.get
 import org.springframework.test.web.servlet.post
+import java.time.Instant
 import java.util.UUID
 import kotlin.random.Random
 
@@ -26,6 +31,9 @@ import kotlin.random.Random
     ],
 )
 open class RateLimitIntegrationTest : ApiSecurityTestBase() {
+    @Autowired
+    private lateinit var groupInviteRepository: GroupInviteRepository
+
     private val ip = "10.${Random.nextInt(256)}.${Random.nextInt(256)}.${Random.nextInt(1, 255)}"
 
     @Test
@@ -52,6 +60,27 @@ open class RateLimitIntegrationTest : ApiSecurityTestBase() {
 
         // The join limit doesn't block the rest of the API
         mockMvc.get("/api/v1/groups") { auth(kofi) }.andExpect { status { isOk() } }
+    }
+
+    @Test
+    fun `looking at an invite doesn't count as an attempt to join`() {
+        val kofi = createUser("Kofi")
+        val ama = createUser("Ama")
+        val code = UUID.randomUUID().toString().take(22)
+        groupInviteRepository.save(
+            GroupInvite(
+                group = createGroup(ama),
+                duration = InviteCodeDuration.ONE_DAY,
+                code = code,
+                expiresAt = Instant.now().plusSeconds(3600),
+                active = true,
+                createdBy = ama.user,
+            ),
+        )
+
+        repeat(11) { mockMvc.get("/api/v1/invites/$code") { auth(kofi) }.andExpect { status { isOk() } } }
+
+        join(kofi, code).andExpect { status { isOk() } }
     }
 
     @Test

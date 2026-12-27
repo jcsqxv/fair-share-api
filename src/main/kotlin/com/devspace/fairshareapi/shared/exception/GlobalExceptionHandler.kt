@@ -17,7 +17,9 @@ import org.springframework.web.method.annotation.MethodArgumentTypeMismatchExcep
 import org.springframework.web.multipart.MaxUploadSizeExceededException
 import org.springframework.web.multipart.MultipartException
 import org.springframework.web.multipart.support.MissingServletRequestPartException
+import org.springframework.web.servlet.NoHandlerFoundException
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler
+import org.springframework.web.servlet.resource.NoResourceFoundException
 
 /**
  * Turns every error into `{"error": {code, message, details}}`. Errors Spring raises before a controller
@@ -116,7 +118,9 @@ class GlobalExceptionHandler : ResponseEntityExceptionHandler() {
         if (statusCode.is5xxServerError) {
             log.error("Request failed: ${ex.message}", ex)
         } else {
-            logClientError(statusCode, ex, ex.message ?: "")
+            // An unknown path stays out of the log: a mistyped invite link's address holds a live code
+            val unknownPath = ex is NoResourceFoundException || ex is NoHandlerFoundException
+            logClientError(statusCode, ex, if (unknownPath) "no endpoint matches the path" else ex.message ?: "")
         }
         // The client accepts no format we can write an error in
         if (statusCode.value() == HttpStatus.NOT_ACCEPTABLE.value()) {

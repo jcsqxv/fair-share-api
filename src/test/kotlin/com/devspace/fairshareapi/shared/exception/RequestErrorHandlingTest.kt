@@ -247,6 +247,14 @@ class RequestErrorHandlingTest {
     }
 
     @Test
+    fun `an unknown path is logged without the path, which may hold an invite code`(output: CapturedOutput) {
+        mockMvc.get("/test/pGnhPCIy6hjbpE6yZlHI6g/").andExpect { status { isNotFound() } }
+
+        assertTrue(output.all.contains("Client error 404"))
+        assertFalse(output.all.contains("pGnhPCIy6hjbpE6yZlHI6g"))
+    }
+
+    @Test
     fun `a wrong method returns 405 with the allowed methods`() {
         mockMvc.post("/test/json").andExpect {
             status { isMethodNotAllowed() }

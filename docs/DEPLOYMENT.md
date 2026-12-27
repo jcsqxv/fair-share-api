@@ -97,6 +97,10 @@ load balancers in a private network. If your proxy has a public address, set
 `TRUSTED_PROXIES` to a regular expression matching it. An empty value trusts
 every client, so don't use one.
 
+If the proxy keeps an access log, leave out or mask the path of
+`/api/v1/invites/<code>`: the code lets anyone signed in join the group until the
+link expires or is turned off. The API doesn't log it.
+
 ### More than one instance
 
 The scheduled jobs take a ShedLock lock, so only one instance runs each. Set
