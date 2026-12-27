@@ -40,9 +40,26 @@ updates:
     commit-message:
       prefix: build(ci)
 
-  # The Dockerfile's base images, pinned by digest: a new digest arrives when Temurin republishes a tag
+  # The sign-in pages' theme
+  - package-ecosystem: npm
+    directory: /keycloak-theme
+    target-branch: develop
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: build
+    groups:
+      theme-minor-and-patch:
+        update-types:
+          - minor
+          - patch
+
+  # The Dockerfiles' base images, pinned by digest: a new digest arrives when a tag is republished
   - package-ecosystem: docker
-    directory: /
+    directories:
+      - /
+      - /keycloak-theme
     target-branch: develop
     schedule:
       interval: weekly
