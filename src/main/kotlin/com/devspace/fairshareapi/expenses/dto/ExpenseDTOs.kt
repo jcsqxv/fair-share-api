@@ -4,11 +4,13 @@ import com.devspace.fairshareapi.expenses.domain.Expense
 import com.devspace.fairshareapi.expenses.domain.ExpensePayer
 import com.devspace.fairshareapi.expenses.domain.ExpenseSplit
 import com.devspace.fairshareapi.expenses.domain.SplitType
+import com.devspace.fairshareapi.shared.SearchPattern
 import com.devspace.fairshareapi.shared.openapi.MINOR_UNITS
 import com.devspace.fairshareapi.shared.storage.ImageUrls
 import com.devspace.fairshareapi.shared.validation.NoControlCharacters
 import com.devspace.fairshareapi.shared.validation.SingleLine
 import com.devspace.fairshareapi.users.dto.UserSummaryDTO
+import io.swagger.v3.oas.annotations.Parameter
 import io.swagger.v3.oas.annotations.media.Schema
 import jakarta.validation.Valid
 import jakarta.validation.constraints.Max
@@ -34,6 +36,14 @@ data class ExpenseFilterRequest(
     @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
     val toDate: LocalDate? = null,
     val includeDeleted: Boolean = false,
+    @field:Parameter(
+        description =
+            "Any part of the title, the category, the notes or the name of someone who paid, in any case. " +
+                "Empty means no search.",
+    )
+    @field:SingleLine
+    @field:Size(max = SearchPattern.MAX_LENGTH, message = "A search can't be longer than 100 characters.")
+    val q: String? = null,
 )
 
 data class ExpenseRequest(

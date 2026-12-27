@@ -116,6 +116,25 @@ class AuditLogControllerIntegrationTest : ApiSecurityTestBase() {
     }
 
     @Test
+    fun `the log can be limited to what one person did, together with the resource type`() {
+        entry(group, ama, "EXPENSE_CREATED", "EXPENSE", minutesAgo = 3)
+        val edited = entry(group, kofi, "EXPENSE_UPDATED", "EXPENSE", minutesAgo = 2)
+        val invited = entry(group, kofi, "INVITE_CREATED", "INVITE", minutesAgo = 1)
+
+        logs(ama, "?actorId=${kofi.id}").andExpect {
+            jsonPath("$.page.totalElements") { value(2) }
+            jsonPath("$.content[0].id") { value(invited.toString()) }
+            jsonPath("$.content[1].id") { value(edited.toString()) }
+        }
+        logs(ama, "?actorId=${kofi.id}&resourceType=EXPENSE").andExpect {
+            jsonPath("$.content.length()") { value(1) }
+            jsonPath("$.content[0].id") { value(edited.toString()) }
+        }
+        logs(ama, "?actorId=${outsider.id}").andExpect { jsonPath("$.page.totalElements") { value(0) } }
+        logs(ama, "?actorId=nope").andExpect { status { isBadRequest() } }
+    }
+
+    @Test
     fun `members who are not admins, and people outside the group, are refused`() {
         entry(group, ama, "GROUP_UPDATED", "GROUP", minutesAgo = 1)
 

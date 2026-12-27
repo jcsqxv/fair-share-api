@@ -25,6 +25,7 @@ import com.devspace.fairshareapi.notifications.domain.ResourceType
 import com.devspace.fairshareapi.notifications.service.NotificationService
 import com.devspace.fairshareapi.notifications.service.NotificationTexts
 import com.devspace.fairshareapi.shared.PageableSanitizer
+import com.devspace.fairshareapi.shared.SearchPattern
 import com.devspace.fairshareapi.shared.exception.BusinessRuleException
 import com.devspace.fairshareapi.shared.exception.ExpenseNotFoundException
 import com.devspace.fairshareapi.shared.exception.UnauthorizedException
@@ -634,6 +635,7 @@ class ExpenseService(
                 fromDate = filter.fromDate,
                 toDate = filter.toDate,
                 includeDeleted = filter.includeDeleted,
+                pattern = SearchPattern.containing(filter.q),
                 pageable = sanitizedPageable,
             )
 
