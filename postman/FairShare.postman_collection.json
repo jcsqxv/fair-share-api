@@ -2244,7 +2244,7 @@
               ],
               "query": []
             },
-            "description": "The group's active members with their role (`ADMIN` or `MEMBER`), for any active member.\n\n**Errors:** `403 ACCESS_DENIED` for non-members.\n\nErrors share one shape: `{\"error\": {\"code\", \"message\", \"details\"}}`. Every call can also answer\n`401 UNAUTHORIZED` (no valid token) and `429 RATE_LIMITED` (wait for the `Retry-After` seconds)."
+            "description": "Everyone who was ever in the group with their role (`ADMIN` or `MEMBER`), for any active member: active\nmembers first, then by the date they joined. People who left or were removed are included so that old\nexpenses can show their names. For the current members only, keep those whose `status` is `ACTIVE`.\n\n- `ACTIVE`: in the group now.\n- `LEFT`: left the group, or deleted their account.\n- `REMOVED`: removed by an admin, and needs an admin's approval to come back.\n- `INVITED`: not used at present.\n\n**Errors:** `403 ACCESS_DENIED` for non-members.\n\nErrors share one shape: `{\"error\": {\"code\", \"message\", \"details\"}}`. Every call can also answer\n`401 UNAUTHORIZED` (no valid token) and `429 RATE_LIMITED` (wait for the `Retry-After` seconds)."
           },
           "response": [
             {
