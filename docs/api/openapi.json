@@ -507,10 +507,10 @@
             "type" : "integer"
           },
           "yourShareCurrency" : {
-            "type" : "string"
+            "type" : [ "string", "null" ]
           }
         },
-        "required" : [ "createdAt", "createdBy", "deleted", "expenseDate", "groupAmount", "groupCurrency", "groupId", "id", "originalAmount", "originalCurrency", "payers", "splitType", "title", "updatedAt", "yourGroupShare", "yourShare", "yourShareCurrency" ],
+        "required" : [ "createdAt", "createdBy", "deleted", "expenseDate", "groupAmount", "groupCurrency", "groupId", "id", "originalAmount", "originalCurrency", "payers", "splitType", "title", "updatedAt", "yourGroupShare", "yourShare" ],
         "type" : "object"
       },
       "GroupDetailDTO" : {

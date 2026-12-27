@@ -209,7 +209,8 @@ private fun ExpenseSplit.targetAmount(): Long = (this.amount.toBigDecimal() * th
 
 /**
  * An expense in the list. [yourGroupShare] is the caller's share in the group's currency, and [yourShare] the
- * same share in their own ([yourShareCurrency]). Both are 0 when they aren't part of the expense.
+ * same share in their own ([yourShareCurrency]). When they aren't part of the expense both are 0 and
+ * the currency is null; a very small expense can also give someone in it a share of 0.
  */
 data class ExpenseSummaryDTO(
     val id: UUID,
@@ -230,7 +231,7 @@ data class ExpenseSummaryDTO(
     val yourGroupShare: Long,
     @field:Schema(description = MINOR_UNITS)
     val yourShare: Long,
-    val yourShareCurrency: String,
+    val yourShareCurrency: String?,
     val receiptUrl: String?,
     val createdBy: UUID,
     val createdAt: Instant,
@@ -244,12 +245,8 @@ fun Expense.toSummaryDTO(
     payers: List<ExpensePayer>,
     split: ExpenseSplit?,
     imageUrls: ImageUrls,
-): ExpenseSummaryDTO {
-    val shareAmount = split?.targetAmount() ?: 0L
-
-    val shareCurrency = split?.targetCurrency ?: ""
-
-    return ExpenseSummaryDTO(
+): ExpenseSummaryDTO =
+    ExpenseSummaryDTO(
         id = this.id,
         groupId = this.group.id,
         payers = payers.map { it.toDTO(imageUrls) },
@@ -263,8 +260,8 @@ fun Expense.toSummaryDTO(
         splitType = this.splitType,
         notes = this.notes,
         yourGroupShare = split?.amount ?: 0L,
-        yourShare = shareAmount,
-        yourShareCurrency = shareCurrency,
+        yourShare = split?.targetAmount() ?: 0L,
+        yourShareCurrency = split?.targetCurrency,
         receiptUrl = imageUrls.presigned(this.receiptKey),
         createdBy = this.createdBy.id,
         createdAt = this.createdAt,
@@ -272,4 +269,3 @@ fun Expense.toSummaryDTO(
         deleted = this.deletedAt != null,
         recurringExpenseId = this.recurringExpenseId,
     )
-}

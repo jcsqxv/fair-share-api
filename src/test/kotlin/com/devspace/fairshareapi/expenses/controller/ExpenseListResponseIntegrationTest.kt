@@ -66,13 +66,14 @@ class ExpenseListResponseIntegrationTest : ApiSecurityTestBase() {
     }
 
     @Test
-    fun `someone who isn't part of an expense has no share`() {
+    fun `someone who isn't part of an expense has no share and no share currency`() {
         saveExpense(group, createdBy = ama, ama to 500L)
 
         listExpenses(kofi, group).andExpect {
             status { isOk() }
             jsonPath("$.content[0].yourGroupShare") { value(0) }
             jsonPath("$.content[0].yourShare") { value(0) }
+            jsonPath("$.content[0]", hasEntry(equalTo("yourShareCurrency"), nullValue()))
         }
     }
 
