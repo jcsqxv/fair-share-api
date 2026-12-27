@@ -230,7 +230,7 @@ class ExpenseService(
                 participants.indices.associate { participants[it].id to (originalShares[it] to converted.shares[it]) }
 
         expense.title = request.title.trim()
-        expense.category = request.category?.trim()
+        expense.category = request.category?.trim()?.ifEmpty { null }
         expense.notes = request.notes?.trim()
         expense.amount = converted.total
         expense.splitType = request.splitType
@@ -380,7 +380,7 @@ class ExpenseService(
                 title = request.title.trim(),
                 amount = groupAmount,
                 splitType = request.splitType,
-                category = request.category?.trim(),
+                category = request.category?.trim()?.ifEmpty { null },
                 expenseDate = request.expenseDate,
                 notes = request.notes?.trim(),
                 createdBy = createdBy,
@@ -629,7 +629,7 @@ class ExpenseService(
         val expensesPage =
             expenseRepository.findExpenses(
                 groupId = groupId,
-                category = filter.category?.ifBlank { null },
+                category = filter.category?.trim()?.ifEmpty { null },
                 payerId = filter.payerId,
                 fromDate = filter.fromDate,
                 toDate = filter.toDate,
@@ -662,6 +662,15 @@ class ExpenseService(
             }
 
         return PageImpl(dtos, sanitizedPageable, expensesPage.totalElements)
+    }
+
+    /** The categories the group's expenses use, each listed once whatever its case. */
+    @Transactional(readOnly = true)
+    fun getCategories(groupId: UUID): List<String> {
+        if (!groupService.isActiveMember(groupId, userService.getAuthenticatedUserId())) {
+            throw UnauthorizedException("You do not have access to view this group.")
+        }
+        return expenseRepository.findCategories(groupId)
     }
 
     // Every field the expenses list can be sorted by. Anything else is a 400; payerId has no single

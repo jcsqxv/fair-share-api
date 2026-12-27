@@ -25,6 +25,7 @@ import java.time.LocalDate
 import java.util.UUID
 
 data class ExpenseFilterRequest(
+    /** Matches in any case. */
     val category: String? = null,
     /** Expenses this person paid any part of. */
     val payerId: UUID? = null,

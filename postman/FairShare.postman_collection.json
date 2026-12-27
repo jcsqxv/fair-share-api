@@ -2904,7 +2904,7 @@
                 }
               ]
             },
-            "description": "The group's expenses, newest `expenseDate` first, each with the caller's share, who added it (`createdBy`) and the recurring expense it came from (`recurringExpenseId`, null for one added by hand). Paged with `page` (from 0) and `size` (default 20, at most 100). The answer is `{content, page}`.\n\n`yourGroupShare` is the share in the group's currency, and `yourShare` is the same share in the caller's own\n(`yourShareCurrency`). For an expense they aren't part of, both are 0 and `yourShareCurrency` is null. Check for the\nnull: someone who is part of a very small expense can also have a share of 0.\n\nFilters: `category`, `payerId`, `fromDate`, `toDate` (`YYYY-MM-DD`), and `includeDeleted=true` to see\ndeleted ones. `sort` takes `expenseDate`, `amount`, `groupAmount`, `title`, `category`, `createdAt` or\n`updatedAt`, with `,asc` or `,desc`; anything else is `400 INVALID_SORT`.\n\n**Errors:** `403 ACCESS_DENIED` for non-members.\n\nErrors share one shape: `{\"error\": {\"code\", \"message\", \"details\"}}`. Every call can also answer\n`401 UNAUTHORIZED` (no valid token) and `429 RATE_LIMITED` (wait for the `Retry-After` seconds)."
+            "description": "The group's expenses, newest `expenseDate` first, each with the caller's share, who added it (`createdBy`) and the recurring expense it came from (`recurringExpenseId`, null for one added by hand). Paged with `page` (from 0) and `size` (default 20, at most 100). The answer is `{content, page}`.\n\n`yourGroupShare` is the share in the group's currency, and `yourShare` is the same share in the caller's own\n(`yourShareCurrency`). For an expense they aren't part of, both are 0 and `yourShareCurrency` is null. Check for the\nnull: someone who is part of a very small expense can also have a share of 0.\n\nFilters: `category`, `payerId`, `fromDate`, `toDate` (`YYYY-MM-DD`), and `includeDeleted=true` to see\ndeleted ones. `sort` takes `expenseDate`, `amount`, `groupAmount`, `title`, `category`, `createdAt` or\n`updatedAt`, with `,asc` or `,desc`; anything else is `400 INVALID_SORT`. `category` matches in any case.\n\n**Errors:** `403 ACCESS_DENIED` for non-members.\n\nErrors share one shape: `{\"error\": {\"code\", \"message\", \"details\"}}`. Every call can also answer\n`401 UNAUTHORIZED` (no valid token) and `429 RATE_LIMITED` (wait for the `Retry-After` seconds)."
           },
           "response": [
             {
@@ -2976,6 +2976,75 @@
                 }
               ],
               "body": "{\n  \"content\": [\n    {\n      \"id\": \"01a2acbb-67b3-730c-b742-e0faa95bec29\",\n      \"groupId\": \"01a2acbb-65cd-74b5-b8e3-df3f01b35d50\",\n      \"payers\": [\n        {\n          \"userId\": \"01a2acbb-2780-7297-b506-e034e8bb4bfd\",\n          \"displayName\": \"Sam User\",\n          \"originalAmount\": 1500,\n          \"groupAmount\": 17887,\n          \"proofUrl\": null\n        }\n      ],\n      \"title\": \"Streaming\",\n      \"category\": null,\n      \"expenseDate\": \"2026-12-25\",\n      \"originalAmount\": 1500,\n      \"originalCurrency\": \"USD\",\n      \"groupAmount\": 17887,\n      \"groupCurrency\": \"GHS\",\n      \"splitType\": \"EQUAL\",\n      \"notes\": null,\n      \"yourGroupShare\": 0,\n      \"yourShare\": 0,\n      \"yourShareCurrency\": null,\n      \"receiptUrl\": null,\n      \"createdBy\": {\n        \"id\": \"01a2acbb-2780-7297-b506-e034e8bb4bfd\",\n        \"displayName\": \"Sam User\",\n        \"avatarUrl\": null\n      },\n      \"createdAt\": \"2026-12-25T10:24:52.659233Z\",\n      \"updatedAt\": \"2026-12-25T10:24:52.659233Z\",\n      \"deleted\": false,\n      \"recurringExpenseId\": null\n    },\n    {\n      \"id\": \"01a2acbb-679a-707a-b299-ee9d7eca30d5\",\n      \"groupId\": \"01a2acbb-65cd-74b5-b8e3-df3f01b35d50\",\n      \"payers\": [\n        {\n          \"userId\": \"01a2acbb-2730-75c1-8076-2f77e4c35df4\",\n          \"displayName\": \"Alex User\",\n          \"originalAmount\": 8000,\n          \"groupAmount\": 8000,\n          \"proofUrl\": null\n        },\n        {\n          \"userId\": \"01a2acbb-2780-7297-b506-e034e8bb4bfd\",\n          \"displayName\": \"Sam User\",\n          \"originalAmount\": 4000,\n          \"groupAmount\": 4000,\n          \"proofUrl\": null\n        }\n      ],\n      \"title\": \"Electricity\",\n      \"category\": \"Bills\",\n      \"expenseDate\": \"2026-12-25\",\n      \"originalAmount\": 12000,\n      \"originalCurrency\": \"GHS\",\n      \"groupAmount\": 12000,\n      \"groupCurrency\": \"GHS\",\n      \"splitType\": \"EXACT\",\n      \"notes\": null,\n      \"yourGroupShare\": 6000,\n      \"yourShare\": 6000,\n      \"yourShareCurrency\": \"GHS\",\n      \"receiptUrl\": null,\n      \"createdBy\": {\n        \"id\": \"01a2acbb-2730-75c1-8076-2f77e4c35df4\",\n        \"displayName\": \"Alex User\",\n        \"avatarUrl\": null\n      },\n      \"createdAt\": \"2026-12-25T10:24:52.634164Z\",\n      \"updatedAt\": \"2026-12-25T10:24:52.634164Z\",\n      \"deleted\": false,\n      \"recurringExpenseId\": null\n    },\n    {\n      \"id\": \"01a2acbb-676d-704e-90aa-1e9bc897c9fb\",\n      \"groupId\": \"01a2acbb-65cd-74b5-b8e3-df3f01b35d50\",\n      \"payers\": [\n        {\n          \"userId\": \"01a2acbb-268c-73e1-8bac-b042805cbf21\",\n          \"displayName\": \"Dev User\",\n          \"originalAmount\": 30000,\n          \"groupAmount\": 30000,\n          \"proofUrl\": null\n        }\n      ],\n      \"title\": \"Groceries\",\n      \"category\": \"Food\",\n      \"expenseDate\": \"2026-12-25\",\n      \"originalAmount\": 30000,\n      \"originalCurrency\": \"GHS\",\n      \"groupAmount\": 30000,\n      \"groupCurrency\": \"GHS\",\n      \"splitType\": \"EQUAL\",\n      \"notes\": null,\n      \"yourGroupShare\": 10000,\n      \"yourShare\": 10000,\n      \"yourShareCurrency\": \"GHS\",\n      \"receiptUrl\": null,\n      \"createdBy\": {\n        \"id\": \"01a2acbb-268c-73e1-8bac-b042805cbf21\",\n        \"displayName\": \"Dev User\",\n        \"avatarUrl\": null\n      },\n      \"createdAt\": \"2026-12-25T10:24:52.590004Z\",\n      \"updatedAt\": \"2026-12-25T10:24:52.590004Z\",\n      \"deleted\": false,\n      \"recurringExpenseId\": null\n    }\n  ],\n  \"page\": {\n    \"size\": 20,\n    \"number\": 0,\n    \"totalElements\": 3,\n    \"totalPages\": 1\n  }\n}",
+              "_postman_previewlanguage": "json"
+            }
+          ]
+        },
+        {
+          "id": "b80d076a-73bc-4417-93cb-8dc8b79b74db",
+          "name": "List categories",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"200 OK\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Each category once, in alphabetical order\", () => pm.expect(pm.response.json()).to.eql([\"Bills\", \"Food\"]));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/groups/{{groupId}}/expenses/categories",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "groups",
+                "{{groupId}}",
+                "expenses",
+                "categories"
+              ]
+            },
+            "description": "The categories the group's expenses use, to offer when adding or filtering. Each is listed once whatever\nits case, in the spelling used most often (the latest one on a tie), in alphabetical order. Deleted expenses\ndon't count. A category is free text, so a group can use one that isn't listed.\n\n**Errors:** `403 ACCESS_DENIED` for non-members.\n\nErrors share one shape: `{\"error\": {\"code\", \"message\", \"details\"}}`. Every call can also answer\n`401 UNAUTHORIZED` (no valid token) and `429 RATE_LIMITED` (wait for the `Retry-After` seconds)."
+          },
+          "response": [
+            {
+              "id": "cb18eb86-d49d-4261-a0a1-0e18f729c7b0",
+              "name": "200 OK",
+              "originalRequest": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/groups/{{groupId}}/expenses/categories",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "groups",
+                    "{{groupId}}",
+                    "expenses",
+                    "categories"
+                  ]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "[\n  \"Bills\",\n  \"Food\"\n]",
               "_postman_previewlanguage": "json"
             }
           ]

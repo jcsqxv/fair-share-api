@@ -116,6 +116,12 @@ class ExpenseController(
         @PageableDefault(size = 20, sort = ["expenseDate"], direction = Sort.Direction.DESC)
         pageable: Pageable,
     ): Page<ExpenseSummaryDTO> = expenseService.getExpenses(groupId, filter, pageable)
+
+    /** The categories the group's expenses use, each once whatever its case, in alphabetical order. */
+    @GetMapping("/categories")
+    fun getCategories(
+        @PathVariable groupId: UUID,
+    ): List<String> = expenseService.getCategories(groupId)
 }
 
 const val IDEMPOTENCY_KEY = "Idempotency-Key"
