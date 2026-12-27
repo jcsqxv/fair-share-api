@@ -93,14 +93,21 @@ class BalanceService(
     @Transactional(readOnly = true)
     fun deriveBalances(groupId: UUID): Map<UUID, Long> = deriveTotals(groupId).mapValues { it.value.balance }
 
-    /** What makes up each of [deriveBalances]' balances, for the same people, in one query. */
+    /** What makes up each of [deriveBalances]' balances, for the same people. */
     @Transactional(readOnly = true)
-    fun deriveTotals(groupId: UUID): Map<UUID, PersonTotals> =
-        jdbcTemplate
-            .query(TOTALS_SQL, mapOf("groupId" to groupId)) { rs, _ ->
-                rs.getObject("user_id", UUID::class.java) to
-                    PersonTotals(rs.getLong("paid"), rs.getLong("share"), rs.getLong("sent"), rs.getLong("received"))
-            }.toMap()
+    fun deriveTotals(groupId: UUID): Map<UUID, PersonTotals> = deriveTotals(listOf(groupId))[groupId].orEmpty()
+
+    /** Each group's totals by person, in one query whatever their number; a group with nothing to count is left out. */
+    @Transactional(readOnly = true)
+    fun deriveTotals(groupIds: Collection<UUID>): Map<UUID, Map<UUID, PersonTotals>> {
+        if (groupIds.isEmpty()) return emptyMap()
+        val totals = mutableMapOf<UUID, MutableMap<UUID, PersonTotals>>()
+        jdbcTemplate.query(TOTALS_SQL, mapOf("groupIds" to groupIds)) { rs ->
+            totals.getOrPut(rs.getObject("group_id", UUID::class.java)) { mutableMapOf() }[rs.getObject("user_id", UUID::class.java)] =
+                PersonTotals(rs.getLong("paid"), rs.getLong("share"), rs.getLong("sent"), rs.getLong("received"))
+        }
+        return totals
+    }
 
     /**
      * Who owes whom before simplification. Within each expense, those who paid less than their share owe
@@ -141,21 +148,21 @@ class BalanceService(
     private companion object {
         val TOTALS_SQL =
             """
-            SELECT user_id, SUM(paid) AS paid, SUM(share) AS share, SUM(sent) AS sent, SUM(received) AS received
+            SELECT group_id, user_id, SUM(paid) AS paid, SUM(share) AS share, SUM(sent) AS sent, SUM(received) AS received
             FROM (
-                SELECT p.user_id, p.amount AS paid, 0 AS share, 0 AS sent, 0 AS received
+                SELECT e.group_id, p.user_id, p.amount AS paid, 0 AS share, 0 AS sent, 0 AS received
                 FROM expense_payers p JOIN expenses e ON e.id = p.expense_id
-                WHERE e.group_id = :groupId AND e.deleted_at IS NULL
+                WHERE e.group_id IN (:groupIds) AND e.deleted_at IS NULL
                 UNION ALL
-                SELECT es.user_id, 0, es.amount, 0, 0
+                SELECT e.group_id, es.user_id, 0, es.amount, 0, 0
                 FROM expense_splits es JOIN expenses e ON e.id = es.expense_id
-                WHERE e.group_id = :groupId AND e.deleted_at IS NULL AND es.deleted_at IS NULL
+                WHERE e.group_id IN (:groupIds) AND e.deleted_at IS NULL AND es.deleted_at IS NULL
                 UNION ALL
-                SELECT payer_id, 0, 0, amount, 0 FROM settlements WHERE group_id = :groupId AND status = 'CONFIRMED'
+                SELECT group_id, payer_id, 0, 0, amount, 0 FROM settlements WHERE group_id IN (:groupIds) AND status = 'CONFIRMED'
                 UNION ALL
-                SELECT recipient_id, 0, 0, 0, amount FROM settlements WHERE group_id = :groupId AND status = 'CONFIRMED'
+                SELECT group_id, recipient_id, 0, 0, 0, amount FROM settlements WHERE group_id IN (:groupIds) AND status = 'CONFIRMED'
             ) movements
-            GROUP BY user_id
+            GROUP BY group_id, user_id
             """.trimIndent()
 
         val CALLER_BALANCES_SQL =

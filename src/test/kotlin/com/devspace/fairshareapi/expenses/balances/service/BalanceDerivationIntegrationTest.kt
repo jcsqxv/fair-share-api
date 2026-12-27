@@ -135,6 +135,22 @@ class BalanceDerivationIntegrationTest : ApiSecurityTestBase() {
     }
 
     @Test
+    fun `several groups' totals can be read together, each on its own`() {
+        val other = createGroup(ama, kofi)
+        val quiet = createGroup(ama, yaw)
+        addExpense(payer = ama, ama to 500, kofi to 500)
+        addSettlement(from = kofi, to = ama, amount = 200, status = "CONFIRMED")
+        jdbcTemplate.update("UPDATE expenses SET group_id = ? WHERE group_id = ?", other.id, group.id)
+
+        val totals = balanceService.deriveTotals(listOf(group.id, other.id, quiet.id))
+
+        assertThat(totals.keys).containsExactlyInAnyOrder(group.id, other.id)
+        assertThat(totals[group.id]).isEqualTo(balanceService.deriveTotals(group.id))
+        assertThat(totals[other.id]!!.mapValues { it.value.balance }).isEqualTo(mapOf(ama.id to 500L, kofi.id to -500L))
+        assertThat(balanceService.deriveTotals(emptyList())).isEmpty()
+    }
+
+    @Test
     fun `paying more than owed turns the debt around`() {
         addExpense(payer = ama, ama to 500, kofi to 500)
         addSettlement(from = kofi, to = ama, amount = 700, status = "CONFIRMED")

@@ -6,11 +6,11 @@ import com.devspace.fairshareapi.groups.domain.Group
 import com.devspace.fairshareapi.groups.domain.GroupMember
 import com.devspace.fairshareapi.groups.domain.MemberRole
 import com.devspace.fairshareapi.groups.domain.MemberStatus
+import com.devspace.fairshareapi.shared.countQueries
 import com.devspace.fairshareapi.shared.security.ApiSecurityTestBase
 import com.jayway.jsonpath.JsonPath
 import jakarta.persistence.EntityManagerFactory
 import org.assertj.core.api.Assertions.assertThat
-import org.hibernate.SessionFactory
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -380,17 +380,7 @@ class BalanceEndpointIntegrationTest : ApiSecurityTestBase() {
             "balance" to balance,
         )
 
-    private fun queriesForTotals(of: Group): Long {
-        val statistics = entityManagerFactory.unwrap(SessionFactory::class.java).statistics
-        statistics.isStatisticsEnabled = true
-        statistics.clear()
-        try {
-            totals(ama, of).andExpect { status { isOk() } }
-            return statistics.prepareStatementCount
-        } finally {
-            statistics.isStatisticsEnabled = false
-        }
-    }
+    private fun queriesForTotals(of: Group): Long = entityManagerFactory.countQueries { totals(ama, of).andExpect { status { isOk() } } }
 
     private fun summary(caller: TestUser): ResultActionsDsl =
         mockMvc.get("/api/v1/groups/${group.id}/balances") { header("Authorization", caller.bearer) }

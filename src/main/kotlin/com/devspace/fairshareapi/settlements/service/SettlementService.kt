@@ -379,20 +379,18 @@ class SettlementService(
         return settlement.id
     }
 
-    /**
-     * The smaller of what the payer owes the group and what the recipient is owed, both net, less what is
-     * already pending: the payer's outgoing settlements and the recipient's incoming ones. Net, not
-     * pairwise, so any payment in the simplified plan fits, even between two people with no direct debt.
-     */
     private fun maximumSettlement(
         groupId: UUID,
         payerId: UUID,
         recipientId: UUID,
     ): Long {
         val balances = balanceService.deriveBalances(groupId)
-        val payerOwes = maxOf(-(balances[payerId] ?: 0L), 0L) - settlementRepository.sumPendingPaidBy(groupId, payerId)
-        val recipientIsOwed = maxOf(balances[recipientId] ?: 0L, 0L) - settlementRepository.sumPendingReceivedBy(groupId, recipientId)
-        return maxOf(minOf(payerOwes, recipientIsOwed), 0L)
+        return SettlementLimit.of(
+            payerBalance = balances[payerId] ?: 0L,
+            recipientBalance = balances[recipientId] ?: 0L,
+            pendingFromPayer = settlementRepository.sumPendingPaidBy(groupId, payerId),
+            pendingToRecipient = settlementRepository.sumPendingReceivedBy(groupId, recipientId),
+        )
     }
 
     // Built from the stored row, also on a replay, so the photo's link is always freshly signed

@@ -1302,6 +1302,46 @@
         "required" : [ "amount", "payerDisplayName", "payerUserId", "recipientDisplayName", "recipientUserId" ],
         "type" : "object"
       },
+      "ToDoDTO" : {
+        "properties" : {
+          "amount" : {
+            "description" : "The payment, or null for a join request. Money in the currency's minor units, as a whole number: 1050 is 10.50 GHS or USD. A currency without minor units, such as JPY, counts whole units.",
+            "format" : "int64",
+            "type" : [ "integer", "null" ]
+          },
+          "currency" : {
+            "description" : "The group's currency, or null for a join request.",
+            "type" : [ "string", "null" ]
+          },
+          "groupId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "groupName" : {
+            "type" : "string"
+          },
+          "happenedAt" : {
+            "description" : "When the payment was recorded or disputed, or when the person asked to join.",
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "person" : {
+            "$ref" : "#/components/schemas/UserSummaryDTO"
+          },
+          "resourceId" : {
+            "description" : "The settlement's id, or the join request's.",
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "type" : {
+            "description" : "`SETTLEMENT_TO_CONFIRM`: `person` says they paid the caller, who confirms or disputes it. `SETTLEMENT_DISPUTED`: `person` says the caller's payment didn't arrive, and the caller can still pay them. `JOIN_REQUEST`: `person` asks to join a group the caller is an admin of.",
+            "enum" : [ "SETTLEMENT_TO_CONFIRM", "SETTLEMENT_DISPUTED", "JOIN_REQUEST" ],
+            "type" : "string"
+          }
+        },
+        "required" : [ "groupId", "groupName", "happenedAt", "person", "resourceId", "type" ],
+        "type" : "object"
+      },
       "UnreadCountDTO" : {
         "properties" : {
           "count" : {
@@ -1938,6 +1978,78 @@
           }
         },
         "tags" : [ "account-join-request-controller" ]
+      }
+    },
+    "/api/v1/account/to-do" : {
+      "get" : {
+        "description" : "What is waiting for the caller across their active groups, newest first: payments to check, disputed payments to send again, and requests to join. At most the newest 100. Something answered is gone on the next request.",
+        "operationId" : "getToDo",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "items" : {
+                    "$ref" : "#/components/schemas/ToDoDTO"
+                  },
+                  "type" : "array"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "The request breaks a rule: `VALIDATION_ERROR` lists the fields in `details`; other codes name the rule, such as `ARCHIVED_GROUP`, `UNSETTLED_BALANCE` or `INVALID_STATE_TRANSITION`."
+          },
+          "401" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "No valid access token: `UNAUTHORIZED`."
+          },
+          "403" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "Not allowed for this person, such as a non-member or non-admin: `ACCESS_DENIED`."
+          },
+          "404" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "Not found, or not visible to this person: a `*_NOT_FOUND` code."
+          },
+          "429" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "Too many requests: `RATE_LIMITED`. The `Retry-After` header gives the seconds to wait."
+          }
+        },
+        "tags" : [ "to-do-controller" ]
       }
     },
     "/api/v1/currencies/supported" : {
