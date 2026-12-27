@@ -78,6 +78,20 @@ class ExpensePhotoIntegrationTest : S3ApiTestBase() {
     }
 
     @Test
+    fun `the list of expenses doesn't have the photos`() {
+        addPhoto(yaw, PNG)
+
+        mockMvc
+            .get("/api/v1/groups/${group.id}/expenses") { header("Authorization", esi.bearer) }
+            .andExpect {
+                jsonPath("$.content[0].id") { value(expenseId.toString()) }
+                listOf("photos", "receiptUrl", "payers[0].proofUrl").forEach {
+                    jsonPath("$.content[0].$it") { doesNotExist() }
+                }
+            }
+    }
+
+    @Test
     fun `everyone who paid can add a photo, shown oldest first with who added it`() {
         addPhoto(yaw, JPEG).andExpect {
             status { isCreated() }

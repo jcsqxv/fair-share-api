@@ -113,7 +113,6 @@ data class ExpenseDetailDTO(
     val category: String?,
     val expenseDate: LocalDate,
     val notes: String?,
-    val receiptUrl: String?,
     val createdBy: UserSummaryDTO,
     val createdAt: Instant,
     val updatedAt: Instant,
@@ -127,7 +126,6 @@ data class ExpenseDetailDTO(
 
 /**
  * What one person paid: [originalAmount] in the expense's original currency, [groupAmount] in the group's.
- * [proofUrl]: a presigned link to their optional proof of payment, made for this response.
  */
 data class ExpensePayerDTO(
     val userId: UUID,
@@ -136,16 +134,14 @@ data class ExpensePayerDTO(
     val originalAmount: Long,
     @field:Schema(description = MINOR_UNITS)
     val groupAmount: Long,
-    val proofUrl: String?,
 )
 
-fun ExpensePayer.toDTO(imageUrls: ImageUrls): ExpensePayerDTO =
+fun ExpensePayer.toDTO(): ExpensePayerDTO =
     ExpensePayerDTO(
         userId = this.user.id,
         displayName = this.user.displayName,
         originalAmount = this.originalAmount,
         groupAmount = this.amount,
-        proofUrl = imageUrls.presigned(this.proofKey),
     )
 
 /**
@@ -183,7 +179,6 @@ fun ExpensePhoto.toDTO(imageUrls: ImageUrls): ExpensePhotoDTO =
         addedAt = this.addedAt,
     )
 
-/** The photos, receipt and proofs of payment are shown as presigned links, made for this response. */
 fun Expense.toDetailDTO(
     payers: List<ExpensePayer>,
     splits: List<ExpenseSplit>,
@@ -193,7 +188,7 @@ fun Expense.toDetailDTO(
     ExpenseDetailDTO(
         id = this.id,
         groupId = this.group.id,
-        payers = payers.map { it.toDTO(imageUrls) },
+        payers = payers.map { it.toDTO() },
         title = this.title,
         originalAmount = this.originalAmount,
         originalCurrency = this.originalCurrency,
@@ -205,7 +200,6 @@ fun Expense.toDetailDTO(
         category = this.category,
         expenseDate = this.expenseDate,
         notes = this.notes,
-        receiptUrl = imageUrls.presigned(this.receiptKey),
         createdBy = UserSummaryDTO(this.createdBy, imageUrls.avatar(this.createdBy)),
         createdAt = this.createdAt,
         updatedAt = this.updatedAt,
@@ -255,7 +249,6 @@ data class ExpenseSummaryDTO(
     @field:Schema(description = MINOR_UNITS)
     val yourShare: Long,
     val yourShareCurrency: String?,
-    val receiptUrl: String?,
     val createdBy: UserSummaryDTO,
     val createdAt: Instant,
     val updatedAt: Instant,
@@ -269,12 +262,11 @@ fun Expense.toSummaryDTO(
     payers: List<ExpensePayer>,
     split: ExpenseSplit?,
     creator: UserSummaryDTO,
-    imageUrls: ImageUrls,
 ): ExpenseSummaryDTO =
     ExpenseSummaryDTO(
         id = this.id,
         groupId = this.group.id,
-        payers = payers.map { it.toDTO(imageUrls) },
+        payers = payers.map { it.toDTO() },
         title = this.title,
         category = this.category,
         expenseDate = this.expenseDate,
@@ -287,7 +279,6 @@ fun Expense.toSummaryDTO(
         yourGroupShare = split?.amount ?: 0L,
         yourShare = split?.targetAmount() ?: 0L,
         yourShareCurrency = split?.targetCurrency,
-        receiptUrl = imageUrls.presigned(this.receiptKey),
         createdBy = creator,
         createdAt = this.createdAt,
         updatedAt = this.updatedAt,

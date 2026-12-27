@@ -32,7 +32,6 @@ import com.devspace.fairshareapi.shared.exception.UnauthorizedException
 import com.devspace.fairshareapi.shared.idempotency.IdempotencyScope
 import com.devspace.fairshareapi.shared.idempotency.IdempotencyService
 import com.devspace.fairshareapi.shared.idempotency.IdempotentResult
-import com.devspace.fairshareapi.shared.storage.ImageUploads
 import com.devspace.fairshareapi.shared.storage.ImageUrls
 import com.devspace.fairshareapi.users.domain.User
 import com.devspace.fairshareapi.users.dto.UserSummaryDTO
@@ -62,7 +61,6 @@ class ExpenseService(
     private val notificationService: NotificationService,
     private val exchangeRateService: ExchangeRateService,
     private val imageUrls: ImageUrls,
-    private val imageUploads: ImageUploads,
     private val idempotencyService: IdempotencyService,
 ) {
     /**
@@ -249,11 +247,7 @@ class ExpenseService(
             } else {
                 expensePayerRepository.deleteAllByExpenseId(expenseId)
                 expenseSplitRepository.deleteAllByExpenseId(expenseId)
-                // A payer who stays keeps their proof of payment; a removed payer's file goes once this commits
-                val proofs = oldPayers.associate { it.user.id to it.proofKey }
-                val removedProofs = oldPayers.filter { old -> payers.none { it.id == old.user.id } }.mapNotNull { it.proofKey }
-                imageUploads.deleteAfterCommit(removedProofs)
-                savePayers(expense, payers, originalPaid.map { it.second }, converted.paid, proofs) to
+                savePayers(expense, payers, originalPaid.map { it.second }, converted.paid) to
                     saveSplits(expense, participants, originalShares, converted.shares)
             }
 
@@ -402,7 +396,6 @@ class ExpenseService(
         payers: List<User>,
         originalPaid: List<Long>,
         groupPaid: List<Long>,
-        proofs: Map<UUID, String?> = emptyMap(),
     ): List<ExpensePayer> =
         expensePayerRepository.saveAll(
             payers.mapIndexed { index, payer ->
@@ -411,7 +404,6 @@ class ExpenseService(
                     user = payer,
                     amount = groupPaid[index],
                     originalAmount = originalPaid[index],
-                    proofKey = proofs[payer.id],
                 )
             },
         )
@@ -660,7 +652,6 @@ class ExpenseService(
                     payers = payersByExpense[expense.id].orEmpty(),
                     split = splitMap[expense.id],
                     creator = creators.getValue(expense.createdBy.id),
-                    imageUrls = imageUrls,
                 )
             }
 

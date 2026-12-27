@@ -14,10 +14,6 @@ class InviteNotFoundException(
     message: String = "This invite link is not valid.",
 ) : EntityNotFoundException("INVITE_NOT_FOUND", message)
 
-class PayerNotFoundException(
-    userId: Any,
-) : EntityNotFoundException("PAYER_NOT_FOUND", "User with ID $userId did not pay towards this expense")
-
 class ExpenseNotFoundException(
     id: Any,
 ) : EntityNotFoundException("EXPENSE_NOT_FOUND", "Expense with ID $id not found")

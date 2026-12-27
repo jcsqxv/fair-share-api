@@ -5,8 +5,6 @@ import com.devspace.fairshareapi.expenses.dto.ExpenseDetailDTO
 import com.devspace.fairshareapi.expenses.dto.ExpenseSummaryDTO
 import com.devspace.fairshareapi.expenses.service.ExpensePhotoService
 import com.devspace.fairshareapi.expenses.service.ExpenseService
-import com.devspace.fairshareapi.expenses.service.PayerProofService
-import com.devspace.fairshareapi.expenses.service.ReceiptService
 import com.devspace.fairshareapi.shared.exception.BusinessRuleException
 import com.devspace.fairshareapi.shared.exception.GlobalExceptionHandler
 import com.devspace.fairshareapi.shared.idempotency.IdempotentResult
@@ -53,12 +51,6 @@ class ExpenseControllerTest {
 
     @MockitoBean
     lateinit var expensePhotoService: ExpensePhotoService
-
-    @MockitoBean
-    lateinit var receiptService: ReceiptService
-
-    @MockitoBean
-    lateinit var payerProofService: PayerProofService
 
     @MockitoBean
     lateinit var identitySyncService: IdentitySyncService
@@ -277,7 +269,6 @@ class ExpenseControllerTest {
             category = null,
             expenseDate = LocalDate.now(),
             notes = null,
-            receiptUrl = null,
             createdBy = UserSummaryDTO(id = UUID.randomUUID(), displayName = "Ama", avatarUrl = null),
             createdAt = Instant.now(),
             updatedAt = Instant.now(),
@@ -300,7 +291,6 @@ class ExpenseControllerTest {
             category = "Food",
             expenseDate = LocalDate.now(),
             notes = null,
-            receiptUrl = null,
             createdBy = UserSummaryDTO(id = UUID.randomUUID(), displayName = "Ama", avatarUrl = null),
             createdAt = Instant.now(),
             updatedAt = Instant.now(),

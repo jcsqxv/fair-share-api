@@ -95,8 +95,6 @@ enum class ImageKind(
 ) {
     AVATAR("avatars"),
     EXPENSE_PHOTO("expense-photos"),
-    RECEIPT("receipts"),
-    PAYMENT_PROOF("payment-proofs"),
     SETTLEMENT_PROOF("settlement-proofs"),
 }
 
