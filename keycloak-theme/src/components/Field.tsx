@@ -39,7 +39,7 @@ export function Field({ label, help, error, type, ...input }: FieldProps) {
           {control}
           <button
             type="button"
-            className="button is-small"
+            className="show"
             aria-label={shown ? 'Hide password' : 'Show password'}
             aria-controls={input.id}
             onClick={() => setShown(!shown)}

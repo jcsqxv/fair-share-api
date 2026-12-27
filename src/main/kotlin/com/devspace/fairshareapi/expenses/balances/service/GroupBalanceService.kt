@@ -1,9 +1,12 @@
 package com.devspace.fairshareapi.expenses.balances.service
 
 import com.devspace.fairshareapi.expenses.balances.dto.BalanceSummaryDTO
+import com.devspace.fairshareapi.expenses.balances.dto.BalanceTotalsDTO
 import com.devspace.fairshareapi.expenses.balances.dto.BilateralBalanceDTO
+import com.devspace.fairshareapi.expenses.balances.dto.MemberTotalsDTO
 import com.devspace.fairshareapi.expenses.balances.dto.RawBalanceDTO
 import com.devspace.fairshareapi.expenses.balances.dto.SimplifiedPaymentDTO
+import com.devspace.fairshareapi.groups.domain.MemberStatus
 import com.devspace.fairshareapi.groups.service.GroupService
 import com.devspace.fairshareapi.shared.exception.BusinessRuleException
 import com.devspace.fairshareapi.shared.exception.MemberNotFoundException
@@ -59,6 +62,33 @@ class GroupBalanceService(
         )
     }
 
+    // REPEATABLE READ: the members and their figures come from one snapshot
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
+    fun getTotals(groupId: UUID): BalanceTotalsDTO {
+        requireActiveMember(groupId)
+        val totals = balanceService.deriveTotals(groupId)
+        return BalanceTotalsDTO(
+            groupId = groupId,
+            currency = groupService.internalGetGroupCurrency(groupId),
+            members =
+                groupService.getGroupMembers(groupId).mapNotNull { member ->
+                    val figures = totals[member.userId] ?: NOTHING
+                    if (member.status != MemberStatus.ACTIVE && figures == NOTHING) return@mapNotNull null
+                    MemberTotalsDTO(
+                        userId = member.userId,
+                        displayName = member.displayName,
+                        avatarUrl = member.avatarUrl,
+                        status = member.status,
+                        paid = figures.paid,
+                        share = figures.share,
+                        sent = figures.sent,
+                        received = figures.received,
+                        balance = figures.balance,
+                    )
+                },
+        )
+    }
+
     // REPEATABLE READ: expenses and settlements are read in two queries that must see the same snapshot
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     fun getBalanceWith(
@@ -91,4 +121,8 @@ class GroupBalanceService(
 
     private fun displayNames(ids: List<UUID>): Map<UUID, String> =
         if (ids.isEmpty()) emptyMap() else userRepository.findAllById(ids.toSet()).associate { it.id to it.displayName }
+
+    private companion object {
+        val NOTHING = PersonTotals(paid = 0, share = 0, sent = 0, received = 0)
+    }
 }

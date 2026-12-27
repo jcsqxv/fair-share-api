@@ -130,15 +130,37 @@ asj sam POST $G/expenses -d "{\"title\":\"Streaming\",\"amount\":1500,\"currency
 
 The expense keeps USD 15.00 and its value in GHS at today's market rate.
 
-A receipt, then the list:
+A photo, sent twice with one key and once without, then the list:
 
 ```bash
-as dev POST $G/expenses/$EXP/receipt -F file=@receipt.png | jq .receiptUrl
+KEY=$(uuidgen)
+as dev POST $G/expenses/$EXP/photos -H "Idempotency-Key: $KEY" -F file=@receipt.png \
+  | jq '.photos[] | {url, addedBy: .addedBy.displayName, addedAt}'
+as dev POST $G/expenses/$EXP/photos -H "Idempotency-Key: $KEY" -F file=@receipt.png | jq '.photos | length'
+as dev POST $G/expenses/$EXP/photos -F file=@receipt.png | jq .error.code
 as dev GET "$G/expenses?size=5" | jq '.content[] | .title'
 ```
 
-The receipt answers with a link that works for an hour; opening it in a
-browser shows the image. The list shows the three expenses, newest first.
+The photo has a link that works for an hour; opening it in a browser shows the
+image. Sending it again with the same key still gives 1 photo. Without the key it
+is a copy, and is refused: `PHOTO_ALREADY_ADDED` (`409`). The list shows the
+three expenses, newest first.
+
+Search, then delete an expense and bring it back:
+
+```bash
+as dev GET "$G/expenses?q=ELECTR" | jq '[.content[].title]'
+as dev DELETE $G/expenses/$EXP
+as alex GET $G/expenses/$EXP | jq '{deleted, deletedAt, deletedBy: .deletedBy.displayName}'
+as alex POST $G/expenses/$EXP/restore | jq .error.code
+as dev POST $G/expenses/$EXP/restore | jq '{title, deleted, deletedBy}'
+```
+
+- The search finds Electricity only. It looks in the title, category, notes
+  and the names of whoever paid, in any case.
+- The deleted expense can still be read, and names Dev as who deleted it.
+- Alex neither added it nor is an admin, so restoring it is refused:
+  `ACCESS_DENIED`. Dev restores it, and it counts again.
 
 ## 5. Balances
 
@@ -146,6 +168,7 @@ browser shows the image. The list shows the three expenses, newest first.
 as dev GET $G/balances | jq '{totalOwed, totalOwing,
   simplified: [.simplified[] | "\(.payerDisplayName) pays \(.recipientDisplayName) \(.amount)"]}'
 as alex GET $G/balances/$DEV | jq .
+as sam GET $G/balances/totals | jq '.members[] | {displayName, paid, share, sent, received, balance}'
 ```
 
 - Dev is owed 14000 in all (`totalOwed`), and owes nothing.
@@ -153,6 +176,8 @@ as alex GET $G/balances/$DEV | jq .
   9000.
 - Between Alex and Dev, the answer names Alex as `fromUserId` and Dev as
   `toUserId`, with a positive amount: Alex owes Dev.
+- The totals show how each balance came about, and the balances add up to 0:
+  Dev paid 30000 with a share of 16000, so 14000.
 
 Alex can't leave while owing money:
 
@@ -181,11 +206,13 @@ S1=$(as alex POST $G/settlements \
   -F "settlement={\"recipientId\":\"$DEV\",\"amount\":2000,\"note\":\"MoMo\"};type=application/json" \
   -F proof=@receipt.png | jq -r .id)
 asj alex POST $G/settlements -d "{\"recipientId\":\"$DEV\",\"amount\":100,\"proofReference\":\"X\"}" | jq .error.code
+as dev GET /account/to-do | jq '.[] | {type, groupName, person: .person.displayName, amount}'
 as alex POST $G/settlements/$S1/confirm | jq .error.code
 as dev POST $G/settlements/$S1/confirm | jq .status
 ```
 
-- The settlement is `PENDING` until Dev answers.
+- The settlement is `PENDING` until Dev answers, and is on Dev's to-do list as
+  `SETTLEMENT_TO_CONFIRM`.
 - A second one between the same two people waits for the first:
   `PENDING_SETTLEMENT` (`409`).
 - Only the recipient can confirm (`ACCESS_DENIED` for Alex), and Dev's
@@ -216,6 +243,7 @@ as alex GET /notifications/unread-count
 as alex GET "/notifications?size=50" | jq '[.content[].type]'
 as alex PATCH /notifications/read-all
 as dev GET "$G/audit-logs?size=100" | jq '[.content[].action] | unique'
+as dev GET "$G/audit-logs?q=groceries&actorId=$DEV" | jq '[.content[].action]'
 as alex GET $G/audit-logs | jq .error.code
 ```
 
@@ -223,6 +251,8 @@ as alex GET $G/audit-logs | jq .error.code
   confirmed and disputed settlements. The `read-all` call marks them read and
   says how many it changed.
 - Nobody is told about something they did themselves.
+- The search finds what Dev did to Groceries, newest first: `EXPENSE_RESTORED`,
+  `EXPENSE_DELETED`, `EXPENSE_CREATED`.
 - Only the admin can read the audit log: Alex gets `ACCESS_DENIED`.
 
 Open Mailpit at <http://localhost:8025>. Within a minute of each action

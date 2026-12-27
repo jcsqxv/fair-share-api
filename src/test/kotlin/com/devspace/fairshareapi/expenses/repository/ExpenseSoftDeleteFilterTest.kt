@@ -164,7 +164,6 @@ class ExpenseSoftDeleteFilterTest : BaseIntegrationTest() {
             category = null,
             expenseDate = LocalDate.now(),
             notes = null,
-            receiptKey = null,
             createdBy = createdBy,
             deletedAt = deletedAt,
         )

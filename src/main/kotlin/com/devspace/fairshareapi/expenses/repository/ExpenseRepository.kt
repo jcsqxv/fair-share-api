@@ -31,7 +31,7 @@ interface ExpenseRepository : JpaRepository<Expense, UUID> {
         @Param("date") date: LocalDate,
     ): Boolean
 
-    /** Who added an expense, read before the group lock to check who may change its receipt. */
+    /** Who added an expense, read before the group lock to check who may add a photo. */
     @Query("SELECT e.createdBy.id FROM Expense e WHERE e.id = :id AND e.group.id = :groupId")
     fun findCreatedById(
         @Param("id") id: UUID,
@@ -73,6 +73,7 @@ interface ExpenseRepository : JpaRepository<Expense, UUID> {
         @Param("groupId") groupId: UUID,
     ): Expense?
 
+    /** A page of the group's expenses; a null filter doesn't filter. [pattern] comes from `SearchPattern`. */
     @Query(
         value = """
             SELECT * FROM expenses e
@@ -82,6 +83,12 @@ interface ExpenseRepository : JpaRepository<Expense, UUID> {
               AND (CAST(:fromDate AS date) IS NULL OR e.expense_date >= :fromDate)
               AND (CAST(:toDate AS date) IS NULL OR e.expense_date <= :toDate)
               AND (:includeDeleted = TRUE OR e.deleted_at IS NULL)
+              AND (CAST(:pattern AS text) IS NULL
+                  OR lower(e.title) LIKE lower(:pattern)
+                  OR lower(e.category) LIKE lower(:pattern)
+                  OR lower(e.notes) LIKE lower(:pattern)
+                  OR EXISTS (SELECT 1 FROM expense_payers p JOIN users u ON u.id = p.user_id
+                             WHERE p.expense_id = e.id AND lower(u.display_name) LIKE lower(:pattern)))
         """,
         countQuery = """
             SELECT COUNT(*) FROM expenses e
@@ -91,6 +98,12 @@ interface ExpenseRepository : JpaRepository<Expense, UUID> {
               AND (CAST(:fromDate AS date) IS NULL OR e.expense_date >= :fromDate)
               AND (CAST(:toDate AS date) IS NULL OR e.expense_date <= :toDate)
               AND (:includeDeleted = TRUE OR e.deleted_at IS NULL)
+              AND (CAST(:pattern AS text) IS NULL
+                  OR lower(e.title) LIKE lower(:pattern)
+                  OR lower(e.category) LIKE lower(:pattern)
+                  OR lower(e.notes) LIKE lower(:pattern)
+                  OR EXISTS (SELECT 1 FROM expense_payers p JOIN users u ON u.id = p.user_id
+                             WHERE p.expense_id = e.id AND lower(u.display_name) LIKE lower(:pattern)))
         """,
         nativeQuery = true,
     )
@@ -101,6 +114,7 @@ interface ExpenseRepository : JpaRepository<Expense, UUID> {
         @Param("fromDate") fromDate: LocalDate?,
         @Param("toDate") toDate: LocalDate?,
         @Param("includeDeleted") includeDeleted: Boolean,
+        @Param("pattern") pattern: String?,
         pageable: Pageable,
     ): Page<Expense>
 

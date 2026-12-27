@@ -1,22 +1,34 @@
 import { describe, expect, it } from 'vitest'
 
+import favicon from '../public/favicon.svg?raw'
 import css from './index.css?raw'
 
 type Theme = 'light' | 'dark'
+type Rgb = [number, number, number]
 
-function color(name: string, theme: Theme): string {
-  const value = new RegExp(`--${name}: ([^;]+);`).exec(css)?.[1] ?? ''
-  if (/^#\w{6}$/.test(value)) return value
-  const pair = /^light-dark\((#\w{6}), (#\w{6})\)$/.exec(value)
-  const found = pair?.[theme === 'light' ? 1 : 2]
-  if (!found) throw new Error(`No colour found for --${name}`)
-  return found
+const HEX = /^#(\w\w)(\w\w)(\w\w)$/
+const SEE_THROUGH = /^rgb\((\d+) (\d+) (\d+) \/ (\d+)%\)$/
+
+/** A colour as people see it: see-through ones are laid over the page. */
+function color(name: string, theme: Theme): Rgb {
+  const value = new RegExp(`--${name}:\\s*([^;]+);`).exec(css)?.[1] ?? ''
+  const pair = /^light-dark\(\s*(.+?),\s*(.+?)\s*\)$/s.exec(value)
+  const found = pair?.[theme === 'light' ? 1 : 2] ?? value
+
+  const hex = HEX.exec(found)
+  if (hex) return hex.slice(1).map((part) => parseInt(part, 16)) as Rgb
+  const parts = SEE_THROUGH.exec(found)?.slice(1).map(Number)
+  if (!parts) throw new Error(`No colour found for --${name}`)
+  const share = parts[3]! / 100
+  return color('background', theme).map(
+    (behind, i) => parts[i]! * share + behind * (1 - share),
+  ) as Rgb
 }
 
 // Relative luminance and contrast, as WCAG 2 defines them.
-function luminance(hex: string): number {
-  const [r = 0, g = 0, b = 0] = [1, 3, 5].map((start) => {
-    const channel = parseInt(hex.slice(start, start + 2), 16) / 255
+function luminance(rgb: Rgb): number {
+  const [r = 0, g = 0, b = 0] = rgb.map((value) => {
+    const channel = value / 255
     return channel <= 0.04045
       ? channel / 12.92
       : ((channel + 0.055) / 1.055) ** 2.4
@@ -24,7 +36,7 @@ function luminance(hex: string): number {
   return 0.2126 * r + 0.7152 * g + 0.0722 * b
 }
 
-function contrast(a: string, b: string): number {
+function contrast(a: Rgb, b: Rgb): number {
   const [dark = 0, light = 0] = [luminance(a), luminance(b)].sort(
     (x, y) => x - y,
   )
@@ -34,27 +46,49 @@ function contrast(a: string, b: string): number {
 describe.each<Theme>(['light', 'dark'])('%s theme', (theme) => {
   it.each([
     ['foreground', 'background'],
-    ['foreground', 'muted'],
+    ['foreground', 'quiet'],
     ['foreground', 'settled'],
+    ['foreground', 'problem'],
     ['muted-foreground', 'background'],
-    ['muted-foreground', 'muted'],
-    ['you-foreground', 'you'],
-    ['you-foreground', 'you-hover'],
-    ['you-foreground', 'you-pressed'],
-    ['ink', 'problem'],
-    ['selected-foreground', 'selected'],
+    // The main button.
+    ['background', 'foreground'],
+    ['problem-text', 'problem'],
+    ['problem-text', 'background'],
+    ['waiting-text', 'waiting'],
   ])('%s is readable on %s', (text, behind) => {
     expect(
       contrast(color(text, theme), color(behind, theme)),
     ).toBeGreaterThanOrEqual(4.5)
   })
 
-  // The line under a field needs 3:1 rather than the 4.5:1 of text.
-  it('a field shows on the page', () => {
+  // Lines and bars need 3:1 rather than the 4.5:1 of text.
+  it.each([
+    ['foreground', 'quiet'],
+    ['problem-line', 'problem'],
+    ['problem-line', 'background'],
+  ])('a %s line shows on %s', (line, behind) => {
     expect(
-      contrast(color('foreground', theme), color('muted', theme)),
+      contrast(color(line, theme), color(behind, theme)),
     ).toBeGreaterThanOrEqual(3)
   })
+})
+
+it('has no colour left from the first design', () => {
+  const components = import.meta.glob<string>('./**/*.tsx', {
+    eager: true,
+    query: '?raw',
+    import: 'default',
+  })
+  const everything = [css, favicon, ...Object.values(components)].join()
+  const old =
+    /#(5b32e6|6a45f0|4a24c9|7551f4|3a189f|5731db|ffe14d|f5d645|f6ce2b|ddbb33|e4defb|372b62|1d1238|f4f1ff|f1eefb|241a3e|5a4f78|b9aeda|130c26)/gi
+  expect(everything.match(old)).toBeNull()
+})
+
+it('uses only the weights the design has a job for', () => {
+  const weights = [...css.matchAll(/font-weight: (\d+)/g)].map(([, n]) => n)
+  // Everything else is 400, the browser's own. 900 is the name in the logo.
+  expect([...new Set(weights)].sort()).toEqual(['500', '700', '900'])
 })
 
 it('loads nothing from another address', () => {

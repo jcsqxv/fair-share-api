@@ -69,6 +69,7 @@ class ExpenseServiceTest {
                 expenseRepository,
                 expenseSplitRepository,
                 expensePayerRepository,
+                mock(),
                 groupService,
                 userService,
                 mock(),
@@ -76,7 +77,6 @@ class ExpenseServiceTest {
                 notificationService,
                 exchangeRateService,
                 ImageUrls(mock()),
-                mock(),
                 mock(),
             )
         whenever(userService.getAuthenticatedUser()).thenReturn(owner)
@@ -421,7 +421,6 @@ class ExpenseServiceTest {
         splitType = SplitType.EQUAL,
         category = null,
         notes = null,
-        receiptKey = null,
         createdBy = createdBy,
     )
 

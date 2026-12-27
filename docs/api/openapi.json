@@ -4,7 +4,7 @@
       "AuditLogDTO" : {
         "properties" : {
           "action" : {
-            "enum" : [ "EXPENSE_CREATED", "EXPENSE_UPDATED", "EXPENSE_DELETED", "RECURRING_EXPENSE_CREATED", "RECURRING_EXPENSE_UPDATED", "RECURRING_EXPENSE_PAUSED", "RECURRING_EXPENSE_RESUMED", "RECURRING_EXPENSE_ENDED", "SETTLEMENT_INITIATED", "SETTLEMENT_CONFIRMED", "SETTLEMENT_DISPUTED", "SETTLEMENT_CANCELLED", "MEMBER_JOINED", "MEMBER_LEFT", "MEMBER_REMOVED", "MEMBER_ROLE_CHANGED", "GROUP_CREATED", "GROUP_UPDATED", "GROUP_ARCHIVED", "GROUP_REACTIVATED", "INVITE_CREATED", "INVITE_DEACTIVATED", "INVITE_DELETED", "JOIN_REQUESTED", "JOIN_REQUEST_APPROVED", "JOIN_REQUEST_REJECTED", "JOIN_REQUEST_CANCELLED", "ACCOUNT_DELETED" ],
+            "enum" : [ "EXPENSE_CREATED", "EXPENSE_UPDATED", "EXPENSE_DELETED", "EXPENSE_RESTORED", "RECURRING_EXPENSE_CREATED", "RECURRING_EXPENSE_UPDATED", "RECURRING_EXPENSE_PAUSED", "RECURRING_EXPENSE_RESUMED", "RECURRING_EXPENSE_ENDED", "SETTLEMENT_INITIATED", "SETTLEMENT_CONFIRMED", "SETTLEMENT_DISPUTED", "SETTLEMENT_CANCELLED", "MEMBER_JOINED", "MEMBER_LEFT", "MEMBER_REMOVED", "MEMBER_ROLE_CHANGED", "GROUP_CREATED", "GROUP_UPDATED", "GROUP_ARCHIVED", "GROUP_REACTIVATED", "INVITE_CREATED", "INVITE_DEACTIVATED", "INVITE_DELETED", "JOIN_REQUESTED", "JOIN_REQUEST_APPROVED", "JOIN_REQUEST_REJECTED", "JOIN_REQUEST_CANCELLED", "ACCOUNT_DELETED" ],
             "type" : "string"
           },
           "actor" : {
@@ -71,6 +71,26 @@
           }
         },
         "required" : [ "currency", "groupId", "raw", "simplified", "totalOwed", "totalOwing" ],
+        "type" : "object"
+      },
+      "BalanceTotalsDTO" : {
+        "properties" : {
+          "currency" : {
+            "type" : "string"
+          },
+          "groupId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "members" : {
+            "description" : "Every active member, and anyone who left or was removed if one of their figures isn't zero. Active members come first, then by the date they joined.",
+            "items" : {
+              "$ref" : "#/components/schemas/MemberTotalsDTO"
+            },
+            "type" : "array"
+          }
+        },
+        "required" : [ "currency", "groupId", "members" ],
         "type" : "object"
       },
       "BilateralBalanceDTO" : {
@@ -203,6 +223,17 @@
           "deleted" : {
             "type" : "boolean"
           },
+          "deletedAt" : {
+            "format" : "date-time",
+            "type" : [ "string", "null" ]
+          },
+          "deletedBy" : {
+            "oneOf" : [ {
+              "$ref" : "#/components/schemas/UserSummaryDTO"
+            }, {
+              "type" : "null"
+            } ]
+          },
           "exchangeRate" : {
             "type" : "number"
           },
@@ -243,12 +274,15 @@
             },
             "type" : "array"
           },
+          "photos" : {
+            "items" : {
+              "$ref" : "#/components/schemas/ExpensePhotoDTO"
+            },
+            "type" : "array"
+          },
           "rateDate" : {
             "format" : "date",
             "type" : "string"
-          },
-          "receiptUrl" : {
-            "type" : [ "string", "null" ]
           },
           "recurringExpenseId" : {
             "format" : "uuid",
@@ -272,7 +306,7 @@
             "type" : "string"
           }
         },
-        "required" : [ "createdAt", "createdBy", "deleted", "exchangeRate", "expenseDate", "groupAmount", "groupCurrency", "groupId", "id", "originalAmount", "originalCurrency", "payers", "rateDate", "splitType", "splits", "title", "updatedAt" ],
+        "required" : [ "createdAt", "createdBy", "deleted", "exchangeRate", "expenseDate", "groupAmount", "groupCurrency", "groupId", "id", "originalAmount", "originalCurrency", "payers", "photos", "rateDate", "splitType", "splits", "title", "updatedAt" ],
         "type" : "object"
       },
       "ExpensePayerDTO" : {
@@ -289,9 +323,6 @@
             "description" : "Money in the currency's minor units, as a whole number: 1050 is 10.50 GHS or USD. A currency without minor units, such as JPY, counts whole units.",
             "format" : "int64",
             "type" : "integer"
-          },
-          "proofUrl" : {
-            "type" : [ "string", "null" ]
           },
           "userId" : {
             "format" : "uuid",
@@ -316,6 +347,26 @@
           }
         },
         "required" : [ "userId" ],
+        "type" : "object"
+      },
+      "ExpensePhotoDTO" : {
+        "properties" : {
+          "addedAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "addedBy" : {
+            "$ref" : "#/components/schemas/UserSummaryDTO"
+          },
+          "id" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "url" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "addedAt", "addedBy", "id", "url" ],
         "type" : "object"
       },
       "ExpenseRequest" : {
@@ -444,6 +495,17 @@
           "deleted" : {
             "type" : "boolean"
           },
+          "deletedAt" : {
+            "format" : "date-time",
+            "type" : [ "string", "null" ]
+          },
+          "deletedBy" : {
+            "oneOf" : [ {
+              "$ref" : "#/components/schemas/UserSummaryDTO"
+            }, {
+              "type" : "null"
+            } ]
+          },
           "expenseDate" : {
             "format" : "date",
             "type" : "string"
@@ -480,9 +542,6 @@
               "$ref" : "#/components/schemas/ExpensePayerDTO"
             },
             "type" : "array"
-          },
-          "receiptUrl" : {
-            "type" : [ "string", "null" ]
           },
           "recurringExpenseId" : {
             "format" : "uuid",
@@ -648,6 +707,9 @@
             "format" : "date-time",
             "type" : "string"
           },
+          "createdBy" : {
+            "$ref" : "#/components/schemas/UserSummaryDTO"
+          },
           "currency" : {
             "type" : "string"
           },
@@ -675,7 +737,7 @@
             "type" : "integer"
           }
         },
-        "required" : [ "activeMembers", "createdAt", "currency", "id", "lastActivityAt", "name", "status", "yourBalance" ],
+        "required" : [ "activeMembers", "createdAt", "createdBy", "currency", "id", "lastActivityAt", "name", "status", "yourBalance" ],
         "type" : "object"
       },
       "InviteDurationRequest" : {
@@ -760,6 +822,51 @@
         "required" : [ "updated" ],
         "type" : "object"
       },
+      "MemberTotalsDTO" : {
+        "properties" : {
+          "avatarUrl" : {
+            "type" : [ "string", "null" ]
+          },
+          "balance" : {
+            "description" : "Positive: they are owed this much. Negative: they owe it. Money in the currency's minor units, as a whole number: 1050 is 10.50 GHS or USD. A currency without minor units, such as JPY, counts whole units.",
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "displayName" : {
+            "type" : "string"
+          },
+          "paid" : {
+            "description" : "What they paid towards expenses. Money in the currency's minor units, as a whole number: 1050 is 10.50 GHS or USD. A currency without minor units, such as JPY, counts whole units.",
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "received" : {
+            "description" : "What others paid back to them, in confirmed settlements. Money in the currency's minor units, as a whole number: 1050 is 10.50 GHS or USD. A currency without minor units, such as JPY, counts whole units.",
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "sent" : {
+            "description" : "What they paid back to others, in confirmed settlements. Money in the currency's minor units, as a whole number: 1050 is 10.50 GHS or USD. A currency without minor units, such as JPY, counts whole units.",
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "share" : {
+            "description" : "Their part of the expenses. Money in the currency's minor units, as a whole number: 1050 is 10.50 GHS or USD. A currency without minor units, such as JPY, counts whole units.",
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "status" : {
+            "enum" : [ "ACTIVE", "INVITED", "LEFT", "REMOVED" ],
+            "type" : "string"
+          },
+          "userId" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        },
+        "required" : [ "balance", "displayName", "paid", "received", "sent", "share", "status", "userId" ],
+        "type" : "object"
+      },
       "NotificationDTO" : {
         "properties" : {
           "body" : {
@@ -796,7 +903,7 @@
             "type" : "string"
           },
           "type" : {
-            "enum" : [ "MEMBER_JOINED", "MEMBER_LEFT", "MEMBER_REMOVED", "EXPENSE_ADDED", "EXPENSE_EDITED", "EXPENSE_DELETED", "SETTLEMENT_INITIATED", "SETTLEMENT_CONFIRMED", "SETTLEMENT_DISPUTED", "SETTLEMENT_CANCELLED", "BALANCE_REMINDER", "GROUP_ARCHIVED", "GROUP_REACTIVATED", "RECURRING_EXPENSE_PAUSED", "JOIN_REQUESTED", "JOIN_APPROVED", "JOIN_REJECTED" ],
+            "enum" : [ "MEMBER_JOINED", "MEMBER_LEFT", "MEMBER_REMOVED", "EXPENSE_ADDED", "EXPENSE_EDITED", "EXPENSE_DELETED", "EXPENSE_RESTORED", "SETTLEMENT_INITIATED", "SETTLEMENT_CONFIRMED", "SETTLEMENT_DISPUTED", "SETTLEMENT_CANCELLED", "BALANCE_REMINDER", "GROUP_ARCHIVED", "GROUP_REACTIVATED", "RECURRING_EXPENSE_PAUSED", "JOIN_REQUESTED", "JOIN_APPROVED", "JOIN_REJECTED" ],
             "type" : "string"
           }
         },
@@ -1232,6 +1339,46 @@
           }
         },
         "required" : [ "amount", "payerDisplayName", "payerUserId", "recipientDisplayName", "recipientUserId" ],
+        "type" : "object"
+      },
+      "ToDoDTO" : {
+        "properties" : {
+          "amount" : {
+            "description" : "The payment, or null for a join request. Money in the currency's minor units, as a whole number: 1050 is 10.50 GHS or USD. A currency without minor units, such as JPY, counts whole units.",
+            "format" : "int64",
+            "type" : [ "integer", "null" ]
+          },
+          "currency" : {
+            "description" : "The group's currency, or null for a join request.",
+            "type" : [ "string", "null" ]
+          },
+          "groupId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "groupName" : {
+            "type" : "string"
+          },
+          "happenedAt" : {
+            "description" : "When the payment was recorded or disputed, or when the person asked to join.",
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "person" : {
+            "$ref" : "#/components/schemas/UserSummaryDTO"
+          },
+          "resourceId" : {
+            "description" : "The settlement's id, or the join request's.",
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "type" : {
+            "description" : "`SETTLEMENT_TO_CONFIRM`: `person` says they paid the caller, who confirms or disputes it. `SETTLEMENT_DISPUTED`: `person` says the caller's payment didn't arrive, and the caller can still pay them. `JOIN_REQUEST`: `person` asks to join a group the caller is an admin of.",
+            "enum" : [ "SETTLEMENT_TO_CONFIRM", "SETTLEMENT_DISPUTED", "JOIN_REQUEST" ],
+            "type" : "string"
+          }
+        },
+        "required" : [ "groupId", "groupName", "happenedAt", "person", "resourceId", "type" ],
         "type" : "object"
       },
       "UnreadCountDTO" : {
@@ -1872,6 +2019,78 @@
         "tags" : [ "account-join-request-controller" ]
       }
     },
+    "/api/v1/account/to-do" : {
+      "get" : {
+        "description" : "What is waiting for the caller across their active groups, newest first: payments to check, disputed payments to send again, and requests to join. At most the newest 100. Something answered is gone on the next request.",
+        "operationId" : "getToDo",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "items" : {
+                    "$ref" : "#/components/schemas/ToDoDTO"
+                  },
+                  "type" : "array"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "The request breaks a rule: `VALIDATION_ERROR` lists the fields in `details`; other codes name the rule, such as `ARCHIVED_GROUP`, `UNSETTLED_BALANCE` or `INVALID_STATE_TRANSITION`."
+          },
+          "401" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "No valid access token: `UNAUTHORIZED`."
+          },
+          "403" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "Not allowed for this person, such as a non-member or non-admin: `ACCESS_DENIED`."
+          },
+          "404" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "Not found, or not visible to this person: a `*_NOT_FOUND` code."
+          },
+          "429" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "Too many requests: `RATE_LIMITED`. The `Retry-After` header gives the seconds to wait."
+          }
+        },
+        "tags" : [ "to-do-controller" ]
+      }
+    },
     "/api/v1/currencies/supported" : {
       "get" : {
         "operationId" : "getSupportedCurrencies",
@@ -2002,8 +2221,40 @@
     },
     "/api/v1/groups" : {
       "get" : {
+        "description" : "The caller's groups. Paged with `page` and `size` (default 20, at most 100). `sort` by `lastActivityAt` or `name`; without it, most recent activity comes first.",
         "operationId" : "getGroups",
         "parameters" : [ {
+          "description" : "Any part of the group's name, its description or the name of another active member, in any case. Empty means no search.",
+          "in" : "query",
+          "name" : "q",
+          "required" : false,
+          "schema" : {
+            "maxLength" : 100,
+            "minLength" : 0,
+            "type" : "string"
+          }
+        }, {
+          "description" : "How the caller stands in the group. Repeat it for groups that match any of the values.",
+          "in" : "query",
+          "name" : "balance",
+          "required" : false,
+          "schema" : {
+            "items" : {
+              "description" : "`OWED`: the caller is owed money. `OWING`: they owe money. `SQUARE`: neither.",
+              "enum" : [ "OWED", "OWING", "SQUARE" ],
+              "type" : "string"
+            },
+            "type" : "array"
+          }
+        }, {
+          "in" : "query",
+          "name" : "status",
+          "required" : false,
+          "schema" : {
+            "enum" : [ "ACTIVE", "ARCHIVED" ],
+            "type" : "string"
+          }
+        }, {
           "description" : "Zero-based page index (0..N)",
           "in" : "query",
           "name" : "page",
@@ -2498,6 +2749,7 @@
     },
     "/api/v1/groups/{groupId}/audit-logs" : {
       "get" : {
+        "description" : "The group's activity, for its admins. `q` looks in the name of whoever did it, and in the title of the expense it was about.",
         "operationId" : "getAuditLogs",
         "parameters" : [ {
           "in" : "path",
@@ -2513,6 +2765,25 @@
           "required" : false,
           "schema" : {
             "enum" : [ "EXPENSE", "RECURRING_EXPENSE", "SETTLEMENT", "GROUP", "MEMBER", "INVITE", "JOIN_REQUEST", "USER" ],
+            "type" : "string"
+          }
+        }, {
+          "description" : "Only what this person did.",
+          "in" : "query",
+          "name" : "actorId",
+          "required" : false,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "description" : "Any part of the text, in any case. Empty means no search.",
+          "in" : "query",
+          "name" : "q",
+          "required" : false,
+          "schema" : {
+            "maxLength" : 100,
+            "minLength" : 0,
             "type" : "string"
           }
         }, {
@@ -2631,6 +2902,84 @@
               "application/json" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/BalanceSummaryDTO"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "The request breaks a rule: `VALIDATION_ERROR` lists the fields in `details`; other codes name the rule, such as `ARCHIVED_GROUP`, `UNSETTLED_BALANCE` or `INVALID_STATE_TRANSITION`."
+          },
+          "401" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "No valid access token: `UNAUTHORIZED`."
+          },
+          "403" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "Not allowed for this person, such as a non-member or non-admin: `ACCESS_DENIED`."
+          },
+          "404" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "Not found, or not visible to this person: a `*_NOT_FOUND` code."
+          },
+          "429" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "Too many requests: `RATE_LIMITED`. The `Retry-After` header gives the seconds to wait."
+          }
+        },
+        "tags" : [ "balance-controller" ]
+      }
+    },
+    "/api/v1/groups/{groupId}/balances/totals" : {
+      "get" : {
+        "description" : "How each member's balance came about: what they paid, their share, and what was paid back. For any active member of the group.",
+        "operationId" : "getTotals",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "groupId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/BalanceTotalsDTO"
                 }
               }
             },
@@ -2823,6 +3172,16 @@
           "required" : false,
           "schema" : {
             "type" : "boolean"
+          }
+        }, {
+          "description" : "Any part of the title, the category, the notes or the name of someone who paid, in any case. Empty means no search.",
+          "in" : "query",
+          "name" : "q",
+          "required" : false,
+          "schema" : {
+            "maxLength" : 100,
+            "minLength" : 0,
+            "type" : "string"
           }
         }, {
           "description" : "Zero-based page index (0..N)",
@@ -3349,93 +3708,10 @@
         "tags" : [ "expense-controller" ]
       }
     },
-    "/api/v1/groups/{groupId}/expenses/{expenseId}/payers/{userId}/proof" : {
-      "delete" : {
-        "operationId" : "removePayerProof",
-        "parameters" : [ {
-          "in" : "path",
-          "name" : "groupId",
-          "required" : true,
-          "schema" : {
-            "format" : "uuid",
-            "type" : "string"
-          }
-        }, {
-          "in" : "path",
-          "name" : "expenseId",
-          "required" : true,
-          "schema" : {
-            "format" : "uuid",
-            "type" : "string"
-          }
-        }, {
-          "in" : "path",
-          "name" : "userId",
-          "required" : true,
-          "schema" : {
-            "format" : "uuid",
-            "type" : "string"
-          }
-        } ],
-        "responses" : {
-          "204" : {
-            "description" : "No Content"
-          },
-          "400" : {
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description" : "The request breaks a rule: `VALIDATION_ERROR` lists the fields in `details`; other codes name the rule, such as `ARCHIVED_GROUP`, `UNSETTLED_BALANCE` or `INVALID_STATE_TRANSITION`."
-          },
-          "401" : {
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description" : "No valid access token: `UNAUTHORIZED`."
-          },
-          "403" : {
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description" : "Not allowed for this person, such as a non-member or non-admin: `ACCESS_DENIED`."
-          },
-          "404" : {
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description" : "Not found, or not visible to this person: a `*_NOT_FOUND` code."
-          },
-          "429" : {
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description" : "Too many requests: `RATE_LIMITED`. The `Retry-After` header gives the seconds to wait."
-          }
-        },
-        "tags" : [ "expense-controller" ]
-      },
+    "/api/v1/groups/{groupId}/expenses/{expenseId}/photos" : {
       "post" : {
-        "operationId" : "attachPayerProof",
+        "description" : "Adds one photo: a JPEG, PNG or WebP of up to 5 MB. Only whoever added the expense, anyone who paid it or an admin. `400 PHOTO_LIMIT_REACHED` when the expense has 5 already. `409 PHOTO_ALREADY_ADDED` when the same file is on it already, unless this is a retry with the same `Idempotency-Key`.",
+        "operationId" : "addPhoto",
         "parameters" : [ {
           "in" : "path",
           "name" : "groupId",
@@ -3453,9 +3729,9 @@
             "type" : "string"
           }
         }, {
-          "in" : "path",
-          "name" : "userId",
-          "required" : true,
+          "in" : "header",
+          "name" : "Idempotency-Key",
+          "required" : false,
           "schema" : {
             "format" : "uuid",
             "type" : "string"
@@ -3478,7 +3754,7 @@
           }
         },
         "responses" : {
-          "200" : {
+          "201" : {
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -3486,7 +3762,7 @@
                 }
               }
             },
-            "description" : "OK"
+            "description" : "Created"
           },
           "400" : {
             "content" : {
@@ -3542,9 +3818,9 @@
         "tags" : [ "expense-controller" ]
       }
     },
-    "/api/v1/groups/{groupId}/expenses/{expenseId}/receipt" : {
+    "/api/v1/groups/{groupId}/expenses/{expenseId}/photos/{photoId}" : {
       "delete" : {
-        "operationId" : "removeReceipt",
+        "operationId" : "removePhoto",
         "parameters" : [ {
           "in" : "path",
           "name" : "groupId",
@@ -3556,6 +3832,14 @@
         }, {
           "in" : "path",
           "name" : "expenseId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "in" : "path",
+          "name" : "photoId",
           "required" : true,
           "schema" : {
             "format" : "uuid",
@@ -3618,9 +3902,12 @@
           }
         },
         "tags" : [ "expense-controller" ]
-      },
+      }
+    },
+    "/api/v1/groups/{groupId}/expenses/{expenseId}/restore" : {
       "post" : {
-        "operationId" : "attachReceipt",
+        "description" : "Brings a deleted expense back as it was, with the exchange rate it had. Allowed to whoever may delete it. One that isn't deleted is answered as it is. `400 FORMER_MEMBER_BALANCE` when someone who has left the group would have a balance again; the message has their names.",
+        "operationId" : "restoreExpense",
         "parameters" : [ {
           "in" : "path",
           "name" : "groupId",
@@ -3638,22 +3925,6 @@
             "type" : "string"
           }
         } ],
-        "requestBody" : {
-          "content" : {
-            "multipart/form-data" : {
-              "schema" : {
-                "properties" : {
-                  "file" : {
-                    "format" : "binary",
-                    "type" : "string"
-                  }
-                },
-                "required" : [ "file" ],
-                "type" : "object"
-              }
-            }
-          }
-        },
         "responses" : {
           "200" : {
             "content" : {
@@ -5280,6 +5551,16 @@
             "type" : "string"
           }
         }, {
+          "description" : "Any part of the payer's or recipient's name, the note or the payment reference, in any case. Empty means no search.",
+          "in" : "query",
+          "name" : "q",
+          "required" : false,
+          "schema" : {
+            "maxLength" : 100,
+            "minLength" : 0,
+            "type" : "string"
+          }
+        }, {
           "description" : "Zero-based page index (0..N)",
           "in" : "query",
           "name" : "page",
@@ -5913,6 +6194,7 @@
     },
     "/api/v1/notifications" : {
       "get" : {
+        "description" : "The caller's notifications, newest first. `q` looks in the title and the body.",
         "operationId" : "getNotifications",
         "parameters" : [ {
           "in" : "query",
@@ -5927,6 +6209,16 @@
           "required" : false,
           "schema" : {
             "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "description" : "Any part of the text, in any case. Empty means no search.",
+          "in" : "query",
+          "name" : "q",
+          "required" : false,
+          "schema" : {
+            "maxLength" : 100,
+            "minLength" : 0,
             "type" : "string"
           }
         }, {

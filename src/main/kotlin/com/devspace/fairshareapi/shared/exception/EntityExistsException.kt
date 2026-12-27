@@ -30,6 +30,8 @@ class PendingInvitationException(
     email: String,
 ) : EntityExistsException("PENDING_INVITATION", "Pending invitation for $email to group $groupId already exists")
 
+class PhotoAlreadyAddedException : EntityExistsException("PHOTO_ALREADY_ADDED", "This photo is already on the expense.")
+
 class PendingSettlementException(
     recipientName: String,
 ) : EntityExistsException(

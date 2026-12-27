@@ -26,7 +26,4 @@ class ExpensePayer(
     var amount: Long,
     @Column(nullable = false)
     var originalAmount: Long,
-    // The optional proof of payment's storage key; responses show a presigned link, never the key
-    @Column(length = 255)
-    var proofKey: String? = null,
 ) : BaseEntity()

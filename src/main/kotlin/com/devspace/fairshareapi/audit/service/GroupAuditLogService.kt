@@ -5,6 +5,7 @@ import com.devspace.fairshareapi.audit.dto.AuditLogDTO
 import com.devspace.fairshareapi.audit.repository.AuditLogRepository
 import com.devspace.fairshareapi.groups.service.GroupService
 import com.devspace.fairshareapi.shared.PageableSanitizer
+import com.devspace.fairshareapi.shared.SearchPattern
 import com.devspace.fairshareapi.shared.storage.ImageUrls
 import com.devspace.fairshareapi.users.dto.UserSummaryDTO
 import com.devspace.fairshareapi.users.repository.UserRepository
@@ -32,6 +33,8 @@ class GroupAuditLogService(
     fun getAuditLogs(
         groupId: UUID,
         resourceType: AuditResourceType?,
+        actorId: UUID?,
+        q: String?,
         pageable: Pageable,
     ): Page<AuditLogDTO> {
         val userId = userService.getAuthenticatedUserId()
@@ -39,12 +42,7 @@ class GroupAuditLogService(
 
         val page =
             PageableSanitizer.sanitize(pageable, allowedSorts = SORTABLE, maxPageSize = MAX_PAGE_SIZE, tiebreakerColumn = "id")
-        val entries =
-            if (resourceType == null) {
-                auditLogRepository.findAllByGroupId(groupId, page)
-            } else {
-                auditLogRepository.findAllByGroupIdAndResourceType(groupId, resourceType, page)
-            }
+        val entries = auditLogRepository.findForGroup(groupId, resourceType, actorId, SearchPattern.containing(q), page)
 
         // Every actor on the page in one query
         val actors =

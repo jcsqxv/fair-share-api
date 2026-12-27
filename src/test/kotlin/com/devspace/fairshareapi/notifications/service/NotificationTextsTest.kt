@@ -36,6 +36,8 @@ class NotificationTextsTest {
             .isEqualTo(NotificationMessage("Kofi edited Rent", "Now USD 1,300.00"))
         assertThat(shown("Kofi") { NotificationTexts.expenseDeleted(it, "Rent", 130000, "USD") })
             .isEqualTo(NotificationMessage("Kofi deleted Rent", "It was USD 1,300.00"))
+        assertThat(shown("Kofi") { NotificationTexts.expenseRestored(it, "Rent", 130000, "USD") })
+            .isEqualTo(NotificationMessage("Kofi restored Rent", "It's USD 1,300.00"))
     }
 
     @Test

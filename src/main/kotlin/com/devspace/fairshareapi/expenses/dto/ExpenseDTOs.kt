@@ -2,13 +2,16 @@ package com.devspace.fairshareapi.expenses.dto
 
 import com.devspace.fairshareapi.expenses.domain.Expense
 import com.devspace.fairshareapi.expenses.domain.ExpensePayer
+import com.devspace.fairshareapi.expenses.domain.ExpensePhoto
 import com.devspace.fairshareapi.expenses.domain.ExpenseSplit
 import com.devspace.fairshareapi.expenses.domain.SplitType
+import com.devspace.fairshareapi.shared.SearchPattern
 import com.devspace.fairshareapi.shared.openapi.MINOR_UNITS
 import com.devspace.fairshareapi.shared.storage.ImageUrls
 import com.devspace.fairshareapi.shared.validation.NoControlCharacters
 import com.devspace.fairshareapi.shared.validation.SingleLine
 import com.devspace.fairshareapi.users.dto.UserSummaryDTO
+import io.swagger.v3.oas.annotations.Parameter
 import io.swagger.v3.oas.annotations.media.Schema
 import jakarta.validation.Valid
 import jakarta.validation.constraints.Max
@@ -34,6 +37,14 @@ data class ExpenseFilterRequest(
     @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
     val toDate: LocalDate? = null,
     val includeDeleted: Boolean = false,
+    @field:Parameter(
+        description =
+            "Any part of the title, the category, the notes or the name of someone who paid, in any case. " +
+                "Empty means no search.",
+    )
+    @field:SingleLine
+    @field:Size(max = SearchPattern.MAX_LENGTH, message = "A search can't be longer than 100 characters.")
+    val q: String? = null,
 )
 
 data class ExpenseRequest(
@@ -112,19 +123,23 @@ data class ExpenseDetailDTO(
     val category: String?,
     val expenseDate: LocalDate,
     val notes: String?,
-    val receiptUrl: String?,
     val createdBy: UserSummaryDTO,
     val createdAt: Instant,
     val updatedAt: Instant,
     val deleted: Boolean,
     val splits: List<ExpenseSplitDTO>,
+    /** Oldest first. */
+    val photos: List<ExpensePhotoDTO>,
     /** The recurring expense that created this expense; null for one added by hand. */
     val recurringExpenseId: UUID? = null,
+    /** When it was deleted; null when it isn't. */
+    val deletedAt: Instant? = null,
+    /** Who deleted it; null when it isn't deleted, and for some deleted long ago. */
+    val deletedBy: UserSummaryDTO? = null,
 )
 
 /**
  * What one person paid: [originalAmount] in the expense's original currency, [groupAmount] in the group's.
- * [proofUrl]: a presigned link to their optional proof of payment, made for this response.
  */
 data class ExpensePayerDTO(
     val userId: UUID,
@@ -133,16 +148,14 @@ data class ExpensePayerDTO(
     val originalAmount: Long,
     @field:Schema(description = MINOR_UNITS)
     val groupAmount: Long,
-    val proofUrl: String?,
 )
 
-fun ExpensePayer.toDTO(imageUrls: ImageUrls): ExpensePayerDTO =
+fun ExpensePayer.toDTO(): ExpensePayerDTO =
     ExpensePayerDTO(
         userId = this.user.id,
         displayName = this.user.displayName,
         originalAmount = this.originalAmount,
         groupAmount = this.amount,
-        proofUrl = imageUrls.presigned(this.proofKey),
     )
 
 /**
@@ -164,16 +177,32 @@ data class ExpenseSplitDTO(
     val exchangeRate: BigDecimal,
 )
 
-/** The receipt and proofs of payment are shown as presigned links, made for this response. */
+/** A photo on an expense. [url]: a presigned link, made for this response. */
+data class ExpensePhotoDTO(
+    val id: UUID,
+    val url: String,
+    val addedBy: UserSummaryDTO,
+    val addedAt: Instant,
+)
+
+fun ExpensePhoto.toDTO(imageUrls: ImageUrls): ExpensePhotoDTO =
+    ExpensePhotoDTO(
+        id = this.id,
+        url = imageUrls.presigned(this.photoKey)!!,
+        addedBy = UserSummaryDTO(this.addedBy, imageUrls.avatar(this.addedBy)),
+        addedAt = this.addedAt,
+    )
+
 fun Expense.toDetailDTO(
     payers: List<ExpensePayer>,
     splits: List<ExpenseSplit>,
+    photos: List<ExpensePhoto>,
     imageUrls: ImageUrls,
 ): ExpenseDetailDTO =
     ExpenseDetailDTO(
         id = this.id,
         groupId = this.group.id,
-        payers = payers.map { it.toDTO(imageUrls) },
+        payers = payers.map { it.toDTO() },
         title = this.title,
         originalAmount = this.originalAmount,
         originalCurrency = this.originalCurrency,
@@ -185,13 +214,15 @@ fun Expense.toDetailDTO(
         category = this.category,
         expenseDate = this.expenseDate,
         notes = this.notes,
-        receiptUrl = imageUrls.presigned(this.receiptKey),
         createdBy = UserSummaryDTO(this.createdBy, imageUrls.avatar(this.createdBy)),
         createdAt = this.createdAt,
         updatedAt = this.updatedAt,
         deleted = this.deletedAt != null,
         splits = splits.map { it.toDTO() },
+        photos = photos.map { it.toDTO(imageUrls) },
         recurringExpenseId = this.recurringExpenseId,
+        deletedAt = this.deletedAt,
+        deletedBy = this.deletedBy?.let { UserSummaryDTO(it, imageUrls.avatar(it)) },
     )
 
 fun ExpenseSplit.toDTO(): ExpenseSplitDTO =
@@ -234,26 +265,29 @@ data class ExpenseSummaryDTO(
     @field:Schema(description = MINOR_UNITS)
     val yourShare: Long,
     val yourShareCurrency: String?,
-    val receiptUrl: String?,
     val createdBy: UserSummaryDTO,
     val createdAt: Instant,
     val updatedAt: Instant,
     val deleted: Boolean,
     /** The recurring expense that created this expense; null for one added by hand. */
     val recurringExpenseId: UUID?,
+    /** When it was deleted; null when it isn't. */
+    val deletedAt: Instant?,
+    /** Who deleted it; null when it isn't deleted, and for some deleted long ago. */
+    val deletedBy: UserSummaryDTO?,
 )
 
-/** [creator] is passed in, as reading it from each expense would add a query for every person on the page. */
+/** [creator] and [deleter] are passed in, as reading them from each expense would add a query for every person on the page. */
 fun Expense.toSummaryDTO(
     payers: List<ExpensePayer>,
     split: ExpenseSplit?,
     creator: UserSummaryDTO,
-    imageUrls: ImageUrls,
+    deleter: UserSummaryDTO?,
 ): ExpenseSummaryDTO =
     ExpenseSummaryDTO(
         id = this.id,
         groupId = this.group.id,
-        payers = payers.map { it.toDTO(imageUrls) },
+        payers = payers.map { it.toDTO() },
         title = this.title,
         category = this.category,
         expenseDate = this.expenseDate,
@@ -266,10 +300,11 @@ fun Expense.toSummaryDTO(
         yourGroupShare = split?.amount ?: 0L,
         yourShare = split?.targetAmount() ?: 0L,
         yourShareCurrency = split?.targetCurrency,
-        receiptUrl = imageUrls.presigned(this.receiptKey),
         createdBy = creator,
         createdAt = this.createdAt,
         updatedAt = this.updatedAt,
         deleted = this.deletedAt != null,
         recurringExpenseId = this.recurringExpenseId,
+        deletedAt = this.deletedAt,
+        deletedBy = deleter,
     )

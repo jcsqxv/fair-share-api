@@ -11,6 +11,7 @@ import com.devspace.fairshareapi.notifications.dto.UnreadCountDTO
 import com.devspace.fairshareapi.notifications.dto.toDTO
 import com.devspace.fairshareapi.notifications.repository.EmailOutboxRepository
 import com.devspace.fairshareapi.notifications.repository.NotificationRepository
+import com.devspace.fairshareapi.shared.SearchPattern
 import com.devspace.fairshareapi.shared.exception.BadRequestException
 import com.devspace.fairshareapi.shared.exception.NotificationNotFoundException
 import com.devspace.fairshareapi.users.repository.UserRepository
@@ -89,11 +90,15 @@ class NotificationService(
         }
     }
 
-    /** A page of the caller's notifications, newest first, optionally only [read] or unread ones and only one group's. */
+    /**
+     * A page of the caller's notifications, newest first, optionally only [read] or unread ones, only one group's, and
+     * only those that say [q].
+     */
     @Transactional(readOnly = true)
     fun getNotifications(
         read: Boolean?,
         groupId: UUID?,
+        q: String?,
         pageable: Pageable,
     ): Page<NotificationDTO> {
         val userId = userService.getAuthenticatedUserId()
@@ -101,7 +106,8 @@ class NotificationService(
             throw BadRequestException("INVALID_SORT", "Notifications are always listed newest first, so sort is not supported.")
         }
         val page = PageRequest.of(pageable.pageNumber, minOf(pageable.pageSize, MAX_PAGE_SIZE))
-        val notifications = notificationRepository.findForUser(userId, read, groupId, page)
+        val pattern = SearchPattern.containing(q)
+        val notifications = notificationRepository.findForUser(userId, read, groupId, pattern, ACTOR, UNKNOWN_ACTOR, page)
         val names = actorNames(notifications.content)
         return notifications.map { it.toDTO(names[it.actorId]) }
     }

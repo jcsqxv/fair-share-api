@@ -44,7 +44,7 @@ export function Login({ kcContext, i18n }: LoginProps) {
             name="credentialId"
             value={auth?.selectedCredential ?? ''}
           />
-          <div className="row is-spread">
+          <div className="options">
             {realm.rememberMe && !kcContext.usernameHidden && (
               <label className="check">
                 <input
@@ -99,7 +99,7 @@ function LoginMessage({
   const sent = message.summary === msgStr('emailSentMessage')
   return (
     <Notice
-      tone={message.type === 'error' ? 'problem' : 'info'}
+      tone={message.type === 'error' ? 'problem' : sent ? 'waiting' : 'info'}
       title={sent && 'Check your email'}
     >
       <Html>{message.summary}</Html>

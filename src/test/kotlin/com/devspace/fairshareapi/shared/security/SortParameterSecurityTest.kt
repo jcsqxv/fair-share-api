@@ -56,8 +56,8 @@ class SortParameterSecurityTest : ApiSecurityTestBase() {
             "id;drop table expenses",
             "(select 1)",
             "amount desc",
-            // A storage key means nothing to sort by
-            "receiptUrl",
+            // In the detail, but nothing to sort by
+            "photos",
         ],
     )
     fun `unknown or malformed sort is rejected with 400`(sort: String) {

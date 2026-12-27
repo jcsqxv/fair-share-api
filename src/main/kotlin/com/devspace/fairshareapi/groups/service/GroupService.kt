@@ -11,7 +11,9 @@ import com.devspace.fairshareapi.groups.domain.GroupStatus
 import com.devspace.fairshareapi.groups.domain.MemberRole
 import com.devspace.fairshareapi.groups.domain.MemberStatus
 import com.devspace.fairshareapi.groups.dto.CreateGroupRequest
+import com.devspace.fairshareapi.groups.dto.GroupBalance
 import com.devspace.fairshareapi.groups.dto.GroupDetailDTO
+import com.devspace.fairshareapi.groups.dto.GroupFilterRequest
 import com.devspace.fairshareapi.groups.dto.GroupMemberDTO
 import com.devspace.fairshareapi.groups.dto.GroupSummaryDTO
 import com.devspace.fairshareapi.groups.dto.UpdateGroupRequest
@@ -19,15 +21,18 @@ import com.devspace.fairshareapi.groups.dto.UpdateMemberRoleRequest
 import com.devspace.fairshareapi.groups.dto.toDTO
 import com.devspace.fairshareapi.groups.dto.toDetailDTO
 import com.devspace.fairshareapi.groups.repository.GroupListQueries
+import com.devspace.fairshareapi.groups.repository.GroupListRow
 import com.devspace.fairshareapi.groups.repository.GroupMemberRepository
 import com.devspace.fairshareapi.groups.repository.GroupRepository
+import com.devspace.fairshareapi.groups.repository.GroupSearch
 import com.devspace.fairshareapi.notifications.domain.NotificationType
 import com.devspace.fairshareapi.notifications.domain.ResourceType
 import com.devspace.fairshareapi.notifications.service.NotificationService
 import com.devspace.fairshareapi.notifications.service.NotificationTexts
 import com.devspace.fairshareapi.settlements.repository.SettlementRepository
+import com.devspace.fairshareapi.shared.PageableSanitizer
+import com.devspace.fairshareapi.shared.SearchPattern
 import com.devspace.fairshareapi.shared.exception.AccountDeletionBlockedException
-import com.devspace.fairshareapi.shared.exception.BadRequestException
 import com.devspace.fairshareapi.shared.exception.BusinessRuleException
 import com.devspace.fairshareapi.shared.exception.DeletionBlocker
 import com.devspace.fairshareapi.shared.exception.GroupNotFoundException
@@ -37,8 +42,10 @@ import com.devspace.fairshareapi.shared.exception.UnsettledBalanceException
 import com.devspace.fairshareapi.shared.storage.ImageUrls
 import com.devspace.fairshareapi.users.service.UserService
 import org.springframework.data.domain.Page
+import org.springframework.data.domain.PageImpl
 import org.springframework.data.domain.PageRequest
 import org.springframework.data.domain.Pageable
+import org.springframework.data.domain.Sort
 import org.springframework.data.support.PageableExecutionUtils
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
@@ -91,19 +98,43 @@ class GroupService(
     }
 
     @Transactional(readOnly = true)
-    fun getGroups(pageable: Pageable): Page<GroupSummaryDTO> {
+    fun getGroups(
+        filter: GroupFilterRequest,
+        pageable: Pageable,
+    ): Page<GroupSummaryDTO> {
         val userId = userService.getAuthenticatedUserId()
-        if (pageable.sort.isSorted) {
-            throw BadRequestException("INVALID_SORT", "Groups are always listed by most recent activity, so sort is not supported.")
-        }
-        val page = PageRequest.of(pageable.pageNumber, minOf(pageable.pageSize, MAX_PAGE_SIZE))
+        val page =
+            PageableSanitizer.sanitize(
+                if (pageable.sort.isSorted) pageable else PageRequest.of(pageable.pageNumber, pageable.pageSize, MOST_RECENT_FIRST),
+                allowedSorts = GroupListQueries.SORTS,
+                maxPageSize = MAX_PAGE_SIZE,
+                tiebreakerColumn = GroupListQueries.TIEBREAKER,
+            )
+        val search = GroupSearch(userId, SearchPattern.containing(filter.q), filter.status)
+        if (!filter.balance.isNullOrEmpty()) return getGroupsByBalance(search, filter.balance.toSet(), page)
 
         // At most three queries however many groups: the page, its total (skipped when the page holds them all) and the caller's balance in each group on it
-        val rows = groupListQueries.findPage(userId, page.pageSize, page.offset)
+        val rows = groupListQueries.findPage(search, page)
         val balances = balanceService.deriveCallerBalances(userId, rows.map { it.id })
-        val content = rows.map { it.toDTO(yourBalance = balances[it.id] ?: 0L) }
-        return PageableExecutionUtils.getPage(content, page) { groupListQueries.countForUser(userId) }
+        return PageableExecutionUtils.getPage(rows.toDTOs(balances), page) { groupListQueries.count(search) }
     }
+
+    /** Balances aren't stored, so this works out the caller's in every group the search finds, then reads the page. Always three queries. */
+    private fun getGroupsByBalance(
+        search: GroupSearch,
+        wanted: Set<GroupBalance>,
+        page: Pageable,
+    ): Page<GroupSummaryDTO> {
+        val found = groupListQueries.findIds(search)
+        val balances = balanceService.deriveCallerBalances(search.userId, found)
+        val matching = found.filter { GroupBalance.of(balances[it] ?: 0L) in wanted }
+        if (matching.isEmpty()) return PageImpl(emptyList(), page, 0)
+
+        val rows = groupListQueries.findPage(search, page, among = matching)
+        return PageImpl(rows.toDTOs(balances), page, matching.size.toLong())
+    }
+
+    private fun List<GroupListRow>.toDTOs(balances: Map<UUID, Long>) = map { it.toDTO(yourBalance = balances[it.id] ?: 0L, imageUrls) }
 
     @Transactional(readOnly = true)
     fun getGroup(groupId: UUID): GroupDetailDTO {
@@ -568,5 +599,6 @@ class GroupService(
 }
 
 private const val MAX_PAGE_SIZE = 100
+private val MOST_RECENT_FIRST = Sort.by(Sort.Direction.DESC, "lastActivityAt")
 
 private val FORMER_OR_ACTIVE = listOf(MemberStatus.ACTIVE, MemberStatus.LEFT, MemberStatus.REMOVED)

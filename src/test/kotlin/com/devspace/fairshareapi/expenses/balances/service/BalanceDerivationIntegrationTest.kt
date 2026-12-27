@@ -114,6 +114,43 @@ class BalanceDerivationIntegrationTest : ApiSecurityTestBase() {
     }
 
     @Test
+    fun `each person's totals say how their balance came about`() {
+        addExpense(payer = ama, ama to 500, kofi to 500, yaw to 500)
+        addExpense(payer = kofi, ama to 200, kofi to 100)
+        addExpense(payer = yaw, ama to 900, yaw to 900, deleted = true)
+        addSettlement(from = kofi, to = ama, amount = 200, status = "CONFIRMED")
+        listOf("PENDING", "DISPUTED", "CANCELLED").forEach { addSettlement(from = yaw, to = ama, amount = 500, status = it) }
+
+        val totals = balanceService.deriveTotals(group.id)
+
+        assertThat(totals).isEqualTo(
+            mapOf(
+                ama.id to PersonTotals(paid = 1500, share = 700, sent = 0, received = 200),
+                kofi.id to PersonTotals(paid = 300, share = 600, sent = 200, received = 0),
+                yaw.id to PersonTotals(paid = 0, share = 500, sent = 0, received = 0),
+            ),
+        )
+        assertThat(totals.mapValues { it.value.balance }).isEqualTo(mapOf(ama.id to 600L, kofi.id to -100L, yaw.id to -500L))
+        assertThat(totals.mapValues { it.value.balance }).isEqualTo(balanceService.deriveBalances(group.id))
+    }
+
+    @Test
+    fun `several groups' totals can be read together, each on its own`() {
+        val other = createGroup(ama, kofi)
+        val quiet = createGroup(ama, yaw)
+        addExpense(payer = ama, ama to 500, kofi to 500)
+        addSettlement(from = kofi, to = ama, amount = 200, status = "CONFIRMED")
+        jdbcTemplate.update("UPDATE expenses SET group_id = ? WHERE group_id = ?", other.id, group.id)
+
+        val totals = balanceService.deriveTotals(listOf(group.id, other.id, quiet.id))
+
+        assertThat(totals.keys).containsExactlyInAnyOrder(group.id, other.id)
+        assertThat(totals[group.id]).isEqualTo(balanceService.deriveTotals(group.id))
+        assertThat(totals[other.id]!!.mapValues { it.value.balance }).isEqualTo(mapOf(ama.id to 500L, kofi.id to -500L))
+        assertThat(balanceService.deriveTotals(emptyList())).isEmpty()
+    }
+
+    @Test
     fun `paying more than owed turns the debt around`() {
         addExpense(payer = ama, ama to 500, kofi to 500)
         addSettlement(from = kofi, to = ama, amount = 700, status = "CONFIRMED")
