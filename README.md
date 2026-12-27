@@ -35,7 +35,7 @@
 
 - **Sign-in through Keycloak**: OIDC tokens; the local account is created or linked by verified email on the first call.
 - **Groups**: `ADMIN` and `MEMBER` roles, archive and reactivate, invite links with four expiry presets, and optional admin approval of joins.
-- **Expenses**: `EQUAL` and `EXACT` splits, one or several payers (or "everyone paid their own share"), any supported currency converted at the expense date's market rate, receipts and payer proof photos, and safe retries with `Idempotency-Key`.
+- **Expenses**: `EQUAL` and `EXACT` splits, one or several payers (or "everyone paid their own share"), any supported currency converted at the expense date's market rate, up to 5 optional photos, and safe retries with `Idempotency-Key`.
 - **Recurring expenses**: weekly or monthly; a daily job adds each one when due, and pauses it with a reason if a person in it leaves, naming them by their current name.
 - **Balances & debt simplification**: pairwise balances, each person's totals, and a payment plan of at most n − 1 payments.
 - **Settlements**: a payer records a payment with proof (a payment reference or a photo, required); the recipient confirms or disputes it, and the payer can cancel it while it's pending.
@@ -95,7 +95,7 @@ All paths start with `/api/v1`. Money is always an integer in the currency's min
 | **Account** | `GET`, `PATCH`, `DELETE /account`; `POST`, `DELETE /account/avatar`; `GET /account/join-requests`; `POST /account/join-requests/{requestId}/cancel` | Read and change the signed-in user's name, default currency and email preferences (`activityEmails`, `reminderEmails`). Upload or remove a profile picture (JPEG, PNG or WebP, up to 5 MB); without one, the sign-in provider's picture is shown. List your own requests to join groups, of every status, and withdraw one still pending. `DELETE` deletes the account (`204`), or answers `400 ACCOUNT_DELETION_BLOCKED` listing each group where money is still owed, a settlement is pending, or the person is the only admin. |
 | **Groups** | `GET`, `POST /groups`; `GET`, `PATCH /groups/{id}`; `POST /groups/{id}/archive`, `/reactivate`, `/leave`; `GET /groups/{id}/members`; `PATCH /groups/{id}/members/{userId}/role`; `DELETE /groups/{id}/members/{userId}` | Create groups, list your groups with your balance in each, rename them or turn join approval on, archive and reactivate them, change roles and remove members (admins), and leave. The member list also has the people who left or were removed, each with a `status`, so old expenses can show their names. Leaving or being removed is refused while the person has a balance (`UNSETTLED_BALANCE`) or a pending settlement (`PENDING_SETTLEMENTS`). |
 | **Invites & joining** | `GET /groups/{id}/invites`; `POST /groups/{id}/invites/activate`, `/deactivate`; `GET /invites/{code}`; `POST /groups/join`; `GET /groups/{id}/join-requests`; `POST /groups/{id}/join-requests/{requestId}/approve`, `/reject` | See [Invite links](#8-invite-links). Joining answers `200` with the group, or `202` with a pending request. |
-| **Expenses** | `GET`, `POST /groups/{id}/expenses`; `GET /groups/{id}/expenses/categories`; `GET`, `PUT`, `DELETE /groups/{id}/expenses/{expenseId}`; `POST`, `DELETE …/{expenseId}/receipt`; `POST`, `DELETE …/{expenseId}/payers/{userId}/proof` | Add, list (filter by category, payer and date), view, replace and soft-delete expenses. A category is free text; the filter matches it in any case, and `/categories` lists the ones the group uses. Each needs `payers` (amounts must add up) or `eachPaidOwnShare: true`. An expense in another currency is converted once at the market rate for its date, and both amounts are kept. The list gives the caller's share in the group's currency (`yourGroupShare`) and in their own (`yourShare`); `yourShareCurrency` is null when they aren't part of the expense. `createdBy` is the person who added it, with their name and avatar. `POST` accepts an `Idempotency-Key` header (UUID): a retry returns the first `201` with `Idempotent-Replayed: true`; the same key with another body gets `422 IDEMPOTENCY_KEY_REUSED`. Editing or deleting is refused if it would change the balance of someone who has left. Limits: 10^12 minor units per amount, notes up to 1,000 characters, dates from 5 years ago to tomorrow (UTC). |
+| **Expenses** | `GET`, `POST /groups/{id}/expenses`; `GET /groups/{id}/expenses/categories`; `GET`, `PUT`, `DELETE /groups/{id}/expenses/{expenseId}`; `POST …/{expenseId}/photos`; `DELETE …/{expenseId}/photos/{photoId}` | Add, list (filter by category, payer and date), view, replace and soft-delete expenses. A category is free text; the filter matches it in any case, and `/categories` lists the ones the group uses. Each needs `payers` (amounts must add up) or `eachPaidOwnShare: true`. An expense in another currency is converted once at the market rate for its date, and both amounts are kept. The list gives the caller's share in the group's currency (`yourGroupShare`) and in their own (`yourShare`); `yourShareCurrency` is null when they aren't part of the expense. `createdBy` is the person who added it, with their name and avatar. `POST` accepts an `Idempotency-Key` header (UUID): a retry returns the first `201` with `Idempotent-Replayed: true`; the same key with another body gets `422 IDEMPOTENCY_KEY_REUSED`. An expense can have up to 5 photos, sent one at a time as the multipart part `file`; a sixth gets `400 PHOTO_LIMIT_REACHED`. Whoever added the expense, anyone who paid it or an admin can add one, and whoever added a photo or an admin can remove it. Adding one accepts an `Idempotency-Key` too, and answers with the expense as it is now. `photos`, in the detail but not the list, says who added each and when. Editing or deleting is refused if it would change the balance of someone who has left. Limits: 10^12 minor units per amount, notes up to 1,000 characters, dates from 5 years ago to tomorrow (UTC). |
 | **Recurring expenses** | `GET`, `POST /groups/{id}/recurring-expenses`; `GET`, `PUT …/{recurringId}`; `POST …/{recurringId}/pause`, `/resume`, `/end` | `WEEKLY` (on the start date's weekday) or `MONTHLY` (day 1–28). Its creator or an admin manages it. A daily job adds each due expense as the creator, at that date's rate. |
 | **Balances** | `GET /groups/{id}/balances`; `GET /groups/{id}/balances/{userId}` | The group summary: your totals owed and owing, the raw pairwise balances, and the simplified payment plan. The second gives the balance between you and one other person: positive means you owe them. |
 | **Settlements** | `GET`, `POST /groups/{id}/settlements`; `GET …/{settlementId}`; `POST …/{settlementId}/confirm`, `/dispute`, `/cancel` | Record a payment as JSON with a `proofReference`, or as multipart with a `settlement` JSON part and a `proof` photo. Proof is required. The amount can't exceed what the payer owes or the recipient is owed (`400 SETTLEMENT_EXCEEDS_BALANCE` gives the maximum), and two people can have only one pending settlement at a time (`409 PENDING_SETTLEMENT`). The recipient confirms or disputes it (with a reason); the payer can cancel it. Only confirmed settlements change balances. The list filters by status and person. |
@@ -259,7 +259,7 @@ Entities use time-ordered **UUID v7** (`UUIDv7.kt`) primary keys, which keep Pos
 See [Security](#security) for the full list.
 
 ### 4. Storage
-`StorageService` stores images through **AWS SDK v2 (S3)** and works with LocalStack locally and in tests. The database keeps each image's storage key, never a link, under a folder chosen by the kind of image: `avatars/`, `receipts/`, `payment-proofs/` and `settlement-proofs/`. Responses carry a presigned link made fresh for each response, valid for an hour. `ImageUploads` uploads before the database transaction and deletes the old file only after the new key is saved, or the new file if the save fails.
+`StorageService` stores images through **AWS SDK v2 (S3)** and works with LocalStack locally and in tests. The database keeps each image's storage key, never a link, under a folder chosen by the kind of image: `avatars/`, `expense-photos/` and `settlement-proofs/`. Older expense photos are still under `receipts/` and `payment-proofs/`. Responses carry a presigned link made fresh for each response, valid for an hour. `ImageUploads` uploads before the database transaction and deletes the old file only after the new key is saved, or the new file if the save fails.
 
 ### 5. Input checks and SQL safety
 Paging and sorting go through `PageableSanitizer`, which caps the page size and accepts only an allow-list of sort fields per endpoint. Any other field, or a sort value holding a `%`, gets `400` with code `INVALID_SORT`. Query values are always bound as parameters.
@@ -328,7 +328,7 @@ fair-share-api/
     │   ├── kotlin/com/devspace/fairshareapi/
     │   │   ├── audit/              # Audit log, group audit endpoint, partition job
     │   │   ├── currencies/         # Supported currencies, exchange rates and cache
-    │   │   ├── expenses/           # Expenses, receipts, payer proof
+    │   │   ├── expenses/           # Expenses and their photos
     │   │   │   ├── balances/       # Balances, debt simplification, reminder job
     │   │   │   └── recurring/      # Recurring expenses and their daily job
     │   │   ├── groups/             # Groups, members, invites, join requests
@@ -346,7 +346,7 @@ fair-share-api/
 
 ## Database migrations
 
-The schema is versioned with Flyway (`src/main/resources/db/migration/`), and Hibernate only validates it. There are 34 migrations, `V1` to `V34`.
+The schema is versioned with Flyway (`src/main/resources/db/migration/`), and Hibernate only validates it. There are 36 migrations, `V1` to `V36`.
 
 <details>
 <summary>Every migration</summary>
@@ -387,6 +387,8 @@ The schema is versioned with Flyway (`src/main/resources/db/migration/`), and Hi
 | `V32` | `V32__rate_limit_buckets.sql` | Rate limit counts shared between instances |
 | `V33` | `V33__expense_replay_creator.sql` | Expense responses kept for retries name the creator |
 | `V34` | `V34__blank_expense_categories.sql` | Empty expense categories become null |
+| `V35` | `V35__expense_photos.sql` | An expense's photos, with who added each and when |
+| `V36` | `V36__move_receipts_and_proofs_to_photos.sql` | Moves receipts and payer proofs into the photos |
 
 </details>
 

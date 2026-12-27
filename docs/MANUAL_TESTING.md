@@ -130,15 +130,18 @@ asj sam POST $G/expenses -d "{\"title\":\"Streaming\",\"amount\":1500,\"currency
 
 The expense keeps USD 15.00 and its value in GHS at today's market rate.
 
-A receipt, then the list:
+A photo, sent twice with one key, then the list:
 
 ```bash
-as dev POST $G/expenses/$EXP/receipt -F file=@receipt.png | jq .receiptUrl
+KEY=$(uuidgen)
+as dev POST $G/expenses/$EXP/photos -H "Idempotency-Key: $KEY" -F file=@receipt.png \
+  | jq '.photos[] | {url, addedBy: .addedBy.displayName, addedAt}'
+as dev POST $G/expenses/$EXP/photos -H "Idempotency-Key: $KEY" -F file=@receipt.png | jq '.photos | length'
 as dev GET "$G/expenses?size=5" | jq '.content[] | .title'
 ```
 
-The receipt answers with a link that works for an hour; opening it in a
-browser shows the image. The list shows the three expenses, newest first.
+The photo has a link that works for an hour; opening it in a browser shows the
+image. Sending it again with the same key still gives 1 photo. The list shows the three expenses, newest first.
 
 ## 5. Balances
 

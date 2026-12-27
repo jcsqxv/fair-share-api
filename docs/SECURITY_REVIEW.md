@@ -270,10 +270,11 @@ limits. Local instance only; no other system was scanned.
   sits in a URL by design (RFC 8058 one-click unsubscribe).
 - **Email.** Every typed value is HTML-escaped. Links are built from IDs, not
   from typed text.
-- **Uploads.** Only the payer or an admin can change a payer's proof, and only
-  the person who added the expense, a payer or an admin its receipt. Deleted
-  expenses are filtered out at the entity level. Storage keys come from the
-  server, not the client.
+- **Uploads.** Only the person who added the expense, a payer or an admin can add
+  a photo to it, and only whoever added a photo or an admin can remove it. (The
+  review saw their predecessors, receipts and payer proofs.) Deleted expenses
+  are filtered out at the entity level. Storage keys come from the server, not
+  the client.
 - **Account deletion.** Tokens issued at or before the deletion are refused
   (`deleted_identities`, keyed by a hash of provider and subject). The account
   is anonymised and its avatar deleted after commit.
