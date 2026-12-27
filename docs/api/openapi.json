@@ -626,6 +626,7 @@
             "type" : "string"
           },
           "status" : {
+            "description" : "`ACTIVE`: in the group now. `LEFT`: left the group, or deleted their account. `REMOVED`: removed by an admin, and needs an admin's approval to come back. `INVITED`: not used at present.",
             "enum" : [ "ACTIVE", "INVITED", "LEFT", "REMOVED" ],
             "type" : "string"
           },
@@ -4291,6 +4292,7 @@
     },
     "/api/v1/groups/{groupId}/members" : {
       "get" : {
+        "description" : "Everyone who was ever in the group, for any active member: active members first, then by the date they joined. People who left or were removed are included so that old expenses can show their names. For the current members only, keep those whose `status` is `ACTIVE`.",
         "operationId" : "getGroupMembers",
         "parameters" : [ {
           "in" : "path",

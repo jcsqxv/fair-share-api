@@ -72,6 +72,11 @@ data class GroupMemberDTO(
     val displayName: String,
     val avatarUrl: String?,
     val role: MemberRole,
+    @field:Schema(
+        description =
+            "`ACTIVE`: in the group now. `LEFT`: left the group, or deleted their account. " +
+                "`REMOVED`: removed by an admin, and needs an admin's approval to come back. `INVITED`: not used at present.",
+    )
     val status: MemberStatus,
     val joinedAt: Instant,
 )

@@ -7,6 +7,7 @@ import com.devspace.fairshareapi.groups.dto.GroupSummaryDTO
 import com.devspace.fairshareapi.groups.dto.UpdateGroupRequest
 import com.devspace.fairshareapi.groups.dto.UpdateMemberRoleRequest
 import com.devspace.fairshareapi.groups.service.GroupService
+import io.swagger.v3.oas.annotations.Operation
 import jakarta.validation.Valid
 import org.springdoc.core.annotations.ParameterObject
 import org.springframework.data.domain.Page
@@ -64,6 +65,12 @@ class GroupController(
         @PathVariable groupId: UUID,
     ) = groupService.reactivateGroup(groupId)
 
+    @Operation(
+        description =
+            "Everyone who was ever in the group, for any active member: active members first, then by the date they joined. " +
+                "People who left or were removed are included so that old expenses can show their names. " +
+                "For the current members only, keep those whose `status` is `ACTIVE`.",
+    )
     @GetMapping("/{groupId}/members")
     fun getGroupMembers(
         @PathVariable groupId: UUID,
