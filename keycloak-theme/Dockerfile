@@ -3,7 +3,7 @@
 # Keycloak with FairShare's sign-in pages: the theme is built here, so nobody needs Node or Maven.
 # `docker build --target jar --output keycloak-theme/dist_keycloak keycloak-theme` saves only the theme's JAR, for another Keycloak.
 
-FROM node:24-bookworm-slim@sha256:57701ab7c5e907b8a28c043c4ae5dad66156fc2016bc05602f07d688cf2c0202 AS node
+FROM node:26-bookworm-slim@sha256:91800df00693b328158b9ed5ed77eb28d63afdba500fed37789eed57dc17e214 AS node
 
 # Keycloakify packs the theme with Maven
 FROM maven:3.10.2-eclipse-temurin-27@sha256:f290c21ed5f807f94c4d9cb4bfd7d73fa2be3b3905ee508130352935eea0e23f AS build
