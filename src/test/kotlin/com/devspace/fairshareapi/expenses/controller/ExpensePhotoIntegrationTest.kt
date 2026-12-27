@@ -155,9 +155,9 @@ class ExpensePhotoIntegrationTest : S3ApiTestBase() {
 
     @Test
     fun `a sixth photo is refused, and leaves nothing behind`() {
-        repeat(5) { addPhoto(kofi, PNG).andExpect { status { isCreated() } } }
+        repeat(5) { addPhoto(kofi, photo(it)).andExpect { status { isCreated() } } }
 
-        addPhoto(kofi, PNG).andExpect {
+        addPhoto(kofi, photo(5)).andExpect {
             status { isBadRequest() }
             jsonPath("$.error.code") { value("PHOTO_LIMIT_REACHED") }
             jsonPath("$.error.details[0].field") { value("maximum") }
@@ -166,16 +166,16 @@ class ExpensePhotoIntegrationTest : S3ApiTestBase() {
         assertThat(objectKeys()).containsExactlyInAnyOrderElementsOf(photoKeys()).hasSize(5)
 
         removePhoto(kofi, photoIds().first()).andExpect { status { isNoContent() } }
-        addPhoto(kofi, PNG).andExpect { status { isCreated() } }
+        addPhoto(kofi, photo(5)).andExpect { status { isCreated() } }
     }
 
     @Test
     fun `two uploads at once can't go past the limit`() {
-        repeat(4) { addPhoto(kofi, PNG) }
+        repeat(4) { addPhoto(kofi, photo(it)) }
 
         val statuses =
             atOnce(
-                { addPhoto(kofi, PNG) },
+                { addPhoto(kofi, photo(4)) },
                 { addPhoto(yaw, JPEG) },
             )
 
@@ -185,7 +185,7 @@ class ExpensePhotoIntegrationTest : S3ApiTestBase() {
 
     @Test
     fun `sending a photo again with the same key adds it once, even when it was the last one allowed`() {
-        repeat(4) { addPhoto(kofi, PNG) }
+        repeat(4) { addPhoto(kofi, photo(it)) }
         val key = UUID.randomUUID()
         addPhoto(kofi, JPEG, key).andExpect { status { isCreated() } }
 
@@ -226,6 +226,73 @@ class ExpensePhotoIntegrationTest : S3ApiTestBase() {
         addPhoto(kofi, PNG, key, expense = other).andExpect { status { isUnprocessableContent() } }
 
         assertThat(objectKeys()).hasSize(1)
+    }
+
+    @Test
+    fun `a file that is already on the expense is refused, whoever sends it, and leaves nothing behind`() {
+        addPhoto(kofi, PNG).andExpect { status { isCreated() } }
+
+        listOf(
+            addPhoto(kofi, PNG),
+            addPhoto(kofi, PNG, UUID.randomUUID()),
+            addPhoto(yaw, PNG),
+        ).forEach {
+            it.andExpect {
+                status { isConflict() }
+                jsonPath("$.error.code") { value("PHOTO_ALREADY_ADDED") }
+                jsonPath("$.error.message") { value("This photo is already on the expense.") }
+            }
+        }
+
+        assertThat(objectKeys()).containsExactlyElementsOf(photoKeys()).hasSize(1)
+    }
+
+    @Test
+    fun `a full expense says that a copy is already there, not that the limit is reached`() {
+        repeat(5) { addPhoto(kofi, photo(it)) }
+
+        addPhoto(kofi, photo(2)).andExpect {
+            status { isConflict() }
+            jsonPath("$.error.code") { value("PHOTO_ALREADY_ADDED") }
+        }
+    }
+
+    @Test
+    fun `the same file sent at the same moment with different keys is added once`() {
+        val statuses =
+            atOnce(
+                { addPhoto(kofi, PNG, UUID.randomUUID()) },
+                { addPhoto(yaw, PNG, UUID.randomUUID()) },
+            )
+
+        assertThat(statuses).containsExactlyInAnyOrder(201, 409)
+        assertThat(objectKeys()).containsExactlyElementsOf(photoKeys()).hasSize(1)
+    }
+
+    @Test
+    fun `the same file can go on another expense, and on the same one again once it is removed`() {
+        addPhoto(kofi, PNG)
+
+        addPhoto(kofi, PNG, expense = idOf(addExpense())).andExpect { status { isCreated() } }
+        removePhoto(kofi, photoIds().single()).andExpect { status { isNoContent() } }
+        addPhoto(kofi, PNG).andExpect { status { isCreated() } }
+    }
+
+    @Test
+    fun `a key whose photo was refused can be used for another photo`() {
+        val key = UUID.randomUUID()
+        addPhoto(kofi, PNG)
+        addPhoto(kofi, PNG, key).andExpect { status { isConflict() } }
+
+        addPhoto(kofi, JPEG, key).andExpect { status { isCreated() } }
+    }
+
+    @Test
+    fun `a photo's fingerprint is never sent`() {
+        val body = addPhoto(kofi, PNG).andReturn().response.contentAsString
+
+        assertThat(JsonPath.read<Map<String, Any>>(body, "$.photos[0]").keys)
+            .containsExactlyInAnyOrder("id", "url", "addedBy", "addedAt")
     }
 
     @Test
@@ -337,7 +404,7 @@ class ExpensePhotoIntegrationTest : S3ApiTestBase() {
         val kwame = createUser("Kwame")
         listOf(efua, kwame).forEach { addAdmin(it) }
         addPhoto(efua, PNG).andExpect { status { isCreated() } }
-        addPhoto(kwame, PNG).andExpect { status { isCreated() } }
+        addPhoto(kwame, JPEG).andExpect { status { isCreated() } }
 
         mockMvc
             .post("/api/v1/groups/${group.id}/leave") { header("Authorization", efua.bearer) }
@@ -425,6 +492,9 @@ class ExpensePhotoIntegrationTest : S3ApiTestBase() {
             jsonPath("$.photos.length()") { value(0) }
         }
     }
+
+    /** A different file for each [n]: what follows the image is read as part of the upload, but not stored. */
+    private fun photo(n: Int): ByteArray = PNG + byteArrayOf(n.toByte())
 
     private fun addPhoto(
         user: TestUser,

@@ -6,7 +6,9 @@ import org.flywaydb.core.Flyway
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertThrows
 import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.dao.DuplicateKeyException
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.transaction.support.TransactionTemplate
 import java.sql.Timestamp
@@ -14,7 +16,10 @@ import java.time.Instant
 import java.util.UUID
 import javax.sql.DataSource
 
-/** V36 adds an expense's photos, and V37 moves every receipt and payer proof into them. Runs in a schema of its own, filled as it was before. */
+/**
+ * V36 adds an expense's photos, V37 moves every receipt and payer proof into them, and V38 keeps the same file from
+ * being on an expense twice. Runs in a schema of its own, filled as it was before.
+ */
 class ExpensePhotoMigrationTest : BaseIntegrationTest() {
     @Autowired
     private lateinit var dataSource: DataSource
@@ -142,6 +147,35 @@ class ExpensePhotoMigrationTest : BaseIntegrationTest() {
                 dinner,
             ),
         ).isEqualTo("receipts/dinner.jpg")
+    }
+
+    @Test
+    fun `older photos stay, and an expense can't have the same file twice`() {
+        val dinner = expense(by = ama, receipt = "receipts/dinner.jpg", proofs = mapOf(kofi to "payment-proofs/kofi.jpg"))
+        val rent = expense(by = ama, receipt = null, proofs = mapOf(ama to null))
+        migrate("37")
+        val before = photos(dinner)
+
+        migrate("38")
+
+        // Neither older photo has a fingerprint, so they don't clash with each other
+        assertThat(photos(dinner)).containsExactlyInAnyOrderElementsOf(before).hasSize(2)
+        addPhoto(dinner, "a".repeat(64))
+        addPhoto(rent, "a".repeat(64))
+        assertThrows<DuplicateKeyException> { addPhoto(dinner, "a".repeat(64)) }
+    }
+
+    private fun addPhoto(
+        expense: UUID,
+        sha256: String,
+    ) = inSchema {
+        jdbcTemplate.update(
+            "INSERT INTO expense_photos (id, expense_id, photo_key, added_by, sha256) VALUES (?, ?, 'expense-photos/a.jpg', ?, ?)",
+            UUID.randomUUID(),
+            expense,
+            ama,
+            sha256,
+        )
     }
 
     /** An expense that each person in [proofs] paid 100 of, with their proof if they had one. */

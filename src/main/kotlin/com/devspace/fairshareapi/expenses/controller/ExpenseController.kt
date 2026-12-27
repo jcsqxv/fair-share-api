@@ -86,6 +86,12 @@ class ExpenseController(
      * Only whoever added the expense, anyone who paid it or an admin. An optional `Idempotency-Key` (a UUID) makes a
      * retry with the same photo add it only once.
      */
+    @Operation(
+        description =
+            "Adds one photo: a JPEG, PNG or WebP of up to 5 MB. Only whoever added the expense, anyone who paid it or an " +
+                "admin. `400 PHOTO_LIMIT_REACHED` when the expense has 5 already. `409 PHOTO_ALREADY_ADDED` when the same " +
+                "file is on it already, unless this is a retry with the same `Idempotency-Key`.",
+    )
     @PostMapping("/{expenseId}/photos", consumes = [MediaType.MULTIPART_FORM_DATA_VALUE])
     @ResponseStatus(HttpStatus.CREATED)
     fun addPhoto(
