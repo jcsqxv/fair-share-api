@@ -125,6 +125,11 @@
           "code" : {
             "type" : "string"
           },
+          "decimals" : {
+            "description" : "How many decimals the API counts this currency's amounts in: 2 for GHS, so 1050 is 10.50; 0 for JPY; 3 for KWD. Use this rather than a browser's or library's own figure, which can differ (HUF is 2 here).",
+            "format" : "int32",
+            "type" : "integer"
+          },
           "endDate" : {
             "format" : "date",
             "type" : "string"
@@ -133,7 +138,7 @@
             "type" : "string"
           }
         },
-        "required" : [ "code", "endDate", "name" ],
+        "required" : [ "code", "decimals", "endDate", "name" ],
         "type" : "object"
       },
       "DisputeRequest" : {

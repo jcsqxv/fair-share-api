@@ -111,6 +111,7 @@ class ExchangeRateCacheService(
                     code = it.isoCode,
                     name = it.name,
                     endDate = it.endDate,
+                    decimals = minorUnitDigits(it.isoCode),
                 )
             }
 
@@ -136,8 +137,8 @@ class ExchangeRateCacheService(
      */
     private fun ProviderCurrencyDTO.isConvertible(): Boolean {
         if (type != "currency") return false
-        val javaCurrency = runCatching { java.util.Currency.getInstance(isoCode) }.getOrNull() ?: return false
-        return javaCurrency.defaultFractionDigits >= 0
+        val digits = runCatching { minorUnitDigits(isoCode) }.getOrNull() ?: return false
+        return digits >= 0
     }
 
     // Frankfurter v2 /currencies entry. Crypto, metal and some regional entries

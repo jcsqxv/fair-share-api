@@ -97,8 +97,8 @@ class ExchangeRateServiceTest {
     fun `getSupportedCurrencies returns list from provider`() {
         val currencies =
             listOf(
-                Currency(code = "USD", name = "US Dollar", endDate = LocalDate.now()),
-                Currency(code = "GHS", name = "Ghanaian Cedi", endDate = LocalDate.now()),
+                Currency(code = "USD", name = "US Dollar", endDate = LocalDate.now(), decimals = 2),
+                Currency(code = "GHS", name = "Ghanaian Cedi", endDate = LocalDate.now(), decimals = 2),
             )
         whenever(exchangeRateCacheService.fetchSupportedCurrencies()).thenReturn(currencies)
 
@@ -121,7 +121,7 @@ class ExchangeRateServiceTest {
     fun `isCurrencySupported returns true when currency code exists`() {
         val currencies =
             listOf(
-                Currency(code = "USD", name = "US Dollar", endDate = LocalDate.now()),
+                Currency(code = "USD", name = "US Dollar", endDate = LocalDate.now(), decimals = 2),
             )
         whenever(exchangeRateCacheService.fetchSupportedCurrencies()).thenReturn(currencies)
 
@@ -134,7 +134,7 @@ class ExchangeRateServiceTest {
     fun `isCurrencySupported returns false when currency code does not exist`() {
         val currencies =
             listOf(
-                Currency(code = "USD", name = "US Dollar", endDate = LocalDate.now()),
+                Currency(code = "USD", name = "US Dollar", endDate = LocalDate.now(), decimals = 2),
             )
         whenever(exchangeRateCacheService.fetchSupportedCurrencies()).thenReturn(currencies)
 

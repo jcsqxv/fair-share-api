@@ -4,6 +4,7 @@ import ch.qos.logback.classic.Level
 import ch.qos.logback.classic.Logger
 import ch.qos.logback.classic.spi.ILoggingEvent
 import ch.qos.logback.core.read.ListAppender
+import com.devspace.fairshareapi.currencies.controller.CurrencyController
 import com.devspace.fairshareapi.shared.exception.ServiceUnavailableException
 import com.sun.net.httpserver.HttpServer
 import org.assertj.core.api.Assertions.assertThat
@@ -11,6 +12,9 @@ import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import org.slf4j.LoggerFactory
+import org.springframework.cache.support.NoOpCacheManager
+import org.springframework.test.web.servlet.get
+import org.springframework.test.web.servlet.setup.MockMvcBuilders
 import org.springframework.web.client.RestClient
 import java.io.File
 import java.math.BigDecimal
@@ -68,6 +72,25 @@ class ExchangeRateProviderContractTest {
         val codes = service.fetchSupportedCurrencies().map { it.code }
 
         assertThat(codes).containsExactlyInAnyOrder("USD", "EUR", "GHS")
+    }
+
+    @Test
+    fun `each currency says how many decimals the money code counts in, not the provider's own figure`() {
+        // The provider gives HUF no decimals; java.util.Currency, which converts the amounts, gives it 2.
+        respond("/currencies", 200, fixture("v2-currencies-decimals.json"))
+        val controller = CurrencyController(ExchangeRateService(service, NoOpCacheManager()))
+
+        MockMvcBuilders.standaloneSetup(controller).build().get("/api/v1/currencies/supported").andExpect {
+            status { isOk() }
+            jsonPath("$.length()") { value(5) }
+            jsonPath("$[?(@.code == 'GHS')].decimals") { value(2) }
+            jsonPath("$[?(@.code == 'HUF')].decimals") { value(2) }
+            jsonPath("$[?(@.code == 'IQD')].decimals") { value(3) }
+            jsonPath("$[?(@.code == 'JPY')].decimals") { value(0) }
+            jsonPath("$[?(@.code == 'KWD')].decimals") { value(3) }
+            jsonPath("$[?(@.code == 'GHS')].name") { value("Ghanaian Cedi") }
+            jsonPath("$[?(@.code == 'GHS')].endDate") { value("2026-12-27") }
+        }
     }
 
     @Test

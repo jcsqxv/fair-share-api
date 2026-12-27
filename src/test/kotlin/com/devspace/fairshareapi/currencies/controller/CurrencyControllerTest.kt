@@ -51,8 +51,8 @@ class CurrencyControllerTest {
     fun `getSupportedCurrencies returns 200 with currency list`() {
         val currencies =
             listOf(
-                Currency(code = "USD", name = "US Dollar", endDate = LocalDate.now()),
-                Currency(code = "GHS", name = "Ghanaian Cedi", endDate = LocalDate.now()),
+                Currency(code = "USD", name = "US Dollar", endDate = LocalDate.now(), decimals = 2),
+                Currency(code = "GHS", name = "Ghanaian Cedi", endDate = LocalDate.now(), decimals = 2),
             )
         whenever(currencyService.getSupportedCurrencies()).thenReturn(currencies)
 
