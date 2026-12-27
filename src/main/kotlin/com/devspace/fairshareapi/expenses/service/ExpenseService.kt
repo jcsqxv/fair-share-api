@@ -664,6 +664,15 @@ class ExpenseService(
         return PageImpl(dtos, sanitizedPageable, expensesPage.totalElements)
     }
 
+    /** The categories the group's expenses use, each listed once whatever its case. */
+    @Transactional(readOnly = true)
+    fun getCategories(groupId: UUID): List<String> {
+        if (!groupService.isActiveMember(groupId, userService.getAuthenticatedUserId())) {
+            throw UnauthorizedException("You do not have access to view this group.")
+        }
+        return expenseRepository.findCategories(groupId)
+    }
+
     // Every field the expenses list can be sorted by. Anything else is a 400; payerId has no single
     // value once several people pay.
     private val expenseSortColumns =

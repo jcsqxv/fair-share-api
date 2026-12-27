@@ -103,4 +103,28 @@ interface ExpenseRepository : JpaRepository<Expense, UUID> {
         @Param("includeDeleted") includeDeleted: Boolean,
         pageable: Pageable,
     ): Page<Expense>
+
+    /**
+     * The categories of a group's expenses, leaving out deleted ones: one for each whatever the case, in the
+     * spelling used most often, or most recently on a tie. In alphabetical order.
+     */
+    @Query(
+        value = """
+            SELECT category FROM (
+                SELECT e.category, ROW_NUMBER() OVER (
+                    PARTITION BY lower(e.category)
+                    ORDER BY COUNT(*) DESC, MAX(e.created_at) DESC, e.category
+                ) AS spelling
+                FROM expenses e
+                WHERE e.group_id = :groupId AND e.deleted_at IS NULL AND e.category IS NOT NULL
+                GROUP BY e.category
+            ) spellings
+            WHERE spelling = 1
+            ORDER BY lower(category)
+        """,
+        nativeQuery = true,
+    )
+    fun findCategories(
+        @Param("groupId") groupId: UUID,
+    ): List<String>
 }
