@@ -1,0 +1,24 @@
+# syntax=docker/dockerfile:1
+
+# Keycloak with FairShare's sign-in pages: the theme is built here, so nobody needs Node or Maven.
+# `docker build --target jar --output keycloak-theme/dist_keycloak keycloak-theme` saves only the theme's JAR, for another Keycloak.
+
+FROM node:24-bookworm-slim@sha256:57701ab7c5e907b8a28c043c4ae5dad66156fc2016bc05602f07d688cf2c0202 AS node
+
+# Keycloakify packs the theme with Maven
+FROM maven:3.9-eclipse-temurin-21@sha256:99e61abcff91a9b1333463bd8451fb18495d6eba9250ac66a338b518f8278320 AS build
+COPY --from=node /usr/local/bin/node /usr/local/bin/node
+COPY --from=node /usr/local/lib/node_modules /usr/local/lib/node_modules
+RUN ln -s ../lib/node_modules/npm/bin/npm-cli.js /usr/local/bin/npm \
+    && ln -s ../lib/node_modules/npm/bin/npx-cli.js /usr/local/bin/npx
+WORKDIR /theme
+COPY package.json package-lock.json ./
+RUN npm ci --ignore-scripts --no-audit --no-fund
+COPY . .
+RUN --mount=type=cache,target=/root/.m2 npm run build:jar
+
+FROM scratch AS jar
+COPY --from=build /theme/dist_keycloak/fairshare-theme.jar /
+
+FROM quay.io/keycloak/keycloak:26.8.4@sha256:d6fa62cdbf02f731d58ecc23d26dc90d3696a7bd839d6452189ad19b454bb165
+COPY --from=build /theme/dist_keycloak/fairshare-theme.jar /opt/keycloak/providers/
