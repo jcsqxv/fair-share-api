@@ -116,13 +116,198 @@ class GroupListIntegrationTest : ApiSecurityTestBase() {
     }
 
     @Test
-    fun `the order can't be changed`() {
+    fun `each group names who created it, even after they left or deleted their account`() {
+        val leaver = createUser("Efua")
+        val deleted = createUser("Kwame")
+        group("Mine", kofi)
+        mapOf("Left" to leaver, "Deleted" to deleted).forEach { (name, creator) ->
+            val group = createGroup(creator, ama)
+            jdbcTemplate.update("UPDATE groups SET name = ? WHERE id = ?", name, group.id)
+            jdbcTemplate.update("UPDATE group_members SET role = 'ADMIN' WHERE group_id = ? AND user_id = ?", group.id, ama.id)
+            groups += group
+            mockMvc
+                .post("/api/v1/groups/${group.id}/leave") { header("Authorization", creator.bearer) }
+                .andExpect { status { isNoContent() } }
+        }
+        mockMvc
+            .delete("/api/v1/account") { header("Authorization", deleted.bearer) }
+            .andExpect { status { is2xxSuccessful() } }
+
+        val json = listJson(ama)
+
+        fun creator(name: String) = JsonPath.read<List<Map<String, Any?>>>(json, "$.content[?(@.name == '$name')].createdBy").single()
+        assertThat(creator("Mine")).containsEntry("id", ama.id.toString()).containsEntry("displayName", "Ama").containsKey("avatarUrl")
+        assertThat(creator("Left")).containsEntry("id", leaver.id.toString()).containsEntry("displayName", "Efua")
+        assertThat(creator("Deleted")).containsEntry("displayName", "Deleted user")
+    }
+
+    @Test
+    fun `the creator's picture is their own upload, or else the one from their sign-in`() {
+        group("Only", kofi)
+        jdbcTemplate.update("UPDATE users SET provider_avatar_url = 'https://pictures.example/ama.png' WHERE id = ?", ama.id)
+        assertThat(JsonPath.read<String>(listJson(kofi), "$.content[0].createdBy.avatarUrl")).isEqualTo("https://pictures.example/ama.png")
+
+        jdbcTemplate.update("UPDATE users SET avatar_key = 'avatars/ama.png' WHERE id = ?", ama.id)
+        assertThat(JsonPath.read<String>(listJson(kofi), "$.content[0].createdBy.avatarUrl"))
+            .contains("avatars/ama.png")
+            .contains("X-Amz-Signature")
+    }
+
+    @Test
+    fun `groups can be ordered by name, in any case, or by activity either way`() {
+        listOf("banana" to 1, "Apple" to 3, "cherry" to 2).forEach { (name, days) -> age(group(name, kofi), days) }
+
+        assertThat(names("sort" to "name")).containsExactly("Apple", "banana", "cherry")
+        assertThat(names("sort" to "name,desc")).containsExactly("cherry", "banana", "Apple")
+        assertThat(names("sort" to "lastActivityAt,desc")).containsExactly("banana", "cherry", "Apple")
+        assertThat(names("sort" to "lastActivityAt,asc")).containsExactly("Apple", "cherry", "banana")
+        assertThat(names()).containsExactly("banana", "cherry", "Apple")
+    }
+
+    @Test
+    fun `an unknown sort is refused`() {
         group("Only", kofi)
 
-        list(ama, "?sort=name,asc").andExpect {
-            status { isBadRequest() }
-            jsonPath("$.error.code") { value("INVALID_SORT") }
+        listOf("yourBalance", "createdAt", "last_activity_at", "name;drop table groups").forEach {
+            find(ama, "sort" to it).andExpect {
+                status { isBadRequest() }
+                jsonPath("$.error.code") { value("INVALID_SORT") }
+            }
         }
+    }
+
+    @Test
+    fun `groups with the same name keep one order between pages`() {
+        val ids = List(5) { group("Twin", kofi).id.toString() }
+
+        val paged =
+            (0..2).flatMap { page ->
+                JsonPath.read<List<String>>(json(ama, "sort" to "name", "size" to "2", "page" to "$page"), "$.content[*].id")
+            }
+
+        assertThat(paged).containsExactlyInAnyOrderElementsOf(ids)
+    }
+
+    @Test
+    fun `groups are found by any part of their name, description or members' names, in any case`() {
+        group("Lisbon trip", kofi)
+        val flat = group("Flat", yaw)
+        jdbcTemplate.update("UPDATE groups SET description = 'Rent and the LISBON deposit' WHERE id = ?", flat.id)
+        group("Lunch", kofi, yaw)
+
+        assertThat(names("q" to "lisbon")).containsExactlyInAnyOrder("Lisbon trip", "Flat")
+        assertThat(names("q" to "  KOF ")).containsExactlyInAnyOrder("Lisbon trip", "Lunch")
+        assertThat(names("q" to "nothing like it")).isEmpty()
+        assertThat(names("q" to "")).hasSize(3)
+        assertThat(names("q" to "   ")).hasSize(3)
+    }
+
+    @Test
+    fun `a search leaves out the caller's own name and people who have left`() {
+        group("Flat", kofi)
+        val trip = group("Trip", kofi, yaw)
+        jdbcTemplate.update(
+            "UPDATE group_members SET status = 'LEFT', left_at = joined_at WHERE group_id = ? AND user_id = ?",
+            trip.id,
+            yaw.id,
+        )
+
+        assertThat(names("q" to "ama")).isEmpty()
+        assertThat(names("q" to "yaw")).isEmpty()
+        assertThat(JsonPath.read<List<String>>(json(kofi, "q" to "ama"), "$.content[*].name")).containsExactlyInAnyOrder("Flat", "Trip")
+    }
+
+    @Test
+    fun `percent signs, underscores and backslashes are ordinary characters in a search`() {
+        listOf("100% fun", "under_score", "back\\slash", "Plain").forEach { group(it, kofi) }
+
+        assertThat(names("q" to "%")).containsExactly("100% fun")
+        assertThat(names("q" to "_")).containsExactly("under_score")
+        assertThat(names("q" to "\\")).containsExactly("back\\slash")
+    }
+
+    @Test
+    fun `a search that is too long or has control characters is refused, and so is an unknown filter value`() {
+        find(ama, "q" to "a".repeat(100)).andExpect { status { isOk() } }
+
+        listOf("q" to "a".repeat(101), "q" to "a\nb", "balance" to "RICH", "status" to "CLOSED").forEach {
+            find(ama, it).andExpect {
+                status { isBadRequest() }
+                jsonPath("$.error.code") { value("VALIDATION_ERROR") }
+                jsonPath("$.error.details[0].field") { value(it.first) }
+            }
+        }
+    }
+
+    @Test
+    fun `nobody finds a group they aren't in`() {
+        group("Secret", kofi)
+
+        find(yaw, "q" to "secret").andExpect { jsonPath("$.page.totalElements") { value(0) } }
+        find(yaw, "balance" to "SQUARE").andExpect { jsonPath("$.page.totalElements") { value(0) } }
+    }
+
+    @Test
+    fun `groups can be filtered by the caller's balance, one or several at a time`() {
+        addExpense(group("Owed", kofi), paidBy = ama, shares = listOf(kofi to 100))
+        addExpense(group("Owing", kofi), paidBy = kofi, shares = listOf(ama to 100))
+        group("Quiet", kofi)
+        addExpense(group("Own", kofi), paidBy = ama, shares = listOf(ama to 100))
+
+        assertThat(names("balance" to "OWED")).containsExactly("Owed")
+        assertThat(names("balance" to "OWING")).containsExactly("Owing")
+        assertThat(names("balance" to "SQUARE")).containsExactlyInAnyOrder("Quiet", "Own")
+        assertThat(names("balance" to "OWED", "balance" to "OWING")).containsExactly("Owing", "Owed")
+        assertThat(JsonPath.read<List<Int>>(json(kofi, "balance" to "OWED"), "$.content[*].yourBalance")).containsExactly(100)
+    }
+
+    @Test
+    fun `groups can be filtered by status`() {
+        group("Open", kofi)
+        val old = group("Old", kofi)
+        jdbcTemplate.update("UPDATE groups SET status = 'ARCHIVED' WHERE id = ?", old.id)
+
+        assertThat(names("status" to "ACTIVE")).containsExactly("Open")
+        assertThat(names("status" to "ARCHIVED")).containsExactly("Old")
+        assertThat(names()).hasSize(2)
+    }
+
+    @Test
+    fun `search, filters, order and paging work together, with the right totals`() {
+        listOf("Trip C", "Trip A", "Trip B", "Dinner").forEach {
+            addExpense(group(it, kofi), paidBy = ama, shares = listOf(kofi to 100))
+        }
+        group("Trip square", kofi)
+        val archived = group("Trip old", kofi)
+        addExpense(archived, paidBy = ama, shares = listOf(kofi to 100))
+        jdbcTemplate.update("UPDATE groups SET status = 'ARCHIVED' WHERE id = ?", archived.id)
+        val query = arrayOf("q" to "trip", "balance" to "OWED", "status" to "ACTIVE", "sort" to "name", "size" to "2")
+
+        assertThat(names(*query)).containsExactly("Trip A", "Trip B")
+        assertThat(names(*query, "page" to "1")).containsExactly("Trip C")
+        find(ama, *query).andExpect {
+            jsonPath("$.page.totalElements") { value(3) }
+            jsonPath("$.page.totalPages") { value(2) }
+        }
+        find(ama, *query, "page" to "1").andExpect {
+            jsonPath("$.page.totalElements") { value(3) }
+        }
+        find(ama, *query, "page" to "5").andExpect {
+            jsonPath("$.content.length()") { value(0) }
+            jsonPath("$.page.totalElements") { value(3) }
+        }
+        find(ama, "q" to "trip", "size" to "2").andExpect { jsonPath("$.page.totalElements") { value(5) } }
+    }
+
+    @Test
+    fun `the number of queries doesn't grow with the number of groups, whatever the filter`() {
+        val queries = listOf(arrayOf("balance" to "OWED"), arrayOf("q" to "kofi", "status" to "ACTIVE", "balance" to "OWED"))
+        repeat(2) { addExpense(group("Few $it", kofi), paidBy = ama, shares = listOf(kofi to 100)) }
+        val withTwo = queries.map { queriesToList(ama, *it) }
+
+        repeat(4) { addExpense(group("More $it", kofi), paidBy = ama, shares = listOf(kofi to 100)) }
+
+        assertThat(queries.map { queriesToList(ama, *it) }).isEqualTo(withTwo)
     }
 
     @Test
@@ -189,11 +374,28 @@ class GroupListIntegrationTest : ApiSecurityTestBase() {
         query: String,
     ): ResultActionsDsl = mockMvc.get("/api/v1/groups$query") { header("Authorization", caller.bearer) }
 
-    private fun listJson(caller: TestUser): String =
-        list(caller, "?size=100")
+    private fun listJson(caller: TestUser): String = json(caller, "size" to "100")
+
+    /** Values are sent as they are, special characters included. */
+    private fun find(
+        caller: TestUser,
+        vararg query: Pair<String, String>,
+    ): ResultActionsDsl =
+        mockMvc.get("/api/v1/groups") {
+            header("Authorization", caller.bearer)
+            query.forEach { (name, value) -> param(name, value) }
+        }
+
+    private fun json(
+        caller: TestUser,
+        vararg query: Pair<String, String>,
+    ): String =
+        find(caller, *query)
             .andExpect { status { isOk() } }
             .andReturn()
             .response.contentAsString
+
+    private fun names(vararg query: Pair<String, String>): List<String> = namesIn(json(ama, *query))
 
     private fun namesIn(json: String): List<String> = JsonPath.read(json, "$.content[*].name")
 
@@ -203,12 +405,15 @@ class GroupListIntegrationTest : ApiSecurityTestBase() {
         group: Group,
     ): Any = JsonPath.read<List<Any>>(json, "$.content[?(@.id == '${group.id}')].yourBalance").single()
 
-    private fun queriesToList(caller: TestUser): Long {
+    private fun queriesToList(
+        caller: TestUser,
+        vararg query: Pair<String, String>,
+    ): Long {
         val statistics = entityManagerFactory.unwrap(SessionFactory::class.java).statistics
         statistics.isStatisticsEnabled = true
         statistics.clear()
         try {
-            list(caller, "?size=100").andExpect { status { isOk() } }
+            find(caller, "size" to "100", *query).andExpect { status { isOk() } }
             return statistics.prepareStatementCount
         } finally {
             statistics.isStatisticsEnabled = false

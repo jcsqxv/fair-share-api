@@ -2,6 +2,7 @@ package com.devspace.fairshareapi.groups.controller
 
 import com.devspace.fairshareapi.groups.dto.CreateGroupRequest
 import com.devspace.fairshareapi.groups.dto.GroupDetailDTO
+import com.devspace.fairshareapi.groups.dto.GroupFilterRequest
 import com.devspace.fairshareapi.groups.dto.GroupMemberDTO
 import com.devspace.fairshareapi.groups.dto.GroupSummaryDTO
 import com.devspace.fairshareapi.groups.dto.UpdateGroupRequest
@@ -16,6 +17,7 @@ import org.springframework.data.web.PageableDefault
 import org.springframework.http.HttpStatus
 import org.springframework.web.bind.annotation.DeleteMapping
 import org.springframework.web.bind.annotation.GetMapping
+import org.springframework.web.bind.annotation.ModelAttribute
 import org.springframework.web.bind.annotation.PatchMapping
 import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.PostMapping
@@ -36,11 +38,16 @@ class GroupController(
         @Valid @RequestBody request: CreateGroupRequest,
     ): GroupDetailDTO = groupService.createGroup(request)
 
-    /** Paged with `page` and `size` (default 20, at most 100); always ordered by most recent activity, so `sort` is refused. */
+    @Operation(
+        description =
+            "The caller's groups. Paged with `page` and `size` (default 20, at most 100). `sort` by `lastActivityAt` or `name`; " +
+                "without it, most recent activity comes first.",
+    )
     @GetMapping
     fun getGroups(
+        @Valid @ParameterObject @ModelAttribute filter: GroupFilterRequest,
         @ParameterObject @PageableDefault(size = 20) pageable: Pageable,
-    ): Page<GroupSummaryDTO> = groupService.getGroups(pageable)
+    ): Page<GroupSummaryDTO> = groupService.getGroups(filter, pageable)
 
     @GetMapping("/{groupId}")
     fun getGroup(
