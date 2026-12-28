@@ -26,6 +26,9 @@ class LocalRealmTest {
             .let { json.readTree(it).path("attributes") }
             .associateBy { it.path("name").asString() }
 
+    private val flows: Map<String, JsonNode> =
+        realm.path("authenticationFlows").toList().associateBy { it.path("alias").asString() }
+
     @Test
     fun `the sign-in pages use the FairShare theme and name`() {
         assertThat(realm.path("loginTheme").asString()).isEqualTo("fairshare")
@@ -71,6 +74,59 @@ class LocalRealmTest {
         assertThat(realm.path("maxFailureWaitSeconds").asInt(0)).isEqualTo(900)
         // Off: it would lock after only 2 tries within the same second
         assertThat(realm.path("quickLoginCheckMilliSeconds").asInt(-1)).isEqualTo(0)
+    }
+
+    @Test
+    fun `2 minutes pass between two confirmation emails and between two reset emails`() {
+        val actions = realm.path("requiredActions").toList().associateBy { it.path("alias").asString() }
+        assertThat(
+            actions
+                .getValue("VERIFY_EMAIL")
+                .path("config")
+                .path("emailResendCooldownSeconds")
+                .asString(),
+        ).isEqualTo("120")
+
+        val reset = flows.getValue("reset credentials").path("authenticationExecutions").toList()
+        val email = reset.single { it.path("authenticator").asString() == "reset-credential-email" }
+        val config =
+            realm.path("authenticatorConfig").toList().single {
+                it.path("alias").asString() == email.path("authenticatorConfig").asString()
+            }
+        assertThat(config.path("config").path("emailResendCooldownSeconds").asString()).isEqualTo("120")
+    }
+
+    @Test
+    fun `listing actions and flows keeps all of Keycloak's own, which it would otherwise not create`() {
+        assertThat(realm.path("requiredActions").toList().map { it.path("alias").asString() })
+            .containsExactlyInAnyOrder(
+                "CONFIGURE_RECOVERY_AUTHN_CODES",
+                "CONFIGURE_TOTP",
+                "TERMS_AND_CONDITIONS",
+                "UPDATE_EMAIL",
+                "UPDATE_PASSWORD",
+                "UPDATE_PROFILE",
+                "VERIFY_EMAIL",
+                "VERIFY_PROFILE",
+                "delete_account",
+                "delete_credential",
+                "idp_link",
+                "update_user_locale",
+                "webauthn-register",
+                "webauthn-register-passwordless",
+            )
+        assertThat(flows.keys).hasSize(21).contains(
+            "browser",
+            "registration",
+            "direct grant",
+            "reset credentials",
+            "clients",
+            "first broker login",
+            "docker auth",
+        )
+        // Every flow that another one runs is listed too
+        val used = flows.values.flatMap { it.path("authenticationExecutions").toList() }
+        assertThat(flows.keys).containsAll(used.mapNotNull { it.path("flowAlias").asString(null) })
     }
 
     @Test
