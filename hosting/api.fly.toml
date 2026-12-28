@@ -1,0 +1,76 @@
+# The API on Fly. docs/HOSTING.md has the setup, and the secrets that are not in this file.
+# The app's name isn't here: every command gets it with --app.
+primary_region = "fra"
+
+# The API gives requests in flight up to 30 seconds to finish
+kill_signal = "SIGTERM"
+kill_timeout = "40s"
+# Room for a short peak in memory, instead of a crash
+swap_size_mb = 512
+
+[deploy]
+  # Takes the running machine down and starts the new version in its place, so there are never two
+  strategy = "rolling"
+  max_unavailable = 1
+  wait_timeout = "10m"
+
+[[vm]]
+  size = "shared-cpu-1x"
+  memory = "1gb"
+
+[[restart]]
+  policy = "always"
+
+[http_service]
+  internal_port = 8186
+  force_https = true
+  auto_stop_machines = "off"
+  auto_start_machines = true
+  min_machines_running = 1
+
+  [[http_service.checks]]
+    grace_period = "60s"
+    interval = "15s"
+    timeout = "5s"
+    method = "GET"
+    path = "/actuator/health/readiness"
+
+# Aiven's certificate authority, base64 in the secret
+[[files]]
+  guest_path = "/etc/fairshare/db-ca.pem"
+  secret_name = "DB_CA"
+
+[env]
+  # Every public address of the app is here
+  API_URL = "https://fairshare-api.palmcircuit.com"
+  FRONTEND_URL = "https://fairshare.palmcircuit.com"
+  KEYCLOAK_ISSUER_URI = "https://fairshare-auth.palmcircuit.com/realms/fairshare"
+  EMAIL_FROM = "FairShare <no-reply@palmcircuit.com>"
+
+  # The API fills in the host, the port and the name itself, from the secrets; the database is named after its
+  # user. verify-full checks the server's certificate and that it was issued for this host.
+  DB_URL = "jdbc:postgresql://${DB_HOST}:${DB_PORT}/${DB_USERNAME}?sslmode=verify-full&sslrootcert=/etc/fairshare/db-ca.pem"
+  # Together with Keycloak's, this must leave some of the database's connections for backups and people
+  SPRING_DATASOURCE_HIKARI_MAXIMUMPOOLSIZE = "8"
+  SPRING_DATASOURCE_HIKARI_MINIMUMIDLE = "2"
+
+  # Fly's proxy puts the visitor's address in Fly-Client-IP and overwrites what the visitor sent there.
+  # X-Forwarded-For also holds whatever the visitor sent, so it isn't used. The proxy connects from
+  # 172.16.0.0/12; the header is ignored from anywhere else.
+  SERVER_TOMCAT_REMOTEIP_REMOTEIPHEADER = "Fly-Client-IP"
+  TRUSTED_PROXIES = '172\.(1[6-9]|2\d|3[01])\.\d+\.\d+'
+
+  # Photos in Cloudflare R2; the endpoint and the bucket are secrets
+  S3_REGION = "auto"
+
+  # Resend, encrypted from the first byte
+  EMAIL_PROVIDER = "smtp"
+  MAIL_HOST = "smtp.resend.com"
+  MAIL_PORT = "465"
+  MAIL_USERNAME = "resend"
+  SPRING_MAIL_PROPERTIES_MAIL_SMTP_SSL_ENABLE = "true"
+  # Required by the API, but unused with EMAIL_PROVIDER=smtp
+  SES_REGION = "eu-central-1"
+
+  # Half of the memory for the heap: classes, threads and buffers need the rest
+  JAVA_TOOL_OPTIONS = "-XX:MaxRAMPercentage=50 -XX:+ExitOnOutOfMemoryError"

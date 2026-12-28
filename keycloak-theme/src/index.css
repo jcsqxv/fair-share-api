@@ -1,0 +1,353 @@
+@import '@fontsource-variable/schibsted-grotesk';
+
+/* The final design's colours, the same as the web app's. light-dark() picks a
+   value from the system's setting. The see-through ones lie over the page. */
+:root {
+  color-scheme: light dark;
+  --background: light-dark(#ffffff, #18181c);
+  /* Text, the main button, checkboxes and the lines under fields. */
+  --foreground: light-dark(#17171c, #f4f4f6);
+  --muted-foreground: light-dark(#5c5c66, #ababb6);
+  --quiet: light-dark(#f4f4f6, #222228);
+  --line: light-dark(#dadae0, #3b3b44);
+
+  /* What each block means in the app. Here they are only decoration. */
+  --you: light-dark(rgb(91 50 230 / 20%), rgb(139 108 255 / 30%));
+  --you-shape: light-dark(rgb(91 50 230 / 18%), rgb(139 108 255 / 30%));
+  --other: light-dark(rgb(31 184 150 / 24%), rgb(69 211 179 / 20%));
+  --other-shape: light-dark(rgb(31 184 150 / 26%), rgb(69 211 179 / 22%));
+  --waiting-shape: light-dark(rgb(255 138 31 / 28%), rgb(255 138 61 / 26%));
+  --settled-shape: light-dark(rgb(23 23 28 / 7%), rgb(244 244 246 / 7%));
+
+  /* Never without its line on the left. */
+  --problem: light-dark(rgb(229 36 59 / 12%), rgb(255 84 104 / 24%));
+  --problem-text: light-dark(#8e1023, #ffb6be);
+  --problem-line: light-dark(#e5243b, #ff5468);
+  --waiting: light-dark(rgb(255 138 31 / 26%), rgb(255 138 61 / 22%));
+  --waiting-text: light-dark(#6e3300, #ffc48a);
+  --settled: light-dark(#eaeaee, #303038);
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--background);
+  color: var(--foreground);
+  font:
+    1rem/1.4 'Schibsted Grotesk Variable',
+    Arial,
+    sans-serif;
+}
+
+h1,
+h2,
+p {
+  margin: 0;
+}
+
+:focus-visible {
+  outline: 3px solid var(--foreground);
+  outline-offset: 3px;
+}
+
+/* The form beside four blocks. On a phone the blocks are a strip above it. */
+.page {
+  display: flex;
+  flex-direction: column;
+  min-height: 100svh;
+}
+.bar {
+  display: flex;
+  flex: none;
+  align-items: center;
+  height: 4rem;
+  padding: 0 clamp(1.25rem, 4vw, 2.5rem);
+  border-bottom: 1px solid var(--line);
+}
+.logo {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  font-size: 1.3125rem;
+  font-weight: 900;
+  letter-spacing: -0.02em;
+}
+.logo svg {
+  display: block;
+  width: 1.75rem;
+}
+.halves {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+}
+.page-form {
+  width: 100%;
+  min-width: 0;
+  max-width: 40rem;
+  padding: 1.875rem 1.25rem 2.25rem;
+}
+.blocks {
+  display: grid;
+  flex: none;
+  order: -1;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 4px;
+  height: 6rem;
+}
+.block {
+  position: relative;
+  overflow: hidden;
+}
+.block svg {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  height: 86%;
+  aspect-ratio: 1;
+}
+.block.is-you {
+  background: var(--you);
+  fill: var(--you-shape);
+}
+.block.is-other {
+  background: var(--other);
+  fill: var(--other-shape);
+}
+.block.is-waiting {
+  background: var(--waiting);
+  fill: var(--waiting-shape);
+}
+.block.is-settled {
+  background: var(--settled);
+  fill: var(--settled-shape);
+}
+@media (min-width: 54rem) {
+  .halves {
+    display: grid;
+    grid-template-columns: minmax(0, 6fr) 5fr;
+  }
+  .page-form {
+    align-self: center;
+    padding: 2.5rem clamp(1.25rem, 6vw, 5.625rem);
+  }
+  .blocks {
+    order: 0;
+    grid-template-columns: 1fr 1fr;
+    height: auto;
+    padding-left: 4px;
+  }
+}
+
+.title {
+  font-size: clamp(2rem, 4vw, 2.75rem);
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  line-height: 1.1;
+  overflow-wrap: anywhere;
+}
+.lead {
+  margin-top: 0.625rem;
+  font-size: 1.0625rem;
+  overflow-wrap: anywhere;
+}
+.lead b {
+  font-weight: 500;
+}
+
+.content,
+.content form {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+}
+.content {
+  margin-top: 1.625rem;
+}
+.content a {
+  color: inherit;
+  text-underline-offset: 4px;
+}
+.content a:not(.button):hover,
+.show:hover {
+  text-decoration-thickness: 2px;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4375rem;
+  min-width: 0;
+}
+.input {
+  width: 100%;
+  min-width: 0;
+  height: 3.5rem;
+  padding: 0 1rem;
+  border: 0;
+  border-bottom: 3px solid var(--foreground);
+  border-radius: 0;
+  background: var(--quiet);
+  color: inherit;
+  font: inherit;
+  font-size: 1.0625rem;
+}
+/* A field with a mistake, which is under it. */
+.field:has(.error) .input {
+  border-color: var(--problem-line);
+  background: var(--problem);
+  box-shadow: inset 7px 0 0 var(--problem-line);
+}
+.help {
+  color: var(--muted-foreground);
+}
+.help b {
+  color: var(--foreground);
+  font-weight: 500;
+}
+/* The account a password is for. It reads as text, as it can't be changed. */
+.field.is-account {
+  gap: 0.125rem;
+}
+.is-account .input {
+  height: 2rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-size: 1.1875rem;
+  font-weight: 500;
+  text-overflow: ellipsis;
+}
+.password {
+  position: relative;
+}
+.password .input {
+  padding-right: 5rem;
+}
+.show {
+  position: absolute;
+  top: 0;
+  right: 0;
+  height: 100%;
+  padding: 0 1rem;
+  border: 0;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.show:focus-visible {
+  outline-offset: -5px;
+}
+
+.error {
+  color: var(--problem-text);
+  font-weight: 500;
+  line-height: 1.4;
+}
+.notice {
+  padding: 1rem 1.25rem;
+  background: var(--settled);
+  font-weight: 500;
+  line-height: 1.4;
+}
+.notice.is-waiting {
+  background: var(--waiting);
+  color: var(--waiting-text);
+}
+.notice.is-problem {
+  background: var(--problem);
+  box-shadow: inset 7px 0 0 var(--problem-line);
+  color: var(--problem-text);
+}
+.notice b {
+  display: block;
+  font-weight: 700;
+}
+
+.check {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 2.75rem;
+  cursor: pointer;
+  font-size: 1.0625rem;
+}
+input[type='checkbox'],
+input[type='radio'] {
+  flex: none;
+  width: 1.375rem;
+  height: 1.375rem;
+  margin: 0;
+  accent-color: var(--foreground);
+}
+
+.button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 3.5rem;
+  padding: 0.5rem 1.25rem;
+  border: 2px solid var(--foreground);
+  border-radius: 0;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  font: inherit;
+  font-size: 1.0625rem;
+  font-weight: 500;
+  line-height: 1.25;
+  text-align: center;
+  text-decoration: none;
+}
+.button:hover {
+  background: color-mix(in srgb, currentcolor 9%, transparent);
+}
+.button:active {
+  background: color-mix(in srgb, currentcolor 18%, transparent);
+}
+.button.is-main {
+  border-color: transparent;
+  background: var(--foreground);
+  color: var(--background);
+}
+.button.is-main:hover {
+  opacity: 0.88;
+}
+.button.is-main:active {
+  opacity: 0.75;
+}
+.options {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 0.3em;
+}
+.options a,
+.row a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+}
+
+/* Lists on Keycloak's own pages, such as the ways to sign in. */
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.625rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}

@@ -1,0 +1,65 @@
+[
+  {
+    "iso_code": "BTC",
+    "iso_numeric": null,
+    "name": "Bitcoin",
+    "symbol": "₿",
+    "type": "crypto",
+    "start_date": "2010-07-18",
+    "end_date": "2026-12-16"
+  },
+  {
+    "iso_code": "EUR",
+    "iso_numeric": "978",
+    "name": "Euro",
+    "symbol": "€",
+    "type": "currency",
+    "start_date": "1999-01-01",
+    "end_date": "2026-12-17"
+  },
+  {
+    "iso_code": "GGP",
+    "iso_numeric": null,
+    "name": "Guernsey Pound",
+    "symbol": "£",
+    "type": "currency",
+    "start_date": "1949-12-21",
+    "end_date": "2026-12-17"
+  },
+  {
+    "iso_code": "GHS",
+    "iso_numeric": "936",
+    "name": "Ghanaian Cedi",
+    "symbol": "₵",
+    "type": "currency",
+    "start_date": "2007-07-02",
+    "end_date": "2026-12-17"
+  },
+  {
+    "iso_code": "USD",
+    "iso_numeric": "840",
+    "name": "United States Dollar",
+    "symbol": "$",
+    "type": "currency",
+    "start_date": "1948-06-21",
+    "end_date": "2026-12-17"
+  },
+  {
+    "iso_code": "XAU",
+    "iso_numeric": "959",
+    "name": "Gold (Troy Ounce)",
+    "symbol": "oz t",
+    "type": "metal",
+    "start_date": "1991-02-19",
+    "end_date": "2026-12-17"
+  },
+  {
+    "iso_code": "XDR",
+    "iso_numeric": "960",
+    "name": "Special Drawing Rights",
+    "symbol": "SDR",
+    "type": "currency",
+    "start_date": "1981-01-01",
+    "end_date": "2026-12-17"
+  }
+]

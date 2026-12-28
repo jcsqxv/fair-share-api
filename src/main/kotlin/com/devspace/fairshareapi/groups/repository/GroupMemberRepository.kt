@@ -1,0 +1,72 @@
+package com.devspace.fairshareapi.groups.repository
+
+import com.devspace.fairshareapi.groups.domain.GroupMember
+import com.devspace.fairshareapi.groups.domain.MemberRole
+import com.devspace.fairshareapi.groups.domain.MemberStatus
+import org.springframework.data.jpa.repository.JpaRepository
+import org.springframework.data.jpa.repository.Query
+import org.springframework.data.repository.query.Param
+import java.util.UUID
+
+interface GroupMemberRepository : JpaRepository<GroupMember, UUID> {
+    fun findByGroupIdAndUserId(
+        groupId: UUID,
+        userId: UUID,
+    ): GroupMember?
+
+    // Only the role, not the member: a member loaded here would be reused, unchanged, by later queries in the
+    // same transaction, hiding changes that committed while it waited for the group's lock
+    @Query("SELECT m.role FROM GroupMember m WHERE m.group.id = :groupId AND m.user.id = :userId AND m.status = :status")
+    fun findRoleByGroupIdAndUserIdAndStatus(
+        @Param("groupId") groupId: UUID,
+        @Param("userId") userId: UUID,
+        @Param("status") status: MemberStatus,
+    ): MemberRole?
+
+    fun findByGroupIdAndUserIdAndStatus(
+        groupId: UUID,
+        userId: UUID,
+        status: MemberStatus,
+    ): GroupMember?
+
+    @Query("SELECT m FROM GroupMember m JOIN FETCH m.user WHERE m.group.id = :groupId AND m.status = :status")
+    fun findAllWithUserByGroupIdAndStatus(
+        @Param("groupId") groupId: UUID,
+        @Param("status") status: MemberStatus,
+    ): List<GroupMember>
+
+    @Query(
+        """
+        SELECT m FROM GroupMember m JOIN FETCH m.user
+        WHERE m.group.id = :groupId
+        ORDER BY CASE WHEN m.status = 'ACTIVE' THEN 0 ELSE 1 END, m.joinedAt ASC
+    """,
+    )
+    fun findAllWithUserByGroupIdSorted(
+        @Param("groupId") groupId: UUID,
+    ): List<GroupMember>
+
+    fun countByGroupIdAndStatus(
+        groupId: UUID,
+        status: MemberStatus,
+    ): Int
+
+    fun existsByGroupIdAndUserIdAndStatus(
+        groupId: UUID,
+        userId: UUID,
+        status: MemberStatus,
+    ): Boolean
+
+    fun existsByGroupIdAndUserIdAndStatusIn(
+        groupId: UUID,
+        userId: UUID,
+        statuses: Collection<MemberStatus>,
+    ): Boolean
+
+    /** The groups the person is an active member of, in id order, so their locks are always taken in the same order. */
+    @Query("SELECT m.group.id FROM GroupMember m WHERE m.user.id = :userId AND m.status = :status ORDER BY m.group.id")
+    fun findGroupIdsByUserIdAndStatus(
+        @Param("userId") userId: UUID,
+        @Param("status") status: MemberStatus,
+    ): List<UUID>
+}

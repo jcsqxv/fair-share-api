@@ -1,0 +1,618 @@
+import { fireEvent, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { describe, expect, it } from 'vitest'
+
+import {
+  fieldErrors,
+  getKcContextMock,
+  registerContext,
+  showPage,
+} from '../test/showPage'
+import type { PageContext } from './KcContext'
+
+const title = (name: string) => screen.findByRole('heading', { level: 1, name })
+
+type Message = NonNullable<PageContext<'login.ftl'>['message']>
+const message = (type: Message['type'], summary: string) => ({ type, summary })
+
+describe('sign in', () => {
+  const login = (overrides = {}) =>
+    getKcContextMock({
+      pageId: 'login.ftl',
+      overrides: {
+        realm: { rememberMe: true, resetPasswordAllowed: true },
+        ...overrides,
+      },
+    })
+
+  it('asks for the email and the password', async () => {
+    const context = login()
+    showPage(context)
+
+    await title('Sign in')
+    await waitFor(() => expect(document.title).toBe('Sign in · FairShare'))
+    const email = screen.getByLabelText('Email')
+    expect(email).toHaveAttribute('name', 'username')
+    expect(email).toHaveAttribute('autocomplete', 'username')
+    expect(email).toHaveFocus()
+    expect(screen.getByLabelText('Password')).toHaveAttribute(
+      'autocomplete',
+      'current-password',
+    )
+    expect(screen.getByLabelText('Keep me signed in')).not.toBeChecked()
+    expect(screen.getByRole('button', { name: 'Sign in' })).toBeEnabled()
+    expect(
+      screen.getByRole('link', { name: 'Forgot your password?' }),
+    ).toHaveAttribute('href', context.url.loginResetCredentialsUrl)
+    expect(
+      screen.getByRole('link', { name: 'Create an account' }),
+    ).toHaveAttribute('href', context.url.registrationUrl)
+  })
+
+  it('leaves out what the realm has turned off', async () => {
+    showPage(
+      login({
+        realm: {
+          rememberMe: false,
+          resetPasswordAllowed: false,
+          registrationAllowed: false,
+        },
+      }),
+    )
+
+    await title('Sign in')
+    expect(screen.queryByRole('checkbox')).not.toBeInTheDocument()
+    expect(screen.queryByRole('link')).not.toBeInTheDocument()
+  })
+
+  it('shows and hides the password', async () => {
+    showPage(login())
+    await title('Sign in')
+    const password = screen.getByLabelText('Password')
+    const button = screen.getByRole('button', { name: 'Show password' })
+
+    await userEvent.type(password, 'a few words')
+    await userEvent.click(button)
+    expect(password).toHaveAttribute('type', 'text')
+    expect(password).toHaveValue('a few words')
+    // Typing goes on where it was
+    expect(password).toHaveFocus()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Hide password' }))
+    expect(password).toHaveAttribute('type', 'password')
+    expect(password).toHaveValue('a few words')
+  })
+
+  it('keeps the focus on the button for someone on a keyboard', async () => {
+    showPage(login())
+    await title('Sign in')
+    const button = screen.getByRole('button', { name: 'Show password' })
+    button.focus()
+
+    await userEvent.keyboard('{Enter}')
+    expect(button).toHaveAccessibleName('Hide password')
+    expect(button).toHaveFocus()
+  })
+
+  it('sends a shown password as a password, for password managers', async () => {
+    showPage(login())
+    await title('Sign in')
+    const password = screen.getByLabelText('Password')
+    await userEvent.type(screen.getByLabelText('Email'), 'ama@example.com')
+    await userEvent.type(password, 'a few words')
+    await userEvent.click(screen.getByRole('button', { name: 'Show password' }))
+
+    fireEvent.submit(password.closest('form')!)
+    expect(password).toHaveAttribute('type', 'password')
+  })
+
+  it('says a wrong password in plain words', async () => {
+    showPage(
+      login({
+        messagesPerField: fieldErrors({
+          username: 'That email or password isn’t right.',
+        }),
+      }),
+    )
+
+    const alert = await screen.findByRole('alert')
+    expect(alert).toHaveTextContent(
+      /^That email or password isn’t right\. After several tries, wait a few minutes\.$/,
+    )
+    expect(screen.getByLabelText('Email')).toBeInvalid()
+  })
+
+  it('gives no advice about the password for another error', async () => {
+    showPage(
+      login({
+        messagesPerField: fieldErrors({ username: 'This account is off.' }),
+      }),
+    )
+
+    const alert = await screen.findByRole('alert')
+    expect(alert).toHaveTextContent('This account is off.')
+    expect(alert).not.toHaveTextContent('After several tries')
+  })
+
+  it('says a reset link is on its way without saying the account exists', async () => {
+    showPage(
+      login({
+        message: message(
+          'success',
+          'If there’s an account with that address, a link to set a new password is on its way.',
+        ),
+      }),
+    )
+
+    const status = await screen.findByRole('status')
+    expect(status).toHaveTextContent('Check your email')
+    expect(status).toHaveTextContent('If there’s an account')
+    expect(status).toHaveClass('is-waiting')
+  })
+
+  it('offers the other ways to sign in that the realm has', async () => {
+    showPage(
+      login({
+        social: {
+          displayInfo: true,
+          providers: [
+            {
+              loginUrl: '/google',
+              alias: 'google',
+              providerId: 'google',
+              displayName: 'Google',
+            },
+          ],
+        },
+      }),
+    )
+
+    expect(
+      await screen.findByRole('link', { name: 'Continue with Google' }),
+    ).toHaveAttribute('href', '/google')
+  })
+})
+
+describe('create an account', () => {
+  it('asks for one name and the email, and no password', async () => {
+    const context = registerContext()
+    showPage(context)
+
+    await title('Create your account')
+    const name = screen.getByLabelText('Your name')
+    expect(name).toHaveAttribute('name', 'firstName')
+    expect(name).toHaveAttribute('autocomplete', 'name')
+    expect(name).toHaveAccessibleDescription('What people in your groups see')
+    expect(screen.getByLabelText('Email')).toHaveAttribute('type', 'email')
+    expect(screen.getAllByRole('textbox')).toHaveLength(2)
+    expect(document.querySelector('[type=password]')).toBeNull()
+    expect(
+      screen.getByText(/link to confirm your email\. Then you choose/),
+    ).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Create account' })).toBeEnabled()
+    expect(screen.getByRole('link', { name: 'Sign in' })).toHaveAttribute(
+      'href',
+      context.url.loginUrl,
+    )
+  })
+
+  it('keeps what was typed and ties the error to its field', async () => {
+    const context = registerContext({
+      firstName: 'Ama Owusu',
+      email: 'ama@example.com',
+    })
+    const error = 'There’s already an account with this email. Sign in instead.'
+    Object.assign(context.messagesPerField, fieldErrors({ email: error }))
+    showPage(context)
+
+    await title('Create your account')
+    expect(screen.getByLabelText('Your name')).toHaveValue('Ama Owusu')
+    const email = screen.getByLabelText('Email')
+    expect(email).toHaveValue('ama@example.com')
+    expect(email).toBeInvalid()
+    expect(email).toHaveAccessibleDescription(error)
+    expect(email).toHaveFocus()
+  })
+
+  it('still asks for everything a realm set up differently wants', async () => {
+    showPage(getKcContextMock({ pageId: 'register.ftl' }))
+
+    await title('Create your account')
+    await screen.findByLabelText(/Last name/)
+    expect(document.querySelector('[type=password]')).not.toBeNull()
+  })
+})
+
+describe('check your email', () => {
+  it('names the address and offers to send the link again', async () => {
+    const context = getKcContextMock({
+      pageId: 'login-verify-email.ftl',
+      overrides: { user: { email: 'ama@example.com' } },
+    })
+    showPage(context)
+
+    await title('Check your email')
+    expect(screen.getByText('ama@example.com')).toBeVisible()
+    expect(screen.getByRole('link', { name: 'send it again' })).toHaveAttribute(
+      'href',
+      context.url.loginAction,
+    )
+    expect(screen.getByRole('link', { name: 'Start again' })).toHaveAttribute(
+      'href',
+      context.url.loginRestartFlowUrl,
+    )
+  })
+})
+
+describe('asking for the email again too soon', () => {
+  const wait = (time: string) =>
+    `We’ve just sent you a link. You can ask for another in ${time}.`
+
+  it.each([
+    [120, '2 minutes'],
+    [61, '2 minutes'],
+    [60, '60 seconds'],
+    [45, '45 seconds'],
+  ])('says how long to wait (%i seconds left)', async (seconds, time) => {
+    showPage(
+      getKcContextMock({
+        pageId: 'login-verify-email.ftl',
+        overrides: { message: message('error', wait(`${seconds} seconds`)) },
+      }),
+    )
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(wait(time))
+  })
+
+  it('leaves another error as it is', async () => {
+    const error = 'We couldn’t send the email.'
+    showPage(
+      getKcContextMock({
+        pageId: 'login-verify-email.ftl',
+        overrides: { message: message('error', error) },
+      }),
+    )
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(error)
+  })
+})
+
+describe('after opening the link in another tab', () => {
+  it('goes to the step Keycloak is on now, not back to this one', async () => {
+    window.history.replaceState(
+      null,
+      '',
+      '/realms/x/login-actions/required-action?execution=VERIFY_EMAIL&client_id=web&tab_id=1',
+    )
+    showPage(getKcContextMock({ pageId: 'login-verify-email.ftl' }))
+
+    const link = await screen.findByRole('link', {
+      name: 'I’ve opened the link',
+    })
+    expect(new URL((link as HTMLAnchorElement).href)).toMatchObject({
+      pathname: '/realms/x/login-actions/required-action',
+      search: '?client_id=web&tab_id=1',
+    })
+  })
+})
+
+describe('forgot your password', () => {
+  it('asks for the email', async () => {
+    const context = getKcContextMock({ pageId: 'login-reset-password.ftl' })
+    showPage(context)
+
+    await title('Set a new password')
+    expect(screen.getByLabelText('Email')).toHaveAttribute('name', 'username')
+    expect(screen.getByRole('button', { name: 'Send me a link' })).toBeEnabled()
+    expect(screen.getByRole('link', { name: 'Sign in' })).toHaveAttribute(
+      'href',
+      context.url.loginUrl,
+    )
+  })
+
+  it('ties an error to the field', async () => {
+    showPage(
+      getKcContextMock({
+        pageId: 'login-reset-password.ftl',
+        overrides: {
+          messagesPerField: fieldErrors({ username: 'Enter your email.' }),
+        },
+      }),
+    )
+
+    await title('Set a new password')
+    expect(screen.getByLabelText('Email')).toHaveAccessibleDescription(
+      'Enter your email.',
+    )
+  })
+})
+
+describe('choose a password', () => {
+  const first = 'Choose a password to finish your account.'
+  const reset = 'Choose a new password.'
+  const update = (overrides = {}) =>
+    getKcContextMock({
+      pageId: 'login-update-password.ftl',
+      overrides: {
+        passwordPolicies: { length: 15, maxLength: 128, notEmail: true },
+        ...overrides,
+      },
+    })
+
+  it('is the last step for a new person', async () => {
+    showPage(update({ message: message('warning', first) }))
+
+    await title('Choose a password')
+    expect(screen.getByText(/Your email is confirmed/)).toBeVisible()
+    expect(screen.getByLabelText('Password')).toHaveAccessibleDescription(
+      'At least 15 characters. Let your password manager make one, or use 4 random words.',
+    )
+    expect(screen.getByLabelText('Password again')).toBeRequired()
+    expect(screen.queryByRole('checkbox')).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Finish' })).toBeEnabled()
+    // The page says it itself, so Keycloak's sentence isn't shown as well.
+    expect(screen.queryByText(first)).not.toBeInTheDocument()
+  })
+
+  const advice = 'Let your password manager make one, or use 4 random words.'
+
+  it.each([
+    [{ length: 12 }, `At least 12 characters. ${advice}`],
+    [{ maxLength: 64, notEmail: true }, advice],
+    [{}, advice],
+  ])('takes the length from the realm (%o)', async (policies, help) => {
+    const context = update({ message: message('warning', first) })
+    context.passwordPolicies = policies
+    showPage(context)
+
+    await title('Choose a password')
+    expect(screen.getByLabelText('Password')).toHaveAccessibleDescription(help)
+  })
+
+  it.each([first, reset])(
+    'names the account for the person and a password manager (%s)',
+    async (sent) => {
+      showPage(
+        update({
+          message: message('warning', sent),
+          username: 'ama@example.com',
+        }),
+      )
+
+      const email = await screen.findByLabelText('Email')
+      expect(email).toHaveValue('ama@example.com')
+      expect(email).toHaveAttribute('readonly')
+      expect(email).toHaveAttribute('autocomplete', 'username')
+      // Keycloak reads a username or an email by these names.
+      expect(email).toHaveAttribute('name', 'account-email')
+      expect(
+        email.compareDocumentPosition(
+          screen.getByLabelText(/^(New password|Password)$/),
+        ),
+      ).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+    },
+  )
+
+  it.each(['dev', undefined])(
+    'leaves the line out without an email (%s)',
+    async (username) => {
+      showPage(update({ message: message('warning', first), username }))
+
+      await title('Choose a password')
+      expect(screen.queryByLabelText('Email')).not.toBeInTheDocument()
+    },
+  )
+
+  it.each([
+    'Use at least 15 characters.',
+    'This password is too common. Choose another one.',
+    'Your password can’t be your email. Choose another one.',
+  ])('says under the field why it was refused (%s)', async (reason) => {
+    showPage(
+      update({
+        // Keycloak ties these to no field
+        message: message('error', reason),
+        messagesPerField: fieldErrors({}),
+      }),
+    )
+
+    const password = await screen.findByLabelText(/^(New password|Password)$/)
+    expect(password).toBeInvalid()
+    expect(password.closest('.field')).toHaveTextContent(reason)
+    expect(screen.getAllByText(reason)).toHaveLength(1)
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+
+  it('shows only under the second field that the two differ', async () => {
+    const reason = 'The two passwords aren’t the same.'
+    showPage(
+      update({
+        message: message('error', reason),
+        messagesPerField: fieldErrors({ 'password-confirm': reason }),
+      }),
+    )
+
+    expect(await screen.findByLabelText(/again$/)).toBeInvalid()
+    expect(screen.getAllByText(reason)).toHaveLength(1)
+  })
+
+  it('offers to sign out elsewhere after a forgotten password', async () => {
+    showPage(update({ message: message('warning', reset) }))
+
+    await title('Choose a new password')
+    expect(screen.getByLabelText('New password')).toHaveAttribute(
+      'autocomplete',
+      'new-password',
+    )
+    expect(screen.getByLabelText('New password again')).toBeRequired()
+    const everywhere = screen.getByLabelText('Sign out everywhere else')
+    expect(everywhere).toBeChecked()
+    expect(everywhere).toHaveAttribute('name', 'logout-sessions')
+    expect(screen.getByRole('button', { name: 'Save password' })).toBeEnabled()
+  })
+
+  it.each([
+    [first, 'Choose a password'],
+    [reset, 'Choose a new password'],
+  ])(
+    'is still the same page after a failed attempt (%s)',
+    async (sent, name) => {
+      showPage(update({ message: message('warning', sent) })).unmount()
+
+      showPage(
+        update({
+          message: message('error', 'Use at least 15 characters.'),
+          messagesPerField: fieldErrors({
+            password: 'Use at least 15 characters.',
+          }),
+        }),
+      )
+
+      await title(name)
+      expect(
+        screen.getByLabelText(/^(New password|Password)$/),
+      ).toHaveAccessibleDescription(/Use at least 15 characters\./)
+    },
+  )
+
+  it('can be cancelled when the person asked for it themselves', async () => {
+    showPage(update({ isAppInitiatedAction: true }))
+
+    await title('Choose a new password')
+    const cancel = screen.getByRole('button', { name: 'Cancel' })
+    expect(cancel).toHaveAttribute('name', 'cancel-aia')
+    expect(cancel).toHaveAttribute('formnovalidate')
+  })
+})
+
+describe('when something went wrong', () => {
+  it.each([
+    'That link has run out',
+    'That link has run out. Sign in and we’ll send a new one.',
+  ])('says a link has run out, with a way back (%s)', async (summary) => {
+    showPage(
+      getKcContextMock({
+        pageId: 'error.ftl',
+        overrides: {
+          message: { summary },
+          client: { baseUrl: 'http://localhost:3000/' },
+        },
+      }),
+    )
+
+    await title('That link has run out')
+    expect(screen.getByText(/Links work once/)).toBeVisible()
+    expect(
+      screen.getByRole('link', { name: 'Back to sign in' }),
+    ).toHaveAttribute('href', 'http://localhost:3000/')
+  })
+
+  it('gives Keycloak’s reason for any other error', async () => {
+    showPage(
+      getKcContextMock({
+        pageId: 'error.ftl',
+        overrides: { message: { summary: 'Cookies are off.' } },
+      }),
+    )
+
+    await title('That didn’t work')
+    expect(screen.getByText('Cookies are off.')).toBeVisible()
+  })
+
+  it('lets someone go on after waiting too long', async () => {
+    const context = getKcContextMock({ pageId: 'login-page-expired.ftl' })
+    showPage(context)
+
+    await title('This page has run out')
+    expect(screen.getByRole('link', { name: 'Start again' })).toHaveAttribute(
+      'href',
+      context.url.loginRestartFlowUrl,
+    )
+    expect(
+      screen.getByRole('link', { name: 'carry on where you were' }),
+    ).toHaveAttribute('href', context.url.loginAction)
+  })
+})
+
+describe('a message with one thing to do next', () => {
+  const info = (overrides = {}) =>
+    getKcContextMock({
+      pageId: 'info.ftl',
+      overrides: {
+        messageHeader: undefined,
+        actionUri: undefined,
+        client: { baseUrl: 'http://localhost:3000/' },
+        ...overrides,
+      },
+    })
+
+  it('leads back to FairShare', async () => {
+    showPage(
+      info({
+        messageHeader: 'Email confirmed',
+        message: message('info', 'You can sign in now.'),
+      }),
+    )
+
+    await title('Email confirmed')
+    expect(screen.getByText('You can sign in now.')).toBeVisible()
+    expect(
+      screen.getByRole('link', { name: 'Go to FairShare' }),
+    ).toHaveAttribute('href', 'http://localhost:3000/')
+  })
+
+  it('goes on with a step that Keycloak wants confirmed', async () => {
+    showPage(
+      info({
+        message: message('info', 'Confirm your email'),
+        actionUri: '/confirm',
+      }),
+    )
+
+    // The message is the title, so it isn't repeated below it.
+    await title('Confirm your email')
+    expect(screen.getAllByText('Confirm your email')).toHaveLength(1)
+    expect(screen.getByRole('link', { name: 'Continue' })).toHaveAttribute(
+      'href',
+      '/confirm',
+    )
+  })
+
+  it('has no link when Keycloak says so', async () => {
+    showPage(info({ message: message('info', 'Done'), skipLink: true }))
+
+    await title('Done')
+    expect(screen.queryByRole('link')).not.toBeInTheDocument()
+  })
+})
+
+describe('a page outside the design', () => {
+  it('has the FairShare frame', async () => {
+    showPage(getKcContextMock({ pageId: 'logout-confirm.ftl' }))
+
+    const main = await screen.findByRole('main')
+    expect(
+      within(screen.getByRole('banner')).getByText('FairShare'),
+    ).toBeVisible()
+    expect(within(main).getByRole('heading', { level: 1 })).toBeVisible()
+  })
+})
+
+describe('beside the form', () => {
+  it.each([
+    'login.ftl',
+    'login-verify-email.ftl',
+    'error.ftl',
+    'logout-confirm.ftl',
+  ] as const)(
+    '%s has the four blocks, which are not read out',
+    async (pageId) => {
+      const { container } = showPage(getKcContextMock({ pageId }))
+      await screen.findByRole('main')
+
+      const blocks = container.querySelector('.blocks')
+      expect(blocks).toHaveAttribute('aria-hidden', 'true')
+      expect(blocks?.querySelectorAll('.block > svg')).toHaveLength(4)
+    },
+  )
+})

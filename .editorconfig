@@ -1,0 +1,44 @@
+root = true
+
+[*.{kt,kts}]
+# --- 1. Core Ktlint Enforcement ---
+# Enforce the official Kotlin style guide (the default in ktlint 1.0+)
+ktlint_code_style = ktlint_official
+indent_size = 4
+insert_final_newline = true
+trim_trailing_whitespace = true
+
+# --- 2. Spring Boot Line Length Adaptation ---
+# Spring's verbose class names, multiple annotations, and constructor injection
+# quickly breach the default 90-character limit. 120 or 140 is mandatory.
+max_line_length = 140
+
+# --- 3. Wildcard Imports (The IntelliJ Conflict) ---
+# Ktlint bans wildcard imports (import org.springframework.web.bind.annotation.*).
+# However, IntelliJ auto-collapses imports into wildcards after 5 usages, breaking the build.
+# These two settings force IntelliJ to align with ktlint, requiring 99 imports before collapsing.
+ij_kotlin_name_count_to_use_star_import = 99
+ij_kotlin_name_count_to_use_star_import_for_members = 99
+
+# --- 4. Constructor & Dependency Injection Formatting ---
+# Spring services often have 3+ injected dependencies.
+# These settings force one dependency per line for clean Git diffs.
+ij_kotlin_align_in_columns_case_branch = false
+ij_kotlin_align_multiline_parameters = true
+ij_kotlin_align_multiline_parameters_in_calls = true
+
+# --- 5. Trailing Commas ---
+# Essential for Spring Boot. Adding a new `@Bean` or constructor dependency
+# should only show one line changed in Git, not two.
+ij_kotlin_allow_trailing_comma = true
+ij_kotlin_allow_trailing_comma_on_call_site = true
+
+# --- 6. Spring Test Annotations Exception ---
+# Optional: If you extensively use JUnit5/MockMvc/AssertJ static imports and
+# refuse to write them out individually, you can disable the wildcard rule globally.
+# However, the recommended approach is keeping it ENABLED and using the `ij_kotlin` properties above.
+# ktlint_standard_no-wildcard-imports = disabled
+
+# --- 7. Banning Empty Blocks ---
+# Prevents empty `catch` blocks in controllers/services without a comment explaining why.
+ktlint_standard_no-empty-class-body = enabled

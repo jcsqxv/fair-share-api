@@ -1,0 +1,8 @@
+# Only the build files and src/main go into the image build
+*
+!gradlew
+!gradle/
+!settings.gradle.kts
+!build.gradle.kts
+!gradle.properties
+!src/main/

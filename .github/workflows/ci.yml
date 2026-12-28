@@ -1,33 +1,177 @@
 name: CI
-
 on:
   push:
-    branches: ["**"]
+    branches:
+      - main
+      - develop
+    paths-ignore:
+      - "**/*.md"
+      - "docs/**"
+  # No paths-ignore here: the branch ruleset requires the `build` check, and a
+  # skipped workflow never reports it, so a docs-only PR could not be merged.
   pull_request:
+    branches:
+      - main
+      - develop
+  # GitHub evicts caches unused for 7 days. Scheduled runs use the default
+  # branch, whose cache every branch can restore, so this keeps PR builds warm
+  # through quiet weeks.
+  schedule:
+    - cron: "0 5 * * 1,4"
+  workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  group: ${{ github.workflow }}-${{ github.head_ref || github.ref_name }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   build:
     runs-on: ubuntu-latest
-
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Validate Gradle Wrapper
+        uses: gradle/actions/wrapper-validation@v6
 
       - name: Set up JDK 25
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: "25"
 
       - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@v4
+        uses: gradle/actions/setup-gradle@v6
+        with:
+          cache-provider: basic
+          cache-read-only: ${{ github.event_name == 'pull_request' }}
 
-      - name: Build
-        run: ./gradlew clean build --no-daemon
+      - name: Build and Test
+        run: ./gradlew build --build-cache --parallel --configuration-cache
+
+      - name: Upload Test Report
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: test-report
+          path: "**/build/reports/tests/test/"
+
+      - name: Upload Coverage Report
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: coverage-report
+          path: "**/build/reports/jacoco/test/html/"
+
+  # Builds the image and checks it: without its settings it refuses to start, and with the hosted ones it works.
+  image:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v4
+
+      - name: Build image
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          load: true
+          push: false
+          tags: fair-share-api:ci
+          cache-from: type=gha
+          cache-to: ${{ github.event_name != 'pull_request' && 'type=gha,mode=max' || '' }}
+
+      - name: Fails fast without its settings
+        run: |
+          set +e
+          timeout 120 docker run --rm fair-share-api:ci > run.log 2>&1
+          status=$?
+          set -e
+          tail -n 20 run.log
+          if [ "$status" -eq 0 ] || [ "$status" -eq 124 ]; then
+            echo "::error::The image started, or hung, without its required settings (exit $status)"
+            exit 1
+          fi
+          grep -q "Could not resolve placeholder" run.log
+
+      - name: Runs as a non-root user
+        run: test "$(docker run --rm --entrypoint id fair-share-api:ci -u)" = "10001"
+
+      - name: Works with its hosted settings
+        run: hosting/test/check-image.sh api fair-share-api:ci
+
+  # Checks the sign-in pages' theme, then that Keycloak starts with it and the local realm uses it
+  keycloak-theme:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Set up Node
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: keycloak-theme/.nvmrc
+          cache: npm
+          cache-dependency-path: keycloak-theme/package-lock.json
+
+      - name: Check and test
+        working-directory: keycloak-theme
+        run: |
+          npm ci --ignore-scripts
+          npm run check
+
+      - name: Build Keycloak with the theme
+        run: docker build -t fair-share-keycloak:ci keycloak-theme
+
+      - name: The local realm shows the theme
+        run: |
+          docker run -d --name keycloak -p 127.0.0.1:8080:8080 \
+            -v "$PWD/docker/keycloak:/opt/keycloak/data/import:ro" \
+            fair-share-keycloak:ci start-dev --import-realm
+          page="http://localhost:8080/realms/fairshare-dev/protocol/openid-connect/auth?client_id=fairshare-api&redirect_uri=http://localhost:3000/&response_type=code&scope=openid"
+          if ! curl -fsS --retry 30 --retry-delay 2 --retry-all-errors "$page" | grep "/login/fairshare/"; then
+            docker logs keycloak
+            echo "::error::The sign-in page doesn't use the FairShare theme"
+            exit 1
+          fi
+
+      - name: Build the hosted Keycloak
+        run: docker build --target hosted -t fair-share-keycloak:hosted keycloak-theme
+
+      - name: The hosted Keycloak works with its hosted settings
+        run: hosting/test/check-image.sh keycloak fair-share-keycloak:hosted
+
+  # The scripts that put a release online and save the databases, against stand-ins and throwaway containers
+  hosting-scripts:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Check the scripts for mistakes
+        run: shellcheck --external-sources --source-path=SCRIPTDIR hosting/*.sh hosting/test/*.sh
+
+      - name: No pull request can reach a secret
+        run: hosting/test/check-workflows.sh
+
+      - name: Deploy only what changed, and go back when it fails
+        run: hosting/test/check-deploy.sh
+
+      - name: Install age
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq age
+
+      - name: Back up, encrypt and restore
+        run: hosting/test/check-backup.sh
