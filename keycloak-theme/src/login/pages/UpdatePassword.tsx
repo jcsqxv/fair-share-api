@@ -53,15 +53,20 @@ export function UpdatePassword({ kcContext, i18n }: UpdatePasswordProps) {
             <label className="label" htmlFor="account-email">
               Email
             </label>
-            <input
-              id="account-email"
-              name="account-email"
-              className="input"
-              type="email"
-              autoComplete="username"
-              value={email}
-              readOnly
-            />
+            <div className="account">
+              <span className="account-shown" aria-hidden="true">
+                {email}
+              </span>
+              <input
+                id="account-email"
+                name="account-email"
+                className="input"
+                type="email"
+                autoComplete="username"
+                value={email}
+                readOnly
+              />
+            </div>
           </div>
         )}
         <Field
