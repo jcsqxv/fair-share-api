@@ -21,7 +21,7 @@ class SesEmailSenderTest {
     private val email =
         EmailMessage(
             to = "ama@example.com",
-            subject = "Kofi paid you USD 30.00",
+            subject = "Kofi says USD 30.00 is paid",
             text = "Confirm it",
             html = "<p>Confirm it</p>",
             headers = mapOf("List-Unsubscribe-Post" to "List-Unsubscribe=One-Click"),
@@ -35,7 +35,7 @@ class SesEmailSenderTest {
         assertThat(request.fromEmailAddress()).isEqualTo("FairShare <no-reply@example.com>")
         assertThat(request.destination().toAddresses()).containsExactly("ama@example.com")
         val message = request.content().simple()
-        assertThat(message.subject().data()).isEqualTo("Kofi paid you USD 30.00")
+        assertThat(message.subject().data()).isEqualTo("Kofi says USD 30.00 is paid")
         assertThat(message.body().text().data()).isEqualTo("Confirm it")
         assertThat(message.body().html().data()).isEqualTo("<p>Confirm it</p>")
         assertThat(message.headers().map { it.name() to it.value() })

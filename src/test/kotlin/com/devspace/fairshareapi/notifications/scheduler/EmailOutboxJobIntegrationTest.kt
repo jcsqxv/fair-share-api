@@ -43,7 +43,7 @@ class EmailOutboxJobIntegrationTest : ApiSecurityTestBase() {
 
     @Test
     fun `an email saved before a restart is sent on the next run, to the person's current address`() {
-        val id = email(ama, subject = "Kofi paid you USD 30.00", body = "Confirm it once you've received it, or dispute it.")
+        val id = email(ama, subject = "Kofi says USD 30.00 is paid", body = "Check that it arrived, then confirm it.")
         jdbcTemplate.update("UPDATE users SET email = ? WHERE id = ?", "ama-new-${ama.id}@example.com", ama.id)
         val now = Instant.now()
 
@@ -53,9 +53,9 @@ class EmailOutboxJobIntegrationTest : ApiSecurityTestBase() {
         verify(emailSender).send(
             argThat {
                 to == "ama-new-${ama.id}@example.com" &&
-                    subject == "Kofi paid you USD 30.00" &&
-                    text.contains("Confirm it once you've received it, or dispute it.") &&
-                    html.contains("Confirm it once you&#39;ve received it, or dispute it.")
+                    subject == "Kofi says USD 30.00 is paid" &&
+                    text.contains("Check that it arrived, then confirm it.") &&
+                    html.contains("Check that it arrived, then confirm it.")
             },
         )
         val row = row(id)

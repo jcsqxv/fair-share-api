@@ -36,7 +36,7 @@ class EmailRendererTest {
         ) = renderer.render(outbox(type, resourceType), ama, "Flat 4").text
 
         assertThat(linkOf(NotificationType.SETTLEMENT_INITIATED, ResourceType.SETTLEMENT))
-            .contains("Confirm or dispute it: https://app.example/groups/$groupId/settlements/$resourceId")
+            .contains("Check the payment: https://app.example/groups/$groupId/settlements/$resourceId")
         assertThat(linkOf(NotificationType.RECURRING_EXPENSE_PAUSED, ResourceType.RECURRING_EXPENSE))
             .contains("https://app.example/groups/$groupId/recurring-expenses/$resourceId")
         assertThat(linkOf(NotificationType.MEMBER_LEFT, ResourceType.MEMBER)).contains("https://app.example/groups/$groupId\n")

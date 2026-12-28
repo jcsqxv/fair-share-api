@@ -60,8 +60,8 @@ class BalanceReminderJobIntegrationTest : ApiSecurityTestBase() {
         assertThat(reminders()).containsExactlyInAnyOrderEntriesOf(
             mapOf(
                 ama.id to ("You're owed USD 60.00 in ${group.name}" to "Confirm payments in the app when they arrive."),
-                kofi.id to ("You owe USD 30.00 in ${group.name}" to "Settle up when you can."),
-                yaw.id to ("You owe USD 30.00 in ${group.name}" to "Settle up when you can."),
+                kofi.id to ("You owe USD 30.00 in ${group.name}" to "Pay when you can."),
+                yaw.id to ("You owe USD 30.00 in ${group.name}" to "Pay when you can."),
             ),
         )
         assertThat(emailedTo()).containsExactlyInAnyOrder(ama.id, kofi.id, yaw.id)

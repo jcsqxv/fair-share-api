@@ -93,8 +93,8 @@ object NotificationTexts {
     ): NotificationMessage {
         val proof = reference?.let { "Reference: ${it.typed()}." } ?: "They added a photo of the payment."
         return NotificationMessage(
-            "$ACTOR paid you ${money(amount, currency)}",
-            "$proof Confirm it once you've received it, or dispute it.",
+            "$ACTOR says ${money(amount, currency)} is paid",
+            "$proof Check that it arrived, then confirm it.",
             payer,
         )
     }
@@ -110,7 +110,7 @@ object NotificationTexts {
         amount: Long,
         currency: String,
         reason: String,
-    ) = NotificationMessage("$ACTOR disputed your payment of ${money(amount, currency)}", reason.typed(), recipient)
+    ) = NotificationMessage("$ACTOR says your ${money(amount, currency)} didn't arrive", reason.typed(), recipient)
 
     fun settlementCancelled(
         payer: UUID,
@@ -129,7 +129,7 @@ object NotificationTexts {
         currency: String,
         group: String,
     ) = if (balance < 0) {
-        NotificationMessage("You owe ${money(-balance, currency)} in ${group.typed()}", "Settle up when you can.")
+        NotificationMessage("You owe ${money(-balance, currency)} in ${group.typed()}", "Pay when you can.")
     } else {
         NotificationMessage("You're owed ${money(balance, currency)} in ${group.typed()}", "Confirm payments in the app when they arrive.")
     }
@@ -142,12 +142,12 @@ object NotificationTexts {
     fun groupArchived(
         admin: UUID,
         group: String,
-    ) = NotificationMessage("$ACTOR archived ${group.typed()}", "Nothing can be added or changed until an admin reactivates it.", admin)
+    ) = NotificationMessage("$ACTOR archived ${group.typed()}", "Nothing can be added or changed until an admin reopens it.", admin)
 
     fun groupReactivated(
         admin: UUID,
         group: String,
-    ) = NotificationMessage("$ACTOR reactivated ${group.typed()}", "Expenses and payments can be added again.", admin)
+    ) = NotificationMessage("$ACTOR reopened ${group.typed()}", "Expenses and payments can be added again.", admin)
 
     fun joinRequested(
         person: UUID,
@@ -170,9 +170,9 @@ object NotificationTexts {
         title: String,
         people: List<UUID>,
     ) = if (people.size == 1) {
-        NotificationMessage("${title.typed()} stopped repeating", "$ACTOR is not an active member of the group.", people.single())
+        NotificationMessage("${title.typed()} stopped repeating", "$ACTOR isn't in the group any more.", people.single())
     } else {
-        NotificationMessage("${title.typed()} stopped repeating", "${people.size} people on it are no longer members of the group.")
+        NotificationMessage("${title.typed()} stopped repeating", "${people.size} people on it aren't in the group any more.")
     }
 
     /** What someone typed, unable to stand in for a name. */

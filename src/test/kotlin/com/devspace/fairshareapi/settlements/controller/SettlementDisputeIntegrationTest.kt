@@ -192,7 +192,7 @@ class SettlementDisputeIntegrationTest : ApiSecurityTestBase() {
             mapOf(
                 "user_id" to kofi.id,
                 "group_id" to group.id,
-                "title" to "Ama disputed your payment of USD 3.00",
+                "title" to "Ama says your USD 3.00 didn't arrive",
                 "body" to "Wrong amount",
             ),
         )

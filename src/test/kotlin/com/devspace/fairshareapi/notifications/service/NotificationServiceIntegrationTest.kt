@@ -54,7 +54,7 @@ class NotificationServiceIntegrationTest : ApiSecurityTestBase() {
         assertThat(rows.map { it["user_id"] }).containsExactlyInAnyOrder(ama.id, kofi.id)
         rows.forEach {
             assertThat(it["group_id"]).isEqualTo(group.id)
-            assertThat(it["title"]).isEqualTo("Ama disputed your payment of USD 1,200.00")
+            assertThat(it["title"]).isEqualTo("Ama says your USD 1,200.00 didn't arrive")
             assertThat(it["body"]).isEqualTo("Not received")
             assertThat(it["read"]).isEqualTo(false)
             assertThat(it["resource_type"]).isEqualTo("SETTLEMENT")
@@ -75,7 +75,7 @@ class NotificationServiceIntegrationTest : ApiSecurityTestBase() {
         assertThat(emails.map { it["user_id"] }).containsExactlyInAnyOrder(ama.id, kofi.id)
         emails.forEach {
             assertThat(it["notification_type"]).isEqualTo("SETTLEMENT_DISPUTED")
-            assertThat(it["subject"]).isEqualTo("Ama disputed your payment of USD 1,200.00")
+            assertThat(it["subject"]).isEqualTo("Ama says your USD 1,200.00 didn't arrive")
             assertThat(it["body"]).isEqualTo("Not received")
             assertThat(it["group_id"]).isEqualTo(group.id)
             assertThat(it["status"]).isEqualTo("PENDING")

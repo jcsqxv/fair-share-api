@@ -44,19 +44,19 @@ class NotificationTextsTest {
     fun `settlement messages say who paid or answered, and a dispute gives its reason`() {
         assertThat(shown("Kofi") { NotificationTexts.settlementInitiated(it, 3000, "USD", reference = "MOMO-123") })
             .isEqualTo(
-                NotificationMessage("Kofi paid you USD 30.00", "Reference: MOMO-123. Confirm it once you've received it, or dispute it."),
+                NotificationMessage("Kofi says USD 30.00 is paid", "Reference: MOMO-123. Check that it arrived, then confirm it."),
             )
         assertThat(shown("Kofi") { NotificationTexts.settlementInitiated(it, 3000, "USD", reference = null) })
             .isEqualTo(
                 NotificationMessage(
-                    "Kofi paid you USD 30.00",
-                    "They added a photo of the payment. Confirm it once you've received it, or dispute it.",
+                    "Kofi says USD 30.00 is paid",
+                    "They added a photo of the payment. Check that it arrived, then confirm it.",
                 ),
             )
         assertThat(shown("Ama") { NotificationTexts.settlementConfirmed(it, 3000, "USD") })
             .isEqualTo(NotificationMessage("Ama confirmed your payment of USD 30.00"))
         assertThat(shown("Ama") { NotificationTexts.settlementDisputed(it, 3000, "USD", "Wrong amount") })
-            .isEqualTo(NotificationMessage("Ama disputed your payment of USD 30.00", "Wrong amount"))
+            .isEqualTo(NotificationMessage("Ama says your USD 30.00 didn't arrive", "Wrong amount"))
         assertThat(shown("Kofi") { NotificationTexts.settlementCancelled(it, 3000, "USD") })
             .isEqualTo(NotificationMessage("Kofi cancelled their payment of USD 30.00"))
     }
@@ -66,23 +66,23 @@ class NotificationTextsTest {
         assertThat(shown("Yaw") { NotificationTexts.memberLeft(it, "Flat 4") })
             .isEqualTo(NotificationMessage("Yaw left Flat 4"))
         assertThat(NotificationTexts.balanceReminder(-3000, "USD", "Flat 4"))
-            .isEqualTo(NotificationMessage("You owe USD 30.00 in Flat 4", "Settle up when you can."))
+            .isEqualTo(NotificationMessage("You owe USD 30.00 in Flat 4", "Pay when you can."))
         assertThat(NotificationTexts.balanceReminder(6000, "USD", "Flat 4"))
             .isEqualTo(NotificationMessage("You're owed USD 60.00 in Flat 4", "Confirm payments in the app when they arrive."))
         assertThat(shown("Yaw") { NotificationTexts.memberJoined(it, "Flat 4") })
             .isEqualTo(NotificationMessage("Yaw joined Flat 4"))
         assertThat(shown("Ama") { NotificationTexts.groupArchived(it, "Flat 4") })
-            .isEqualTo(NotificationMessage("Ama archived Flat 4", "Nothing can be added or changed until an admin reactivates it."))
+            .isEqualTo(NotificationMessage("Ama archived Flat 4", "Nothing can be added or changed until an admin reopens it."))
         assertThat(shown("Ama") { NotificationTexts.groupReactivated(it, "Flat 4") })
-            .isEqualTo(NotificationMessage("Ama reactivated Flat 4", "Expenses and payments can be added again."))
+            .isEqualTo(NotificationMessage("Ama reopened Flat 4", "Expenses and payments can be added again."))
         assertThat(NotificationTexts.memberRemoved("Flat 4"))
             .isEqualTo(NotificationMessage("You were removed from Flat 4"))
         assertThat(NotificationTexts.recurringExpensePaused("Rent", "The group is archived."))
             .isEqualTo(NotificationMessage("Rent stopped repeating", "The group is archived."))
         assertThat(shown("Yaw") { NotificationTexts.recurringExpenseMembersLeft("Rent", listOf(it)) })
-            .isEqualTo(NotificationMessage("Rent stopped repeating", "Yaw is not an active member of the group."))
+            .isEqualTo(NotificationMessage("Rent stopped repeating", "Yaw isn't in the group any more."))
         assertThat(NotificationTexts.recurringExpenseMembersLeft("Rent", listOf(actor, UUID.randomUUID())))
-            .isEqualTo(NotificationMessage("Rent stopped repeating", "2 people on it are no longer members of the group."))
+            .isEqualTo(NotificationMessage("Rent stopped repeating", "2 people on it aren't in the group any more."))
     }
 
     @Test
@@ -97,7 +97,7 @@ class NotificationTextsTest {
     fun `what people typed can't stand in for the name`() {
         val message = NotificationTexts.settlementDisputed(actor, 3000, "USD", "Ask $ACTOR why")
 
-        assertThat(message.shownAs("Ama")).isEqualTo(NotificationMessage("Ama disputed your payment of USD 30.00", "Ask  why"))
+        assertThat(message.shownAs("Ama")).isEqualTo(NotificationMessage("Ama says your USD 30.00 didn't arrive", "Ask  why"))
         assertThat(NotificationTexts.memberRemoved("Flat $ACTOR").title).isEqualTo("You were removed from Flat ")
     }
 
