@@ -61,6 +61,12 @@ class ProductionConfigTest {
     }
 
     @Test
+    fun `logs leave out what a failed database row or a malformed address holds`() {
+        assertThat(effective("spring.datasource.hikari.data-source-properties.logServerErrorDetail")).isEqualTo("false")
+        assertThat(effective("logging.level.org.apache.coyote.http11.Http11Processor")).isEqualTo("warn")
+    }
+
+    @Test
     fun `only health is exposed, without details, and probes are on`() {
         assertThat(effective("management.endpoints.web.exposure.include")).isEqualTo("health")
         assertThat(effective("management.endpoint.health.show-details")).isEqualTo("never")

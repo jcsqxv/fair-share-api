@@ -89,7 +89,8 @@ class AuditLogService(
                 try {
                     objectMapper.convertValue(value, object : TypeReference<Map<String, Any>>() {})
                 } catch (e: Exception) {
-                    logger.warn("Conversion to audit Map failed: ${e.message}", e)
+                    // The message can quote what is being saved, such as a title or a note
+                    logger.warn("Could not write a {} into the audit log: {}", value.javaClass.simpleName, e.javaClass.simpleName)
                     null
                 }
             }
