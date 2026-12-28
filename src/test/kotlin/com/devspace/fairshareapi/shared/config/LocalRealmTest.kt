@@ -43,6 +43,16 @@ class LocalRealmTest {
     }
 
     @Test
+    fun `emailed links last long enough to be read, and no other link lasts longer`() {
+        val lifetimes = realm.path("attributes")
+
+        assertThat(lifetimes.path("actionTokenGeneratedByUserLifespan.verify-email").asString()).isEqualTo("86400")
+        assertThat(lifetimes.path("actionTokenGeneratedByUserLifespan.reset-credentials").asString()).isEqualTo("3600")
+        // Unset, so every other kind of link keeps Keycloak's short default
+        assertThat(realm.has("actionTokenGeneratedByUserLifespan")).isFalse()
+    }
+
+    @Test
     fun `registering asks for one name, and a last name an account already has is kept`() {
         assertThat(attributes.keys).containsExactlyInAnyOrder("username", "email", "firstName", "lastName")
         assertThat(attributes.getValue("firstName").path("displayName").asString()).isEqualTo("Your name")

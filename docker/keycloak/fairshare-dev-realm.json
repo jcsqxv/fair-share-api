@@ -10,6 +10,10 @@
   "rememberMe": true,
   "resetPasswordAllowed": true,
   "passwordPolicy": "length(8)",
+  "attributes": {
+    "actionTokenGeneratedByUserLifespan.verify-email": "86400",
+    "actionTokenGeneratedByUserLifespan.reset-credentials": "3600"
+  },
   "smtpServer": {
     "host": "mailpit",
     "port": "1025",
