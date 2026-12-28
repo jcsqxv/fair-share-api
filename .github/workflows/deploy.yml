@@ -1,0 +1,77 @@
+# Puts what changed online at Fly, only for a push to main and only after CI has passed for that same commit.
+# It is a workflow of its own, so that CI, which also runs for pull requests, has nothing to do with the secrets.
+# A push to main runs main's version of this file.
+name: Deploy
+on:
+  push:
+    branches:
+      - main
+    # As in CI, which this waits for
+    paths-ignore:
+      - "**/*.md"
+      - "docs/**"
+
+permissions: {}
+
+jobs:
+  ci:
+    name: Wait for CI
+    # Until the hosting is set up, both jobs are skipped and the run stays green
+    if: vars.HOSTING_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 65
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Wait until CI has passed for this commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: hosting/wait-for-ci.sh "$GITHUB_REPOSITORY" "$GITHUB_SHA"
+
+  deploy:
+    name: Deploy ${{ matrix.app }}
+    needs: ci
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    # Holds the secrets below; only main can use it
+    environment: production
+    permissions:
+      contents: read
+    strategy:
+      # One app's failure doesn't stop the other's deploy halfway
+      fail-fast: false
+      matrix:
+        include:
+          - app: api
+            name-secret: FLY_API_APP
+            token-secret: FLY_API_TOKEN
+          - app: keycloak
+            name-secret: FLY_KEYCLOAK_APP
+            token-secret: FLY_KEYCLOAK_TOKEN
+    # One deploy of an app at a time, and never stopped halfway
+    concurrency:
+      group: deploy-${{ matrix.app }}
+      cancel-in-progress: false
+    steps:
+      # The whole history, to compare with the version that is online
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Set up flyctl
+        uses: superfly/flyctl-actions/setup-flyctl@ed8efb33836e8b2096c7fd3ba1c8afe303ebbff1 # 1.6
+
+      - name: Deploy what changed
+        env:
+          APP: ${{ matrix.app }}
+          FLY_APP: ${{ secrets[matrix.name-secret] }}
+          FLY_API_TOKEN: ${{ secrets[matrix.token-secret] }}
+        run: hosting/deploy.sh "$APP"
