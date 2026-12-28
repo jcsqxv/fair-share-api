@@ -1,5 +1,6 @@
 package com.devspace.fairshareapi.shared.security
 
+import com.devspace.fairshareapi.shared.logging.RequestReference
 import com.devspace.fairshareapi.shared.ratelimit.IpRateLimitFilter
 import com.devspace.fairshareapi.shared.ratelimit.RateLimiter
 import com.devspace.fairshareapi.shared.ratelimit.UserRateLimitFilter
@@ -91,7 +92,7 @@ class SecurityConfig(
                     allowedOrigins = this@SecurityConfig.allowedOrigins.map { it.trim().trimEnd('/') }.filter { it.isNotEmpty() }
                     allowedMethods = listOf("GET", "POST", "PUT", "PATCH", "DELETE")
                     allowedHeaders = listOf(HttpHeaders.AUTHORIZATION, HttpHeaders.CONTENT_TYPE, "Idempotency-Key")
-                    exposedHeaders = listOf(HttpHeaders.RETRY_AFTER)
+                    exposedHeaders = listOf(HttpHeaders.RETRY_AFTER, RequestReference.HEADER)
                     allowCredentials = false
                     maxAge = 3600
                 },

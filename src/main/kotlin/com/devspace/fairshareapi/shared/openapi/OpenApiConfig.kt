@@ -36,7 +36,9 @@ class OpenApiConfig {
                     .description(
                         "Shared expenses and balances for groups. Every endpoint needs a Keycloak access token " +
                             "unless marked otherwise. Lists are paged with `page` (from 0) and `size` " +
-                            "(20 by default; at most 50, or 100 for audit logs), and some take `sort=field,asc|desc`.",
+                            "(20 by default; at most 50, or 100 for audit logs), and some take `sort=field,asc|desc`. " +
+                            "Every response has an `X-Request-Reference` header, such as `7KQ2-MX9D`, which finds the " +
+                            "request in the API's logs.",
                     ),
             ).components(
                 Components().addSecuritySchemes(
@@ -88,6 +90,7 @@ class OpenApiConfig {
                 "403" to "Not allowed for this person, such as a non-member or non-admin: `ACCESS_DENIED`.",
                 "404" to "Not found, or not visible to this person: a `*_NOT_FOUND` code.",
                 "429" to "Too many requests: `RATE_LIMITED`. The `Retry-After` header gives the seconds to wait.",
+                "500" to "An unexpected error: `INTERNAL_SERVER_ERROR`. `reference` finds it in the API's logs.",
             )
     }
 }

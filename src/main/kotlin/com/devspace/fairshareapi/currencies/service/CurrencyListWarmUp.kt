@@ -1,5 +1,6 @@
 package com.devspace.fairshareapi.currencies.service
 
+import com.devspace.fairshareapi.shared.logging.RequestReference
 import org.slf4j.LoggerFactory
 import org.springframework.beans.factory.annotation.Value
 import org.springframework.boot.context.event.ApplicationReadyEvent
@@ -21,7 +22,7 @@ class CurrencyListWarmUp(
 
     @EventListener(ApplicationReadyEvent::class)
     fun onReady() {
-        if (enabled) Thread.ofVirtual().name("currency-list-warm-up").start { warmUp() }
+        if (enabled) Thread.ofVirtual().name("currency-list-warm-up").start(RequestReference.carry { warmUp() })
     }
 
     fun warmUp() {

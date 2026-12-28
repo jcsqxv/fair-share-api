@@ -11,7 +11,9 @@ class JsonResponseWriter {
             response: HttpServletResponse,
             code: String,
             message: String,
+            reference: String? = null,
         ) {
+            val referenceField = if (reference == null) "" else ",\n        \"reference\": \"$reference\""
             response.status = status.value()
             response.contentType = MediaType.APPLICATION_JSON_VALUE
             response.writer.write(
@@ -20,7 +22,7 @@ class JsonResponseWriter {
                     "error": {
                         "code": "$code",
                         "message": "$message",
-                        "details": []
+                        "details": []$referenceField
                     }
                 }
                 """.trimIndent(),

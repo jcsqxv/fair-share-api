@@ -1,5 +1,6 @@
 package com.devspace.fairshareapi.audit.scheduler
 
+import com.devspace.fairshareapi.shared.logging.RequestReference
 import net.javacrumbs.shedlock.spring.annotation.SchedulerLock
 import org.slf4j.LoggerFactory
 import org.springframework.boot.context.event.ApplicationReadyEvent
@@ -22,7 +23,7 @@ class AuditPartitionJob(
     private val logger = LoggerFactory.getLogger(this::class.java)
 
     @EventListener(ApplicationReadyEvent::class)
-    fun onStartup() = ensure()
+    fun onStartup() = RequestReference.within { ensure() }
 
     @Scheduled(cron = $$"${app.scheduler.audit-partitions.cron}")
     @SchedulerLock(name = "auditPartitionJob", lockAtMostFor = "PT10M")
