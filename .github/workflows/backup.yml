@@ -1,0 +1,48 @@
+# Every night, an encrypted copy of both databases goes to R2, where it is kept for 14 days.
+# GitHub runs a schedule only from the default branch, so this is always develop's version, whatever is on main.
+# If it fails, GitHub emails the person who last changed the schedule below.
+name: Backup
+on:
+  schedule:
+    - cron: "40 1 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: backup
+  cancel-in-progress: false
+
+jobs:
+  backup:
+    # Until the hosting is set up, the job is skipped and the run stays green
+    if: vars.HOSTING_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    # Holds the secrets below; only develop can use it
+    environment: backup
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Install age
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq age
+
+      - name: Save both databases
+        env:
+          DB_HOST: ${{ secrets.DB_HOST }}
+          DB_PORT: ${{ secrets.DB_PORT }}
+          DB_CA: ${{ secrets.DB_CA }}
+          API_DB_NAME: ${{ secrets.API_DB_NAME }}
+          API_DB_PASSWORD: ${{ secrets.API_DB_PASSWORD }}
+          KEYCLOAK_DB_NAME: ${{ secrets.KEYCLOAK_DB_NAME }}
+          KEYCLOAK_DB_PASSWORD: ${{ secrets.KEYCLOAK_DB_PASSWORD }}
+          R2_ENDPOINT: ${{ secrets.R2_ENDPOINT }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.BACKUP_ACCESS_KEY }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.BACKUP_SECRET_KEY }}
+          BACKUP_PUBLIC_KEY: ${{ secrets.BACKUP_PUBLIC_KEY }}
+          BACKUP_BUCKET: ${{ secrets.BACKUP_BUCKET }}
+        run: hosting/backup.sh
