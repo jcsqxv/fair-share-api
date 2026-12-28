@@ -74,6 +74,28 @@ class LocalRealmTest {
     }
 
     @Test
+    fun `sign-in and admin events are saved for 90 days, without what an admin sent`() {
+        val ninetyDays = 90 * 24 * 60 * 60
+
+        assertThat(realm.path("eventsEnabled").asBoolean(false)).isTrue()
+        assertThat(realm.path("eventsExpiration").asInt(0)).isEqualTo(ninetyDays)
+        assertThat(realm.path("enabledEventTypes").toList().map { it.asString() }).contains(
+            "LOGIN",
+            "LOGIN_ERROR",
+            "REGISTER",
+            "SEND_RESET_PASSWORD",
+            "RESET_PASSWORD",
+            "UPDATE_PASSWORD",
+        )
+
+        assertThat(realm.path("adminEventsEnabled").asBoolean(false)).isTrue()
+        // Keycloak has no field for this one, only an attribute
+        assertThat(realm.path("attributes").path("adminEventsExpiration").asString()).isEqualTo("$ninetyDays")
+        // The details can hold personal data
+        assertThat(realm.path("adminEventsDetailsEnabled").asBoolean(true)).isFalse()
+    }
+
+    @Test
     fun `a new person has 30 minutes to choose a password`() {
         assertThat(realm.path("accessCodeLifespanUserAction").asInt(0)).isEqualTo(1800)
     }
