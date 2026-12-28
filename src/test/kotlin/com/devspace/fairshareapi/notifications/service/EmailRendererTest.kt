@@ -39,6 +39,17 @@ class EmailRendererTest {
     }
 
     @Test
+    fun `in dark mode the email is on the same dark grey as the app`() {
+        val email = renderer.render(outbox(NotificationType.BALANCE_REMINDER, ResourceType.GROUP), ama, "Flat 4")
+
+        assertThat(email.html).contains(
+            ".page { background: #18181c !important; }",
+            ".button a { color: #18181c !important; }",
+            ".footer { border-color: #3b3b44 !important; }",
+        )
+    }
+
+    @Test
     fun `each kind of link points at the right page`() {
         fun linkOf(
             type: NotificationType,
