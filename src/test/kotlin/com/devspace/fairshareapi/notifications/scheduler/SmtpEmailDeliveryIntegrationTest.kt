@@ -69,9 +69,9 @@ class SmtpEmailDeliveryIntegrationTest : ApiSecurityTestBase() {
         val sent =
             listOf(
                 Triple(
-                    NotificationType.EXPENSE_ADDED,
-                    ResourceType.EXPENSE,
-                    NotificationTexts.expenseAdded(kofi.id, "Rent", 120000, "USD", false),
+                    NotificationType.RECURRING_EXPENSE_PAUSED,
+                    ResourceType.RECURRING_EXPENSE,
+                    NotificationTexts.recurringExpensePaused("Rent", "The group is archived."),
                 ),
                 Triple(
                     NotificationType.SETTLEMENT_INITIATED,

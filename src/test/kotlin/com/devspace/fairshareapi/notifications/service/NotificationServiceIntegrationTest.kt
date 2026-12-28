@@ -54,10 +54,10 @@ class NotificationServiceIntegrationTest : ApiSecurityTestBase() {
         assertThat(rows.map { it["user_id"] }).containsExactlyInAnyOrder(ama.id, kofi.id)
         rows.forEach {
             assertThat(it["group_id"]).isEqualTo(group.id)
-            assertThat(it["title"]).isEqualTo("Ama added Rent")
-            assertThat(it["body"]).isEqualTo("USD 1,200.00")
+            assertThat(it["title"]).isEqualTo("Ama disputed your payment of USD 1,200.00")
+            assertThat(it["body"]).isEqualTo("Not received")
             assertThat(it["read"]).isEqualTo(false)
-            assertThat(it["resource_type"]).isEqualTo("EXPENSE")
+            assertThat(it["resource_type"]).isEqualTo("SETTLEMENT")
         }
     }
 
@@ -74,9 +74,9 @@ class NotificationServiceIntegrationTest : ApiSecurityTestBase() {
             )
         assertThat(emails.map { it["user_id"] }).containsExactlyInAnyOrder(ama.id, kofi.id)
         emails.forEach {
-            assertThat(it["notification_type"]).isEqualTo("EXPENSE_ADDED")
-            assertThat(it["subject"]).isEqualTo("Ama added Rent")
-            assertThat(it["body"]).isEqualTo("USD 1,200.00")
+            assertThat(it["notification_type"]).isEqualTo("SETTLEMENT_DISPUTED")
+            assertThat(it["subject"]).isEqualTo("Ama disputed your payment of USD 1,200.00")
+            assertThat(it["body"]).isEqualTo("Not received")
             assertThat(it["group_id"]).isEqualTo(group.id)
             assertThat(it["status"]).isEqualTo("PENDING")
         }
@@ -142,10 +142,10 @@ class NotificationServiceIntegrationTest : ApiSecurityTestBase() {
     private fun notifyBoth() {
         notificationService.notify(
             userIds = listOf(ama.id, kofi.id),
-            type = NotificationType.EXPENSE_ADDED,
-            message = NotificationTexts.expenseAdded(ama.id, "Rent", 120000, "USD", recurring = false),
+            type = NotificationType.SETTLEMENT_DISPUTED,
+            message = NotificationTexts.settlementDisputed(ama.id, 120000, "USD", "Not received"),
             groupId = group.id,
-            resourceType = ResourceType.EXPENSE,
+            resourceType = ResourceType.SETTLEMENT,
             resourceId = resourceId,
         )
     }

@@ -90,23 +90,14 @@ class EmailRenderer(
         val group = email.groupId?.let { "$frontendUrl/groups/$it" }
         val resource =
             when (email.resourceType) {
-                ResourceType.EXPENSE -> group?.let { "$it/expenses/${email.resourceId}" }
                 ResourceType.SETTLEMENT -> group?.let { "$it/settlements/${email.resourceId}" }
                 ResourceType.RECURRING_EXPENSE -> group?.let { "$it/recurring-expenses/${email.resourceId}" }
                 ResourceType.JOIN_REQUEST -> group?.let { "$it/join-requests" }
-                ResourceType.GROUP, ResourceType.MEMBER, null -> group
+                ResourceType.EXPENSE, ResourceType.GROUP, ResourceType.MEMBER, null -> group
             } ?: group
         val openGroup = Action("Open the group", group ?: frontendUrl)
 
         return when (email.notificationType) {
-            NotificationType.EXPENSE_ADDED,
-            NotificationType.EXPENSE_EDITED,
-            NotificationType.EXPENSE_RESTORED,
-            -> Action("View the expense", resource ?: frontendUrl)
-
-            // Its page is gone
-            NotificationType.EXPENSE_DELETED -> openGroup
-
             NotificationType.SETTLEMENT_INITIATED -> Action("Confirm or dispute it", resource ?: frontendUrl)
 
             NotificationType.SETTLEMENT_CONFIRMED,
@@ -118,6 +109,10 @@ class EmailRenderer(
 
             NotificationType.BALANCE_REMINDER -> Action("See your balances", group?.let { "$it/balances" } ?: frontendUrl)
 
+            NotificationType.EXPENSE_ADDED,
+            NotificationType.EXPENSE_EDITED,
+            NotificationType.EXPENSE_DELETED,
+            NotificationType.EXPENSE_RESTORED,
             NotificationType.MEMBER_JOINED,
             NotificationType.MEMBER_LEFT,
             NotificationType.GROUP_ARCHIVED,

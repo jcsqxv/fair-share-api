@@ -116,7 +116,10 @@ class RecurringExpenseJobIntegrationTest : ApiSecurityTestBase() {
         ).isEqualTo(kofi.id)
         assertThat(nextDue(id)).isEqualTo(due.plusMonths(1))
 
-        // Everyone else on it is told, as for any expense
+        // Everyone else on it is told in the app, as for any expense, and nobody by email
+        assertThat(
+            jdbcTemplate.queryForObject("SELECT count(*) FROM email_outbox WHERE resource_id = ?", Int::class.java, expense["id"]),
+        ).isZero()
         assertThat(
             jdbcTemplate.queryForList(
                 "SELECT user_id, ${shown(
