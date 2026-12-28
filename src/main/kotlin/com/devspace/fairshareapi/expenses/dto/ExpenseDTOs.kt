@@ -11,6 +11,7 @@ import com.devspace.fairshareapi.shared.storage.ImageUrls
 import com.devspace.fairshareapi.shared.validation.NoControlCharacters
 import com.devspace.fairshareapi.shared.validation.SingleLine
 import com.devspace.fairshareapi.users.dto.UserSummaryDTO
+import com.fasterxml.jackson.annotation.JsonInclude
 import io.swagger.v3.oas.annotations.Parameter
 import io.swagger.v3.oas.annotations.media.Schema
 import jakarta.validation.Valid
@@ -81,6 +82,17 @@ data class ExpenseRequest(
     @field:Valid
     @field:NotEmpty(message = "At least one participant is required.")
     val splits: List<ExpenseSplitRequestDTO>,
+    /**
+     * The version being edited, from the details. Not used when adding. Left out of the JSON when empty, so a
+     * request without one keeps the fingerprint an Idempotency-Key was stored with.
+     */
+    @field:Schema(
+        description =
+            "Only for editing: the version the edit was made on. When it isn't the current one, the edit is refused " +
+                "with `409 EDIT_CONFLICT`. Without it, the edit is saved whatever the current version is.",
+    )
+    @get:JsonInclude(JsonInclude.Include.NON_NULL)
+    val version: Long? = null,
 ) {
     companion object {
         /** 10^12 minor units: large enough for any real expense, small enough that sums never overflow. */
@@ -136,6 +148,12 @@ data class ExpenseDetailDTO(
     val deletedAt: Instant? = null,
     /** Who deleted it; null when it isn't deleted, and for some deleted long ago. */
     val deletedBy: UserSummaryDTO? = null,
+    // The default is for replaying the stored response of an expense added before versions: a new one is at 1
+    @field:Schema(
+        description = "Goes up each time the content changes. Send it back when editing.",
+        requiredMode = Schema.RequiredMode.REQUIRED,
+    )
+    val version: Long = 1,
 )
 
 /**
@@ -223,6 +241,7 @@ fun Expense.toDetailDTO(
         recurringExpenseId = this.recurringExpenseId,
         deletedAt = this.deletedAt,
         deletedBy = this.deletedBy?.let { UserSummaryDTO(it, imageUrls.avatar(it)) },
+        version = this.version,
     )
 
 fun ExpenseSplit.toDTO(): ExpenseSplitDTO =

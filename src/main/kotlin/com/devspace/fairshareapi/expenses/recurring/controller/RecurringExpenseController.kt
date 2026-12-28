@@ -5,6 +5,7 @@ import com.devspace.fairshareapi.expenses.controller.IDEMPOTENT_REPLAYED
 import com.devspace.fairshareapi.expenses.recurring.dto.RecurringExpenseDTO
 import com.devspace.fairshareapi.expenses.recurring.dto.RecurringExpenseRequest
 import com.devspace.fairshareapi.expenses.recurring.service.RecurringExpenseService
+import io.swagger.v3.oas.annotations.Operation
 import jakarta.validation.Valid
 import org.springdoc.core.annotations.ParameterObject
 import org.springframework.data.domain.Page
@@ -63,6 +64,11 @@ class RecurringExpenseController(
     ): RecurringExpenseDTO = recurringExpenseService.get(groupId, id)
 
     /** Replaces the template; only expenses created from now on change. Its creator or an admin. */
+    @Operation(
+        description =
+            "Replaces the whole template. With the `version` the edit was made on, `409 EDIT_CONFLICT` when it has " +
+                "changed since, unless what is stored is already the same as the request, as after a retry.",
+    )
     @PutMapping("/{id}")
     fun update(
         @PathVariable groupId: UUID,

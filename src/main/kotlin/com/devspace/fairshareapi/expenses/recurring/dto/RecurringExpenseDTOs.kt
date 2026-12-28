@@ -11,6 +11,7 @@ import com.devspace.fairshareapi.shared.openapi.MINOR_UNITS
 import com.devspace.fairshareapi.shared.validation.NoControlCharacters
 import com.devspace.fairshareapi.shared.validation.SingleLine
 import com.devspace.fairshareapi.users.dto.UserSummaryDTO
+import com.fasterxml.jackson.annotation.JsonInclude
 import io.swagger.v3.oas.annotations.media.Schema
 import jakarta.validation.Valid
 import jakarta.validation.constraints.Max
@@ -62,6 +63,17 @@ data class RecurringExpenseRequest(
     @field:NotNull(message = "Start date is required.")
     val startDate: LocalDate,
     val endDate: LocalDate? = null,
+    /**
+     * The version being edited, from the details. Not used when adding. Left out of the JSON when empty, so a
+     * request without one keeps the fingerprint an Idempotency-Key was stored with.
+     */
+    @field:Schema(
+        description =
+            "Only for editing: the version the edit was made on. When it isn't the current one, the edit is refused " +
+                "with `409 EDIT_CONFLICT`. Without it, the edit is saved whatever the current version is.",
+    )
+    @get:JsonInclude(JsonInclude.Include.NON_NULL)
+    val version: Long? = null,
 ) {
     /** The expense this template describes, on [date]. */
     fun toExpenseRequest(date: LocalDate) =
@@ -127,6 +139,12 @@ data class RecurringExpenseDTO(
     val pausedMembers: List<UserSummaryDTO>,
     val createdAt: Instant,
     val updatedAt: Instant,
+    @field:Schema(
+        description =
+            "Goes up each time it is edited, paused, resumed or ended, not when it adds an expense. Send it back when editing.",
+        requiredMode = Schema.RequiredMode.REQUIRED,
+    )
+    val version: Long,
 )
 
 fun RecurringExpense.toDTO(users: Map<UUID, UserSummaryDTO>): RecurringExpenseDTO {
@@ -154,6 +172,7 @@ fun RecurringExpense.toDTO(users: Map<UUID, UserSummaryDTO>): RecurringExpenseDT
         pausedMembers = membersLeft,
         createdAt = createdAt,
         updatedAt = updatedAt,
+        version = version,
     )
 }
 

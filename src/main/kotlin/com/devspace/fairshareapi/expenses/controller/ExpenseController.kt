@@ -54,6 +54,11 @@ class ExpenseController(
     ): ExpenseDetailDTO = expenseService.getExpense(groupId, expenseId)
 
     /** Replaces the whole expense; the body is the same as for adding one. */
+    @Operation(
+        description =
+            "Replaces the whole expense. With the `version` the edit was made on, `409 EDIT_CONFLICT` when it has " +
+                "changed since, unless what is stored is already the same as the request, as after a retry.",
+    )
     @PutMapping("/{expenseId}")
     fun updateExpense(
         @PathVariable groupId: UUID,

@@ -109,4 +109,7 @@ class RecurringExpense(
     @LastModifiedDate
     @Column(nullable = false)
     var updatedAt: Instant = Instant.now(),
+    // Written only by the repository's countUp, which compares and counts in one statement
+    @Column(nullable = false, updatable = false)
+    var version: Long = 1,
 ) : BaseEntity()

@@ -20,6 +20,7 @@ import com.devspace.fairshareapi.groups.domain.MemberRole
 import com.devspace.fairshareapi.groups.service.GroupService
 import com.devspace.fairshareapi.shared.PageableSanitizer
 import com.devspace.fairshareapi.shared.exception.BusinessRuleException
+import com.devspace.fairshareapi.shared.exception.EditConflictException
 import com.devspace.fairshareapi.shared.exception.InvalidStateTransitionException
 import com.devspace.fairshareapi.shared.exception.RecurringExpenseNotFoundException
 import com.devspace.fairshareapi.shared.exception.UnauthorizedException
@@ -133,6 +134,9 @@ class RecurringExpenseService(
     /**
      * Replaces the template; expenses already created keep what they were. An active template's next due
      * date is worked out again from today, on the new schedule.
+     *
+     * An edit made on a version that is no longer the current one is refused, unless it asks for what is already
+     * stored, such as a retry whose first answer was lost: that changes nothing.
      */
     @Transactional
     fun update(
@@ -141,6 +145,14 @@ class RecurringExpenseService(
         request: RecurringExpenseRequest,
     ): RecurringExpenseDTO {
         val template = lockForChange(groupId, id)
+        // Before any other check, as an outdated edit can fail those for reasons its author can't see yet
+        val version = recurringExpenseRepository.countUp(id, request.version)
+        if (version == null) {
+            if (!template.hasContentOf(request)) throw EditConflictException("recurring expense")
+            return toDTOs(listOf(template)).single()
+        }
+        template.version = version
+
         val before = template.auditSnapshot()
         val currency = checkSchedule(groupId, request, keptStartDate = template.startDate)
         checkPeople(groupId, request.toExpenseRequest(request.startDate))
@@ -249,6 +261,22 @@ class RecurringExpenseService(
         return template
     }
 
+    /** Whether saving [request] would leave the template's content as it is. */
+    private fun RecurringExpense.hasContentOf(request: RecurringExpenseRequest): Boolean =
+        title == request.title.trim() &&
+            amount == request.amount &&
+            currency == (request.currency?.uppercase() ?: groupService.internalGetGroupCurrency(groupId)) &&
+            splitType == request.splitType &&
+            eachPaidOwnShare == request.eachPaidOwnShare &&
+            category == request.category?.trim()?.ifEmpty { null } &&
+            notes == request.notes?.trim()?.ifEmpty { null } &&
+            frequency == request.frequency &&
+            dayOfMonth == request.dayOfMonth &&
+            startDate == request.startDate &&
+            endDate == request.endDate &&
+            payers.map { it.userId to it.amount } == request.payers.orEmpty().map { it.userId to it.amount } &&
+            splits.map { it.userId to it.amount } == request.splits.map { it.userId to it.amount }
+
     private fun requireStatus(
         template: RecurringExpense,
         status: RecurringExpenseStatus,
@@ -266,6 +294,7 @@ class RecurringExpenseService(
         action: AuditAction,
         before: Map<String, Any?>,
     ): RecurringExpenseDTO {
+        template.version = checkNotNull(recurringExpenseRepository.countUp(template.id))
         recurringExpenseRepository.saveAndFlush(template)
         audit(template, action, before)
         return toDTOs(listOf(template)).single()

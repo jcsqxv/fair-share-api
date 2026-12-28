@@ -21,6 +21,24 @@ data class ExpenseRateKey(
 }
 
 interface ExpenseRepository : JpaRepository<Expense, UUID> {
+    /**
+     * Counts the version up and returns the new one. With an [expected] version, only while that is still the
+     * current one, and null when it isn't: the database compares and counts in one statement, so of several edits
+     * made on the same version only one gets through.
+     */
+    @Query(
+        value = """
+            UPDATE expenses SET version = version + 1
+            WHERE id = :id AND version = COALESCE(CAST(:expected AS bigint), version)
+            RETURNING version
+        """,
+        nativeQuery = true,
+    )
+    fun countUp(
+        @Param("id") id: UUID,
+        @Param("expected") expected: Long? = null,
+    ): Long?
+
     /** Whether a recurring expense has created its expense for [date], deleted or not. */
     @Query(
         value = "SELECT EXISTS (SELECT 1 FROM expenses WHERE recurring_expense_id = :id AND occurrence_date = :date)",

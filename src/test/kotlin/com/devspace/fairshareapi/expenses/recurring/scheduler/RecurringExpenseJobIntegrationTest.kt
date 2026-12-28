@@ -164,6 +164,20 @@ class RecurringExpenseJobIntegrationTest : ApiSecurityTestBase() {
     }
 
     @Test
+    fun `adding its expenses doesn't count as an edit of the template, but the job pausing it does`() {
+        val id = weekly(startDate = today.minusDays(7))
+
+        job.run(today)
+        assertThat(expenses(id)).hasSize(2)
+        assertThat(version(id)).isEqualTo(1)
+
+        leave(group.id, yaw)
+        job.run(today.plusDays(7))
+        assertThat(status(id)).isEqualTo("PAUSED")
+        assertThat(version(id)).isEqualTo(2)
+    }
+
+    @Test
     fun `a template ends after its last period`() {
         val id = weekly(startDate = today.minusDays(7), endDate = today.plusDays(3))
 
@@ -420,6 +434,9 @@ class RecurringExpenseJobIntegrationTest : ApiSecurityTestBase() {
 
     private fun status(id: UUID): String =
         jdbcTemplate.queryForObject("SELECT status FROM recurring_expenses WHERE id = ?", String::class.java, id)!!
+
+    private fun version(id: UUID): Long =
+        jdbcTemplate.queryForObject("SELECT version FROM recurring_expenses WHERE id = ?", Long::class.java, id)!!
 
     private fun nextDue(id: UUID): LocalDate? =
         jdbcTemplate.queryForObject("SELECT next_due_date FROM recurring_expenses WHERE id = ?", LocalDate::class.java, id)
