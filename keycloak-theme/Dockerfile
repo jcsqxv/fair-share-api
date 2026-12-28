@@ -1,7 +1,8 @@
 # syntax=docker/dockerfile:1
 
 # Keycloak with FairShare's sign-in pages: the theme is built here, so nobody needs Node or Maven.
-# `docker build --target jar --output keycloak-theme/dist_keycloak keycloak-theme` saves only the theme's JAR, for another Keycloak.
+# `docker build --target jar --output keycloak-theme/dist_keycloak keycloak-theme` saves only the theme's JAR and the
+# list of common passwords, for another Keycloak.
 
 FROM node:26-bookworm-slim@sha256:91800df00693b328158b9ed5ed77eb28d63afdba500fed37789eed57dc17e214 AS node
 
@@ -20,9 +21,13 @@ COPY package.json package-lock.json ./
 RUN npm ci --ignore-scripts --no-audit --no-fund
 COPY . .
 RUN --mount=type=cache,target=/root/.m2 npm run build:jar
+# The realm's password policy names this file, one password a line
+RUN cat common-passwords/own.txt common-passwords/public.txt > dist_keycloak/common-passwords.txt
 
 FROM scratch AS jar
-COPY --from=build /theme/dist_keycloak/fairshare-theme.jar /
+COPY --from=build /theme/dist_keycloak/fairshare-theme.jar /theme/dist_keycloak/common-passwords.txt /
 
 FROM quay.io/keycloak/keycloak:26.8.4@sha256:d6fa62cdbf02f731d58ecc23d26dc90d3696a7bd839d6452189ad19b454bb165
 COPY --from=build /theme/dist_keycloak/fairshare-theme.jar /opt/keycloak/providers/
+COPY --from=build /theme/dist_keycloak/common-passwords.txt /opt/keycloak/data/password-blacklists/
+COPY common-passwords/licence.txt /opt/keycloak/data/password-blacklists/common-passwords-licence.txt
