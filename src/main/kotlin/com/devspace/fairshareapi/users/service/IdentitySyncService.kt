@@ -5,12 +5,16 @@ import com.devspace.fairshareapi.users.domain.ExternalIdentity
 import com.devspace.fairshareapi.users.domain.User
 import com.devspace.fairshareapi.users.repository.ExternalIdentityRepository
 import com.devspace.fairshareapi.users.repository.UserRepository
+import org.hibernate.JDBCException
+import org.hibernate.exception.ConstraintViolationException
+import org.hibernate.exception.ConstraintViolationException.ConstraintKind
 import org.slf4j.LoggerFactory
 import org.springframework.beans.factory.annotation.Value
+import org.springframework.dao.DataIntegrityViolationException
 import org.springframework.security.oauth2.jwt.Jwt
 import org.springframework.security.oauth2.server.resource.InvalidBearerTokenException
 import org.springframework.stereotype.Service
-import org.springframework.transaction.annotation.Transactional
+import org.springframework.transaction.support.TransactionTemplate
 
 /**
  * Bridges external IdP identities (Keycloak, Auth0, etc.) with internal user records.
@@ -30,15 +34,42 @@ class IdentitySyncService(
     @Value("\${app.security.provider-name:keycloak}") private val defaultProviderName: String,
     private val externalIdentityRepository: ExternalIdentityRepository,
     private val deletedIdentities: DeletedIdentities,
+    private val transactionTemplate: TransactionTemplate,
 ) {
     private val logger = LoggerFactory.getLogger(IdentitySyncService::class.java)
 
     /**
      * Resolves an external JWT to an internal [User], provisioning one if necessary,
      * and synchronizes profile data from the token claims.
+     *
+     * The app sends several requests at once after a first sign-in, and each may find no user and
+     * try to create it. The database lets one through; the others start again and find that one.
+     * A failed insert ends its transaction, so each attempt runs in its own, with every check repeated.
      */
-    @Transactional
     fun syncUser(jwt: Jwt): User {
+        var attempt = 1
+        while (true) {
+            try {
+                return transactionTemplate.execute { resolveUser(jwt) }
+            } catch (ex: DataIntegrityViolationException) {
+                val violation = ex.cause as? ConstraintViolationException
+                if (violation?.kind != ConstraintKind.UNIQUE || attempt == MAX_ATTEMPTS) {
+                    // Not the exception itself: Postgres puts the email in its message
+                    logger.error(
+                        "Could not save the user of a token, constraint={}, sqlState={}, attempt={}",
+                        violation?.constraintName,
+                        (ex.cause as? JDBCException)?.sqlState,
+                        attempt,
+                    )
+                    throw ex
+                }
+                logger.debug("Another request created the same user or identity first, trying again")
+                attempt++
+            }
+        }
+    }
+
+    private fun resolveUser(jwt: Jwt): User {
         // Without `sub` there is no identity to look up or link; reject with 401.
         val externalSubject =
             jwt.subject ?: throw InvalidBearerTokenException("Token has no subject")
@@ -113,6 +144,8 @@ class IdentitySyncService(
 
         user.addExternalIdentity(identity)
         val savedUser = userRepository.save(user)
+        // Insert now, so the line below is only logged for a user that was really created
+        userRepository.flush()
 
         logger.info("JIT-provisioned user id={} from provider={}", savedUser.id, providerName)
         return savedUser
@@ -212,5 +245,8 @@ class IdentitySyncService(
 
     private companion object {
         const val MAX_PICTURE_URL_LENGTH = 512
+
+        // Two logins of one new person can lose twice: first creating the user, then linking their identity
+        const val MAX_ATTEMPTS = 3
     }
 }

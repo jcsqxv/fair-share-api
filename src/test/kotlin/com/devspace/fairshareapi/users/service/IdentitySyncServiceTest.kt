@@ -5,33 +5,44 @@ import com.devspace.fairshareapi.users.domain.User
 import com.devspace.fairshareapi.users.repository.ExternalIdentityRepository
 import com.devspace.fairshareapi.users.repository.UserRepository
 import org.assertj.core.api.Assertions.assertThat
+import org.hibernate.exception.ConstraintViolationException
+import org.hibernate.exception.ConstraintViolationException.ConstraintKind
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import org.mockito.kotlin.any
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
+import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
+import org.springframework.dao.DataIntegrityViolationException
 import org.springframework.security.oauth2.jwt.Jwt
 import org.springframework.security.oauth2.server.resource.InvalidBearerTokenException
+import org.springframework.transaction.PlatformTransactionManager
+import org.springframework.transaction.support.SimpleTransactionStatus
+import org.springframework.transaction.support.TransactionTemplate
+import java.sql.SQLException
 import java.time.Instant
 
 class IdentitySyncServiceTest {
     private val userRepository: UserRepository = mock()
     private val externalIdentityRepository: ExternalIdentityRepository = mock()
+    private val transactionManager: PlatformTransactionManager = mock()
     private val defaultProviderName = "keycloak"
 
     private lateinit var service: IdentitySyncService
 
     @BeforeEach
     fun setup() {
+        whenever(transactionManager.getTransaction(any())).thenAnswer { SimpleTransactionStatus() }
         service =
             IdentitySyncService(
                 userRepository = userRepository,
                 defaultProviderName = defaultProviderName,
                 externalIdentityRepository = externalIdentityRepository,
                 deletedIdentities = mock(),
+                transactionTemplate = TransactionTemplate(transactionManager),
             )
     }
 
@@ -348,6 +359,39 @@ class IdentitySyncServiceTest {
         assertThat(result.email).isEqualTo("changed@example.com")
         verify(userRepository).save(user)
     }
+
+    @Test
+    fun `syncUser does not try again when another kind of constraint is broken`() {
+        val violation = violation(ConstraintKind.CHECK)
+        whenever(userRepository.save(any<User>())).thenThrow(violation)
+
+        val thrown = assertThrows<DataIntegrityViolationException> { service.syncUser(newPersonJwt()) }
+
+        assertThat(thrown).isSameAs(violation)
+        verify(userRepository).save(any())
+    }
+
+    @Test
+    fun `syncUser gives up when a unique constraint keeps breaking`() {
+        whenever(userRepository.save(any<User>())).thenThrow(violation(ConstraintKind.UNIQUE))
+
+        assertThrows<DataIntegrityViolationException> { service.syncUser(newPersonJwt()) }
+
+        verify(userRepository, times(3)).save(any())
+        verify(transactionManager, times(3)).rollback(any())
+    }
+
+    private fun newPersonJwt() =
+        mockJwt(
+            subject = "sub-123",
+            claims = mapOf("email" to "new@example.com", "email_verified" to true, "name" to "New User"),
+        )
+
+    private fun violation(kind: ConstraintKind) =
+        DataIntegrityViolationException(
+            "refused",
+            ConstraintViolationException("refused", SQLException("refused"), "insert", kind, "some_constraint"),
+        )
 
     private fun mockJwt(
         subject: String?,
