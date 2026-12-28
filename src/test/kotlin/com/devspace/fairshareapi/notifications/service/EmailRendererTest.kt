@@ -19,13 +19,13 @@ class EmailRendererTest {
 
     @Test
     fun `an email carries its subject, message, group and a link to the thing it is about`() {
-        val email = renderer.render(outbox(NotificationType.EXPENSE_ADDED, ResourceType.EXPENSE), ama, "Flat 4")
+        val email = renderer.render(outbox(NotificationType.RECURRING_EXPENSE_PAUSED, ResourceType.RECURRING_EXPENSE), ama, "Flat 4")
 
         assertThat(email.to).isEqualTo("ama@example.com")
         assertThat(email.subject).isEqualTo("Kofi added Rent")
-        val link = "https://app.example/groups/$groupId/expenses/$resourceId"
-        assertThat(email.text).contains("Kofi added Rent", "USD 1,200.00", "Flat 4", "View the expense: $link")
-        assertThat(email.html).contains("<h1", "Kofi added Rent", "USD 1,200.00", "Flat 4", "href=\"$link\"", "View the expense")
+        val link = "https://app.example/groups/$groupId/recurring-expenses/$resourceId"
+        assertThat(email.text).contains("Kofi added Rent", "USD 1,200.00", "Flat 4", "View the recurring expense: $link")
+        assertThat(email.html).contains("<h1", "Kofi added Rent", "USD 1,200.00", "Flat 4", "href=\"$link\"", "View the recurring expense")
     }
 
     @Test
@@ -39,10 +39,6 @@ class EmailRendererTest {
             .contains("Confirm or dispute it: https://app.example/groups/$groupId/settlements/$resourceId")
         assertThat(linkOf(NotificationType.RECURRING_EXPENSE_PAUSED, ResourceType.RECURRING_EXPENSE))
             .contains("https://app.example/groups/$groupId/recurring-expenses/$resourceId")
-        assertThat(linkOf(NotificationType.EXPENSE_RESTORED, ResourceType.EXPENSE))
-            .contains("View the expense: https://app.example/groups/$groupId/expenses/$resourceId")
-        // A deleted expense has no page left, so the group opens
-        assertThat(linkOf(NotificationType.EXPENSE_DELETED, ResourceType.EXPENSE)).contains("https://app.example/groups/$groupId\n")
         assertThat(linkOf(NotificationType.MEMBER_LEFT, ResourceType.MEMBER)).contains("https://app.example/groups/$groupId\n")
         // Someone removed can no longer open the group
         assertThat(linkOf(NotificationType.MEMBER_REMOVED, ResourceType.MEMBER))
@@ -61,7 +57,7 @@ class EmailRendererTest {
 
     @Test
     fun `the footer and headers unsubscribe from that kind of email only`() {
-        val activity = renderer.render(outbox(NotificationType.EXPENSE_ADDED, ResourceType.EXPENSE), ama, "Flat 4")
+        val activity = renderer.render(outbox(NotificationType.SETTLEMENT_CONFIRMED, ResourceType.SETTLEMENT), ama, "Flat 4")
         val reminder = renderer.render(outbox(NotificationType.BALANCE_REMINDER, ResourceType.GROUP), ama, "Flat 4")
 
         val activityToken = tokens.issue(ama.id, EmailCategory.ACTIVITY)

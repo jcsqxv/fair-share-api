@@ -12,6 +12,7 @@ import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.test.web.servlet.ResultActionsDsl
 import org.springframework.test.web.servlet.delete
 import org.springframework.test.web.servlet.post
+import org.springframework.test.web.servlet.put
 import java.time.LocalDate
 import java.time.ZoneOffset
 import java.util.UUID
@@ -47,15 +48,39 @@ class NotificationTriggersIntegrationTest : ApiSecurityTestBase() {
     @Test
     fun `each change tells the right people, through the right channels`() {
         // Kofi pays 900 for dinner shared by Kofi, Ama and Yaw: those involved hear, Esi doesn't
-        call(
-            kofi,
-            "expenses",
-            """
-            {"title": "Dinner", "amount": 900, "expenseDate": "$today", "payers": [{"userId":"${kofi.id}"}],
-             "splitType": "EQUAL", "splits": [{"userId":"${kofi.id}"}, {"userId":"${ama.id}"}, {"userId":"${yaw.id}"}]}
-            """.trimIndent(),
-        ).andExpect { status { isCreated() } }
-        assertTold("EXPENSE_ADDED", inApp = setOf(ama, yaw), email = setOf(ama, yaw))
+        val created =
+            call(
+                kofi,
+                "expenses",
+                """
+                {"title": "Dinner", "amount": 900, "expenseDate": "$today", "payers": [{"userId":"${kofi.id}"}],
+                 "splitType": "EQUAL", "splits": [{"userId":"${kofi.id}"}, {"userId":"${ama.id}"}, {"userId":"${yaw.id}"}]}
+                """.trimIndent(),
+            ).andExpect { status { isCreated() } }
+                .andReturn()
+                .response.contentAsString
+        val expense = JsonPath.read<String>(created, "$.id")
+        assertTold("EXPENSE_ADDED", inApp = setOf(ama, yaw), email = emptySet())
+
+        // Changing, deleting and restoring it are no more worth an email
+        mockMvc
+            .put("/api/v1/groups/${group.id}/expenses/$expense") {
+                header("Authorization", kofi.bearer)
+                contentType = MediaType.APPLICATION_JSON
+                content =
+                    """
+                    {"title": "Supper", "amount": 900, "expenseDate": "$today", "payers": [{"userId":"${kofi.id}"}],
+                     "splitType": "EQUAL", "splits": [{"userId":"${kofi.id}"}, {"userId":"${ama.id}"}, {"userId":"${yaw.id}"}],
+                     "version": ${JsonPath.read<Int>(created, "$.version")}}
+                    """.trimIndent()
+            }.andExpect { status { isOk() } }
+        assertTold("EXPENSE_EDITED", inApp = setOf(ama, yaw), email = emptySet())
+        mockMvc
+            .delete("/api/v1/groups/${group.id}/expenses/$expense") { header("Authorization", kofi.bearer) }
+            .andExpect { status { isNoContent() } }
+        assertTold("EXPENSE_DELETED", inApp = setOf(ama, yaw), email = emptySet())
+        call(kofi, "expenses/$expense/restore").andExpect { status { isOk() } }
+        assertTold("EXPENSE_RESTORED", inApp = setOf(ama, yaw), email = emptySet())
 
         // Yaw pays Kofi back: only the other party hears, each time
         val settlement =

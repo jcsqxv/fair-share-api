@@ -26,6 +26,14 @@ class NotificationTypeTest {
     }
 
     @Test
+    fun `changes to expenses are shown in the app only, as they are too common to email about`() {
+        expenseChanges.forEach {
+            assertThat(it.inApp).describedAs(it.name).isTrue()
+            assertThat(it.email).describedAs(it.name).isFalse()
+        }
+    }
+
+    @Test
     fun `everything else goes both ways`() {
         val both =
             NotificationType.entries -
@@ -34,11 +42,19 @@ class NotificationTypeTest {
                     NotificationType.MEMBER_JOINED,
                     NotificationType.JOIN_APPROVED,
                     NotificationType.JOIN_REJECTED,
-                )
+                ) - expenseChanges
 
         both.forEach {
             assertThat(it.inApp).describedAs(it.name).isTrue()
             assertThat(it.email).describedAs(it.name).isTrue()
         }
     }
+
+    private val expenseChanges =
+        setOf(
+            NotificationType.EXPENSE_ADDED,
+            NotificationType.EXPENSE_EDITED,
+            NotificationType.EXPENSE_DELETED,
+            NotificationType.EXPENSE_RESTORED,
+        )
 }

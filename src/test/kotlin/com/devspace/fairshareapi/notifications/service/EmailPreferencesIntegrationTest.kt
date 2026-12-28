@@ -81,7 +81,7 @@ class EmailPreferencesIntegrationTest : ApiSecurityTestBase() {
         update(kofi, """{"activityEmails": false}""").andExpect { status { isOk() } }
         val resourceId = UUID.randomUUID()
 
-        notify(NotificationType.EXPENSE_ADDED, resourceId)
+        notify(NotificationType.SETTLEMENT_INITIATED, resourceId)
 
         assertThat(queuedFor(resourceId)).containsExactly(ama.id)
         // The in-app notification still arrives
@@ -97,7 +97,7 @@ class EmailPreferencesIntegrationTest : ApiSecurityTestBase() {
         val activity = UUID.randomUUID()
 
         notify(NotificationType.BALANCE_REMINDER, reminder)
-        notify(NotificationType.EXPENSE_ADDED, activity)
+        notify(NotificationType.SETTLEMENT_INITIATED, activity)
 
         assertThat(queuedFor(reminder)).containsExactly(ama.id)
         assertThat(queuedFor(activity)).containsExactlyInAnyOrder(ama.id, kofi.id)
@@ -106,7 +106,7 @@ class EmailPreferencesIntegrationTest : ApiSecurityTestBase() {
     @Test
     fun `an email queued before the person turned emails off is skipped, not sent`() {
         val resourceId = UUID.randomUUID()
-        notify(NotificationType.EXPENSE_ADDED, resourceId)
+        notify(NotificationType.SETTLEMENT_INITIATED, resourceId)
         update(kofi, """{"activityEmails": false}""").andExpect { status { isOk() } }
 
         job.run(Instant.now())

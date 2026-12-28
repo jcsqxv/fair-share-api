@@ -14,10 +14,13 @@ enum class NotificationType(
 
     // The person can no longer open the group
     MEMBER_REMOVED(inApp = false),
-    EXPENSE_ADDED,
-    EXPENSE_EDITED,
-    EXPENSE_DELETED,
-    EXPENSE_RESTORED,
+
+    // Too common to email about
+    EXPENSE_ADDED(email = false),
+    EXPENSE_EDITED(email = false),
+    EXPENSE_DELETED(email = false),
+    EXPENSE_RESTORED(email = false),
+
     SETTLEMENT_INITIATED,
     SETTLEMENT_CONFIRMED,
     SETTLEMENT_DISPUTED,

@@ -67,12 +67,14 @@ class NotificationNamesIntegrationTest : ApiSecurityTestBase() {
 
     @Test
     fun `a queued email names the person as they are when it is sent`() {
-        kofiAddsExpense("Dinner")
+        mockMvc
+            .post("/api/v1/groups/${group.id}/leave") { header("Authorization", kofi.bearer) }
+            .andExpect { status { isNoContent() } }
         rename(kofi, "Deleted user")
 
         job.run(Instant.now())
 
-        verify(emailSender).send(argThat { to == ama.user.email && subject == "Deleted user added Dinner" })
+        verify(emailSender).send(argThat { to == ama.user.email && subject == "Deleted user left ${group.name}" })
     }
 
     @Test
