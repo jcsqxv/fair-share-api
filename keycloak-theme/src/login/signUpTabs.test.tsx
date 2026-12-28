@@ -1,4 +1,4 @@
-import { act, screen } from '@testing-library/react'
+import { act, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { goTo } from '../components/goTo'
@@ -60,7 +60,9 @@ describe('the tab the link opened', () => {
     showFirstPassword()
 
     await title('Email confirmed')
-    expect(document.title).toBe('Email confirmed · FairShare')
+    await waitFor(() =>
+      expect(document.title).toBe('Email confirmed · FairShare'),
+    )
     expect(
       screen.getByText('You can close this tab. Carry on where you signed up.'),
     ).toBeVisible()

@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 
@@ -30,7 +30,7 @@ describe('sign in', () => {
     showPage(context)
 
     await title('Sign in')
-    expect(document.title).toBe('Sign in · FairShare')
+    await waitFor(() => expect(document.title).toBe('Sign in · FairShare'))
     const email = screen.getByLabelText('Email')
     expect(email).toHaveAttribute('name', 'username')
     expect(email).toHaveAttribute('autocomplete', 'username')
