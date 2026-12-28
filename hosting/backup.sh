@@ -32,6 +32,10 @@ if [ "${SHOW_ERRORS:-}" != true ]; then exec 2> /dev/null; fi
 chmod 755 "$work"
 base64 -d <<< "$DB_CA" > "$work/ca.pem"
 
+# A key that age can't use would otherwise look like a problem with the first database
+step="checking the encryption key"
+echo test | age --encrypt --recipient "$BACKUP_PUBLIC_KEY" > /dev/null
+
 r2() { aws --endpoint-url "$R2_ENDPOINT" "$@"; }
 time_name() { jq -rn --argjson ago "$1" 'now - $ago * 86400 | strftime("%Y-%m-%dT%H-%M-%SZ")'; }
 
