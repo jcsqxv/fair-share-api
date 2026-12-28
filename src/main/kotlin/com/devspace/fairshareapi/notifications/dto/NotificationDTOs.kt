@@ -4,6 +4,7 @@ import com.devspace.fairshareapi.notifications.domain.Notification
 import com.devspace.fairshareapi.notifications.domain.NotificationType
 import com.devspace.fairshareapi.notifications.domain.ResourceType
 import com.devspace.fairshareapi.notifications.service.NotificationMessage
+import io.swagger.v3.oas.annotations.media.Schema
 import java.time.Instant
 import java.util.UUID
 
@@ -18,6 +19,13 @@ data class NotificationDTO(
     val read: Boolean,
     val createdAt: Instant,
     val readAt: Instant?,
+    @field:Schema(description = "Who it is about; null when it is about nobody in particular, such as a reminder.")
+    val actor: NotificationActorDTO?,
+)
+
+data class NotificationActorDTO(
+    val id: UUID,
+    val displayName: String,
 )
 
 data class UnreadCountDTO(
@@ -28,7 +36,7 @@ data class MarkAllReadDTO(
     val updated: Int,
 )
 
-/** With [actorName], the current name of the person it names, filled in. */
+/** With [actorName], the current name of the person it is about, filled in. */
 fun Notification.toDTO(actorName: String?): NotificationDTO {
     val shown = NotificationMessage(title, body, actorId).shownAs(actorName)
     return NotificationDTO(
@@ -42,5 +50,6 @@ fun Notification.toDTO(actorName: String?): NotificationDTO {
         read = read,
         createdAt = requireNotNull(createdAt),
         readAt = readAt,
+        actor = actorId?.let { id -> actorName?.let { NotificationActorDTO(id, it) } },
     )
 }
