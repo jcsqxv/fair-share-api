@@ -67,6 +67,12 @@ class ProductionConfigTest {
     }
 
     @Test
+    fun `IP addresses leave the audit log after 90 days unless set otherwise`() {
+        assertThat(effective("app.audit.ip-address-days")).isEqualTo("\${AUDIT_IP_ADDRESS_DAYS:90}")
+        assertThat(effective("app.scheduler.audit-ip-addresses.cron")).isEqualTo("\${AUDIT_IP_ADDRESSES_CRON:0 30 3 * * *}")
+    }
+
+    @Test
     fun `only health is exposed, without details, and probes are on`() {
         assertThat(effective("management.endpoints.web.exposure.include")).isEqualTo("health")
         assertThat(effective("management.endpoint.health.show-details")).isEqualTo("never")

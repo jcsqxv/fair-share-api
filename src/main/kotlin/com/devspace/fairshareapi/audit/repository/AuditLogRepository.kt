@@ -9,7 +9,7 @@ import org.springframework.data.jpa.repository.Query
 import org.springframework.data.repository.query.Param
 import java.util.UUID
 
-/** Reads only: audit_logs is append-only and has no primary key (V8), so nothing here updates it. */
+/** Reads only: audit_logs is append-only and has no primary key (V8), so nothing here updates it. Only `AuditIpAddressJob` does. */
 interface AuditLogRepository : JpaRepository<AuditLog, UUID> {
     /**
      * A page of the group's entries; a null filter doesn't filter. [pattern] (see `SearchPattern`) is looked for in
