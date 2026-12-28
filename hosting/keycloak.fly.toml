@@ -1,0 +1,70 @@
+# Keycloak on Fly. docs/HOSTING.md has the setup, and the secrets that are not in this file.
+# The app's name isn't here: every command gets it with --app.
+primary_region = "fra"
+
+kill_signal = "SIGTERM"
+kill_timeout = "40s"
+# Room for a short peak in memory, instead of a crash
+swap_size_mb = 512
+
+[deploy]
+  # Takes the running machine down and starts the new version in its place, so there are never two
+  strategy = "rolling"
+  max_unavailable = 1
+  # The first start creates all of Keycloak's tables
+  wait_timeout = "10m"
+
+[[vm]]
+  size = "shared-cpu-1x"
+  memory = "1gb"
+
+[[restart]]
+  policy = "always"
+
+[http_service]
+  internal_port = 8080
+  force_https = true
+  auto_stop_machines = "off"
+  auto_start_machines = true
+  min_machines_running = 1
+
+# Keycloak's health is on its own port, which isn't public
+[checks]
+  [checks.ready]
+    type = "http"
+    port = 9000
+    grace_period = "60s"
+    interval = "15s"
+    timeout = "5s"
+    method = "GET"
+    path = "/health/ready"
+
+# Aiven's certificate authority, base64 in the secret
+[[files]]
+  guest_path = "/etc/fairshare/db-ca.pem"
+  secret_name = "DB_CA"
+
+[env]
+  # Every public address is here. The realm file takes FRONTEND_URL, EMAIL_FROM_ADDRESS, SMTP_HOST and
+  # the secret SMTP_PASSWORD, but only when the realm is first created.
+  KC_HOSTNAME = "https://fairshare-auth.palmcircuit.com"
+  FRONTEND_URL = "https://fairshare.palmcircuit.com"
+  EMAIL_FROM_ADDRESS = "no-reply@palmcircuit.com"
+  SMTP_HOST = "smtp.resend.com"
+
+  # The host, the port, the names and the password are secrets. verify-server checks the server's certificate and
+  # that it was issued for this host; for Postgres it means sslmode=verify-full.
+  KC_DB_TLS_MODE = "verify-server"
+  KC_DB_TLS_TRUST_STORE_FILE = "/etc/fairshare/db-ca.pem"
+  # Together with the API's, this must leave some of the database's connections for backups and people
+  KC_DB_POOL_INITIAL_SIZE = "1"
+  KC_DB_POOL_MIN_SIZE = "1"
+  KC_DB_POOL_MAX_SIZE = "6"
+
+  # Fly's proxy ends HTTPS and connects from 172.16.0.0/12; its headers are ignored from anywhere else
+  KC_HTTP_ENABLED = "true"
+  KC_PROXY_HEADERS = "xforwarded"
+  KC_PROXY_TRUSTED_ADDRESSES = "172.16.0.0/12"
+
+  # Under half of the memory for the heap: classes, threads and password hashing need the rest
+  JAVA_OPTS_KC_HEAP = "-XX:InitialRAMPercentage=25 -XX:MaxRAMPercentage=45"

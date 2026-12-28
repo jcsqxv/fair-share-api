@@ -104,6 +104,10 @@ tasks.withType<Test> {
     maxParallelForks = 1
     // ApiDocsIntegrationTest compares the API with this file, so a change to it must rerun the tests
     inputs.file("docs/api/openapi.json").withPathSensitivity(PathSensitivity.RELATIVE)
+    // The tests of both realms and of the hosting read these
+    inputs
+        .files("docker/keycloak", "hosting/api.fly.toml", "hosting/keycloak.fly.toml", "keycloak-theme/production")
+        .withPathSensitivity(PathSensitivity.RELATIVE)
     finalizedBy(tasks.jacocoTestReport)
 }
 

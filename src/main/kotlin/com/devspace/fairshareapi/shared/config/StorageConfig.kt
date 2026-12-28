@@ -7,6 +7,8 @@ import software.amazon.awssdk.auth.credentials.AwsBasicCredentials
 import software.amazon.awssdk.auth.credentials.AwsCredentialsProvider
 import software.amazon.awssdk.auth.credentials.DefaultCredentialsProvider
 import software.amazon.awssdk.auth.credentials.StaticCredentialsProvider
+import software.amazon.awssdk.core.checksums.RequestChecksumCalculation
+import software.amazon.awssdk.core.checksums.ResponseChecksumValidation
 import software.amazon.awssdk.regions.Region
 import software.amazon.awssdk.services.s3.S3Client
 import software.amazon.awssdk.services.s3.S3Configuration
@@ -26,7 +28,7 @@ class StorageConfig(
     @param:Value($$"${aws.s3.public-endpoint:#{null}}")
     s3PublicEndpoint: String?,
 ) {
-    // Where the API reaches S3, when not AWS itself (LocalStack); blank means AWS
+    // Where the API reaches S3, when not AWS itself (LocalStack, Cloudflare R2); blank means AWS
     private val endpoint: URI? = s3Endpoint?.takeIf { it.isNotBlank() }?.let(URI::create)
 
     // Where image links point; differs when the API sees S3 under a name browsers can't reach
@@ -34,8 +36,13 @@ class StorageConfig(
 
     // With a custom endpoint the bucket goes in the path: in the host name it would be
     // fair-share-dev.localstack, which doesn't resolve. AWS itself keeps bucket-in-host addressing.
+    // R2 refuses uploads sent in signed chunks, so with a custom endpoint they go in one piece.
     private fun s3Configuration(endpoint: URI?): S3Configuration =
-        S3Configuration.builder().pathStyleAccessEnabled(endpoint != null).build()
+        S3Configuration
+            .builder()
+            .pathStyleAccessEnabled(endpoint != null)
+            .chunkedEncodingEnabled(endpoint == null)
+            .build()
 
     @Bean
     fun s3Client(): S3Client =
@@ -44,8 +51,14 @@ class StorageConfig(
             .region(Region.of(s3Region))
             .credentialsProvider(credentialsProvider())
             .serviceConfiguration(s3Configuration(endpoint))
-            .apply { if (endpoint != null) endpointOverride(endpoint) }
-            .build()
+            .apply {
+                if (endpoint != null) {
+                    endpointOverride(endpoint)
+                    // The checksums the SDK adds by itself aren't all known to other S3 services, R2 included
+                    requestChecksumCalculation(RequestChecksumCalculation.WHEN_REQUIRED)
+                    responseChecksumValidation(ResponseChecksumValidation.WHEN_REQUIRED)
+                }
+            }.build()
 
     @Bean
     fun s3Presigner(): S3Presigner =

@@ -68,8 +68,7 @@ jobs:
           name: coverage-report
           path: "**/build/reports/jacoco/test/html/"
 
-  # Builds the image and checks it refuses to start without its settings. Publishing it waits
-  # until a host is chosen.
+  # Builds the image and checks it: without its settings it refuses to start, and with the hosted ones it works.
   image:
     runs-on: ubuntu-latest
     steps:
@@ -107,6 +106,9 @@ jobs:
       - name: Runs as a non-root user
         run: test "$(docker run --rm --entrypoint id fair-share-api:ci -u)" = "10001"
 
+      - name: Works with its hosted settings
+        run: hosting/test/check-image.sh api fair-share-api:ci
+
   # Checks the sign-in pages' theme, then that Keycloak starts with it and the local realm uses it
   keycloak-theme:
     runs-on: ubuntu-latest
@@ -143,3 +145,33 @@ jobs:
             echo "::error::The sign-in page doesn't use the FairShare theme"
             exit 1
           fi
+
+      - name: Build the hosted Keycloak
+        run: docker build --target hosted -t fair-share-keycloak:hosted keycloak-theme
+
+      - name: The hosted Keycloak works with its hosted settings
+        run: hosting/test/check-image.sh keycloak fair-share-keycloak:hosted
+
+  # The scripts that put a release online and save the databases, against stand-ins and throwaway containers
+  hosting-scripts:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Check the scripts for mistakes
+        run: shellcheck --external-sources --source-path=SCRIPTDIR hosting/*.sh hosting/test/*.sh
+
+      - name: No pull request can reach a secret
+        run: hosting/test/check-workflows.sh
+
+      - name: Deploy only what changed, and go back when it fails
+        run: hosting/test/check-deploy.sh
+
+      - name: Install age
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq age
+
+      - name: Back up, encrypt and restore
+        run: hosting/test/check-backup.sh

@@ -28,7 +28,10 @@ class ForwardedHeadersIntegrationTest {
         lateinit var jdbcTemplate: JdbcTemplate
 
         /** Renames a group with X-Forwarded-For set, and returns the address its audit entry recorded. */
-        fun recordedAddress(forwardedFor: String): String? {
+        fun recordedAddress(
+            forwardedFor: String,
+            vararg otherHeaders: String,
+        ): String? {
             val kofi = createUser("Kofi")
             val group = createGroup(kofi)
             val response =
@@ -38,6 +41,7 @@ class ForwardedHeadersIntegrationTest {
                         .header("Authorization", kofi.bearer)
                         .header("Content-Type", "application/json")
                         .header("X-Forwarded-For", forwardedFor)
+                        .apply { if (otherHeaders.isNotEmpty()) headers(*otherHeaders) }
                         .method("PATCH", HttpRequest.BodyPublishers.ofString("""{"name": "Renamed ${UUID.randomUUID()}"}"""))
                         .build(),
                     HttpResponse.BodyHandlers.ofString(),
@@ -68,6 +72,29 @@ class ForwardedHeadersIntegrationTest {
     inner class FromAnyoneElse : OnRealServer() {
         @Test
         fun `a forwarded address is ignored`() {
+            assertThat(recordedAddress("203.0.113.7")).isEqualTo("127.0.0.1")
+        }
+    }
+
+    /** As hosted: Fly's proxy adds its own header, and leaves what the visitor sent in X-Forwarded-For. */
+    @Nested
+    @SpringBootTest(
+        webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
+        properties = ["server.tomcat.remoteip.remote-ip-header=Fly-Client-IP"],
+    )
+    inner class BehindFly : OnRealServer() {
+        @Test
+        fun `the hosted API reads this header`() {
+            assertThat(FlyFile.settings("api")["SERVER_TOMCAT_REMOTEIP_REMOTEIPHEADER"]).isEqualTo("Fly-Client-IP")
+        }
+
+        @Test
+        fun `a made-up X-Forwarded-For isn't believed`() {
+            assertThat(recordedAddress("203.0.113.7, 66.241.124.1", "Fly-Client-IP", "198.51.100.4")).isEqualTo("198.51.100.4")
+        }
+
+        @Test
+        fun `without Fly's header the forwarded address is still ignored`() {
             assertThat(recordedAddress("203.0.113.7")).isEqualTo("127.0.0.1")
         }
     }
