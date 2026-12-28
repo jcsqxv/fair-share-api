@@ -134,9 +134,11 @@ describe('the tab the link opened', () => {
     await pause(20)
     heard = []
 
-    showPassword('Use at least 8 characters.', {
-      message: { type: 'error', summary: 'Use at least 8 characters.' },
-      messagesPerField: fieldErrors({ password: 'Use at least 8 characters.' }),
+    showPassword('Use at least 15 characters.', {
+      message: { type: 'error', summary: 'Use at least 15 characters.' },
+      messagesPerField: fieldErrors({
+        password: 'Use at least 15 characters.',
+      }),
     })
     await title('Choose a password')
     await pause(50)

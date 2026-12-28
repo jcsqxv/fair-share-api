@@ -10,7 +10,17 @@
   "verifyEmail": true,
   "rememberMe": true,
   "resetPasswordAllowed": true,
-  "passwordPolicy": "length(8)",
+  "passwordPolicy": "length(15) and maxLength(128) and notEmail(undefined) and passwordBlacklist(common-passwords.txt)",
+  "bruteForceProtected": true,
+  "permanentLockout": false,
+  "maxTemporaryLockouts": 0,
+  "bruteForceStrategy": "LINEAR",
+  "failureFactor": 5,
+  "waitIncrementSeconds": 60,
+  "maxFailureWaitSeconds": 900,
+  "maxDeltaTimeSeconds": 43200,
+  "quickLoginCheckMilliSeconds": 0,
+  "accessCodeLifespanUserAction": 1800,
   "attributes": {
     "actionTokenGeneratedByUserLifespan.verify-email": "86400",
     "actionTokenGeneratedByUserLifespan.reset-credentials": "3600"
@@ -68,7 +78,14 @@
       "enabled": true,
       "firstName": "Dev",
       "lastName": "User",
-      "credentials": [{ "type": "password", "value": "dev-password", "temporary": false }]
+      "credentials": [
+        {
+          "type": "password",
+          "userLabel": "dev-password",
+          "secretData": "{\"value\":\"iuEuQNYw6HZQAW7eF+C2yzrp5/7KC4NF5EtyqwqsxO1OOuYgAcnj6RM1pxMNSk4JH7vuc4aKM3n+8MkiszsyVw==\",\"salt\":\"BxcovKQYhkodYRALQnZh9w==\",\"additionalParameters\":{}}",
+          "credentialData": "{\"hashIterations\":210000,\"algorithm\":\"pbkdf2-sha512\",\"additionalParameters\":{}}"
+        }
+      ]
     },
     {
       "username": "alex",
@@ -77,7 +94,14 @@
       "enabled": true,
       "firstName": "Alex",
       "lastName": "User",
-      "credentials": [{ "type": "password", "value": "dev-password", "temporary": false }]
+      "credentials": [
+        {
+          "type": "password",
+          "userLabel": "dev-password",
+          "secretData": "{\"value\":\"mFDzkh3dEBgf9v4VJdoVMGkvl4EimlsDpm2IXN82/R7hugRTsWK1gXMhaau9Gctz8VjoCxrJErr/PVDqWzqhpQ==\",\"salt\":\"p7h9HcxlIxtWGteRqj0Qkw==\",\"additionalParameters\":{}}",
+          "credentialData": "{\"hashIterations\":210000,\"algorithm\":\"pbkdf2-sha512\",\"additionalParameters\":{}}"
+        }
+      ]
     },
     {
       "username": "sam",
@@ -86,7 +110,14 @@
       "enabled": true,
       "firstName": "Sam",
       "lastName": "User",
-      "credentials": [{ "type": "password", "value": "dev-password", "temporary": false }]
+      "credentials": [
+        {
+          "type": "password",
+          "userLabel": "dev-password",
+          "secretData": "{\"value\":\"YQPZlS7B5fRtWL1iiRK/09BlWLVpm0lzGZgJg3PQnxqxeq/tQT79Qih89bofp8gw1E5RIPfuUuvIiPDgYA+gqw==\",\"salt\":\"UTUVqUNwc6CVdDzsD7ITFA==\",\"additionalParameters\":{}}",
+          "credentialData": "{\"hashIterations\":210000,\"algorithm\":\"pbkdf2-sha512\",\"additionalParameters\":{}}"
+        }
+      ]
     }
   ]
 }

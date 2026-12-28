@@ -5,6 +5,9 @@ import org.junit.jupiter.api.Test
 import tools.jackson.databind.JsonNode
 import tools.jackson.module.kotlin.jacksonObjectMapper
 import java.io.File
+import java.util.Base64
+import javax.crypto.SecretKeyFactory
+import javax.crypto.spec.PBEKeySpec
 
 /** The realm the local stack imports, which the sign-in pages and the API both rely on. */
 class LocalRealmTest {
@@ -39,7 +42,40 @@ class LocalRealmTest {
             "rememberMe",
             "resetPasswordAllowed",
         ).forEach { assertThat(realm.path(it).asBoolean(false)).describedAs(it).isTrue() }
-        assertThat(realm.path("passwordPolicy").asString()).isEqualTo("length(8)")
+    }
+
+    @Test
+    fun `a new password is long, isn't the email and isn't on the list built into the Keycloak image`() {
+        assertThat(realm.path("passwordPolicy").asString().split(" and ")).containsExactlyInAnyOrder(
+            "length(15)",
+            "maxLength(128)",
+            "notEmail(undefined)",
+            "passwordBlacklist(common-passwords.txt)",
+        )
+        assertThat(File("keycloak-theme/Dockerfile").readText())
+            .contains("common-passwords.txt /opt/keycloak/data/password-blacklists/")
+
+        val common = listOf("own", "public").flatMap { File("keycloak-theme/common-passwords/$it.txt").readLines() }
+        assertThat(common).allMatch { it.length in 15..128 && it == it.lowercase() }
+        assertThat(common).contains("123456789012345", "qwertyuiopasdfgh", "fairshare123456", "passwordpassword")
+    }
+
+    @Test
+    fun `5 wrong tries lock an account for a minute, then longer each time, but never for good`() {
+        assertThat(realm.path("bruteForceProtected").asBoolean(false)).isTrue()
+        assertThat(realm.path("permanentLockout").asBoolean(true)).isFalse()
+        assertThat(realm.path("failureFactor").asInt(0)).isEqualTo(5)
+        // Each wrong try after the fifth adds a minute
+        assertThat(realm.path("bruteForceStrategy").asString()).isEqualTo("LINEAR")
+        assertThat(realm.path("waitIncrementSeconds").asInt(0)).isEqualTo(60)
+        assertThat(realm.path("maxFailureWaitSeconds").asInt(0)).isEqualTo(900)
+        // Off: it would lock after only 2 tries within the same second
+        assertThat(realm.path("quickLoginCheckMilliSeconds").asInt(-1)).isEqualTo(0)
+    }
+
+    @Test
+    fun `a new person has 30 minutes to choose a password`() {
+        assertThat(realm.path("accessCodeLifespanUserAction").asInt(0)).isEqualTo(1800)
     }
 
     @Test
@@ -79,13 +115,24 @@ class LocalRealmTest {
         assertThat(users.getValue("dev").path("firstName").asString()).isEqualTo("Dev")
         users.values.forEach { user ->
             assertThat(user.path("lastName").asString()).isEqualTo("User")
-            assertThat(
-                user
-                    .path("credentials")
-                    .path(0)
-                    .path("value")
-                    .asString(),
-            ).isEqualTo("dev-password")
+            // Hashed, as Keycloak refuses to import a plain password that its own policy doesn't allow
+            val credential = user.path("credentials").path(0)
+            val secret = json.readTree(credential.path("secretData").asString())
+            val hashing = json.readTree(credential.path("credentialData").asString())
+            assertThat(hashing.path("algorithm").asString()).isEqualTo("pbkdf2-sha512")
+            assertThat(secret.path("value").asString()).isEqualTo(
+                hash("dev-password", secret.path("salt").asString(), hashing.path("hashIterations").asInt()),
+            )
         }
+    }
+
+    private fun hash(
+        password: String,
+        salt: String,
+        iterations: Int,
+    ): String {
+        val spec = PBEKeySpec(password.toCharArray(), Base64.getDecoder().decode(salt), iterations, 512)
+        val key = SecretKeyFactory.getInstance("PBKDF2WithHmacSHA512").generateSecret(spec)
+        return Base64.getEncoder().encodeToString(key.encoded)
     }
 }

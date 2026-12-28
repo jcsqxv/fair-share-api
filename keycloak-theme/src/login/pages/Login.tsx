@@ -79,19 +79,20 @@ export function Login({ kcContext, i18n }: LoginProps) {
 }
 
 function LoginMessage({
-  kcContext: { message, realm },
+  kcContext: { message },
   i18n: { msgStr },
   error,
 }: LoginProps & { error: string }) {
   if (error) {
-    // Keycloak also sends an account that is switched off here.
+    // Also for a locked account. One that is switched off has its own error.
     const wrong = error === msgStr('invalidUserMessage')
     return (
       <Notice tone="problem" title={wrong && <Html>{error}</Html>}>
-        {!wrong && <Html>{error}</Html>}
-        {wrong && realm.resetPasswordAllowed
-          ? 'Check both, or set a new password.'
-          : wrong && 'Check both and try again.'}
+        {wrong ? (
+          ' After several tries, wait a few minutes.'
+        ) : (
+          <Html>{error}</Html>
+        )}
       </Notice>
     )
   }

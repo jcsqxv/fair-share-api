@@ -10,7 +10,10 @@ const { useI18n, ofTypeI18n } = i18nBuilder
     en: {
       registerTitle: 'Create your account',
 
-      invalidUserMessage: 'That email or password isn’t right',
+      // The same for a locked account, so nobody learns which accounts exist
+      invalidUserMessage: 'That email or password isn’t right.',
+      accountTemporarilyDisabledMessage: 'That email or password isn’t right.',
+      accountPermanentlyDisabledMessage: 'That email or password isn’t right.',
       missingUsernameMessage: 'Enter your email.',
       missingEmailMessage: 'Enter your email.',
       invalidEmailMessage: 'Enter an email address, such as ama@example.com.',
@@ -26,6 +29,11 @@ const { useI18n, ofTypeI18n } = i18nBuilder
       missingPasswordMessage: 'Enter a password.',
       notMatchPasswordMessage: 'The two passwords aren’t the same.',
       invalidPasswordMinLengthMessage: 'Use at least {0} characters.',
+      invalidPasswordMaxLengthMessage: 'Use at most {0} characters.',
+      invalidPasswordBlacklistedMessage:
+        'This password is too common. Choose another one.',
+      invalidPasswordNotEmailMessage:
+        'Your password can’t be your email. Choose another one.',
 
       confirmEmailAddressVerificationHeader: 'Confirm your email',
       confirmEmailAddressVerification: 'Is {0} your email address?',
