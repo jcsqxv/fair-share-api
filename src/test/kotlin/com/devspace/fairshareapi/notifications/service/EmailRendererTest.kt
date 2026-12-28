@@ -29,6 +29,16 @@ class EmailRendererTest {
     }
 
     @Test
+    fun `the HTML has one button, the link written out under it, and nothing that needs loading`() {
+        val email = renderer.render(outbox(NotificationType.BALANCE_REMINDER, ResourceType.GROUP), ama, "Flat 4")
+
+        val link = "https://app.example/groups/$groupId/balances"
+        assertThat(email.html).contains("FairShare</td>", ">See your balances</a>", ">$link</a>")
+        assertThat(email.html).doesNotContain("<img", "border-radius", "box-shadow", "url(")
+        assertThat(email.html.indexOf(">$link</a>")).isGreaterThan(email.html.indexOf(">See your balances</a>"))
+    }
+
+    @Test
     fun `each kind of link points at the right page`() {
         fun linkOf(
             type: NotificationType,

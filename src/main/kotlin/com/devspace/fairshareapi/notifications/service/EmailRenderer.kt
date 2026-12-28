@@ -47,24 +47,7 @@ class EmailRenderer(
                 appendLine("Turn off $kind: $unsubscribe")
             }
 
-        val html =
-            """
-            <!DOCTYPE html>
-            <html><body style="margin:0;padding:24px;background:#f6f6f6;font-family:Arial,Helvetica,sans-serif;color:#1f1f1f">
-            <div style="max-width:560px;margin:0 auto;background:#ffffff;border-radius:8px;padding:24px">
-            <h1 style="font-size:20px;margin:0 0 12px">${esc(subject)}</h1>
-            ${body?.let { "<p style=\"font-size:15px;line-height:1.5;margin:0 0 20px\">${esc(it)}</p>" } ?: ""}
-            <p style="margin:0 0 8px"><a href="${esc(
-                action.url,
-            )}" style="display:inline-block;background:#1a73e8;color:#ffffff;text-decoration:none;padding:10px 16px;border-radius:6px">${esc(
-                action.label,
-            )}</a></p>
-            </div>
-            <p style="max-width:560px;margin:16px auto 0;font-size:12px;color:#6b6b6b">
-            ${why?.let { "${esc(it)}<br>" } ?: ""}<a href="${esc(unsubscribe)}" style="color:#6b6b6b">Turn off $kind</a>
-            </p>
-            </body></html>
-            """.trimIndent()
+        val html = html(subject, body, action, why, unsubscribe, "Turn off $kind")
 
         return EmailMessage(
             to = to.email,
@@ -78,6 +61,68 @@ class EmailRenderer(
                     "List-Unsubscribe-Post" to "List-Unsubscribe=One-Click",
                 ),
         )
+    }
+
+    // The same layout as Keycloak's emails, in keycloak-theme/src/email: change both together.
+    // Email programs need tables and inline styles. The style block only adds dark colours.
+    private fun html(
+        title: String,
+        body: String?,
+        action: Action,
+        why: String?,
+        unsubscribe: String,
+        turnOff: String,
+    ): String {
+        val link = esc(action.url)
+        val label = esc(action.label)
+        val font = "font-family:Arial,Helvetica,sans-serif"
+        val message = body?.let { """<p style="margin:0 0 24px">${esc(it)}</p>""" }.orEmpty()
+        val reason = why?.let { "${esc(it)}<br>" }.orEmpty()
+
+        return """
+            <!DOCTYPE html>
+            <html lang="en">
+            <head>
+            <meta charset="utf-8">
+            <meta name="viewport" content="width=device-width,initial-scale=1">
+            <meta name="color-scheme" content="light dark">
+            <meta name="supported-color-schemes" content="light dark">
+            <style>
+              :root { color-scheme: light dark; supported-color-schemes: light dark; }
+              @media (prefers-color-scheme: dark) {
+                .page { background: #101013 !important; }
+                .text, .text a { color: #f4f4f6 !important; }
+                .button { background: #f4f4f6 !important; }
+                .button a { color: #101013 !important; }
+                .footer, .footer a { color: #ababb6 !important; }
+                .footer { border-color: #34343c !important; }
+              }
+            </style>
+            </head>
+            <body class="page" style="margin:0;padding:0;background:#ffffff">
+            <table class="page" role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#ffffff" style="background:#ffffff">
+            <tr><td align="center" style="padding:24px 16px">
+            <!--[if mso]><table role="presentation" width="560" cellpadding="0" cellspacing="0" border="0"><tr><td><![endif]-->
+            <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:560px">
+            <tr><td class="text" align="left" style="padding:0 0 32px;$font;font-size:20px;line-height:24px;font-weight:bold;color:#17171c">FairShare</td></tr>
+            <tr><td class="text" align="left" style="$font;font-size:16px;line-height:24px;color:#17171c;word-break:break-word">
+            <h1 style="margin:0 0 16px;font-size:28px;line-height:34px;font-weight:bold">${esc(title)}</h1>
+            $message
+            <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 24px">
+            <tr><td class="button" align="center" bgcolor="#17171c" style="background:#17171c;mso-padding-alt:14px 24px"><a href="$link" style="display:inline-block;padding:14px 24px;font-weight:bold;line-height:20px;color:#ffffff;text-decoration:none">$label</a></td></tr>
+            </table>
+            <p style="margin:0 0 32px;font-size:13px;line-height:20px;word-break:break-all;overflow-wrap:anywhere"><a href="$link" style="color:#17171c">$link</a></p>
+            </td></tr>
+            <tr><td class="footer" align="left" style="padding:16px 0 0;border-top:1px solid #dadae0;$font;font-size:13px;line-height:20px;color:#5c5c66">
+            $reason<a href="${esc(unsubscribe)}" style="color:#5c5c66">$turnOff</a>
+            </td></tr>
+            </table>
+            <!--[if mso]></td></tr></table><![endif]-->
+            </td></tr>
+            </table>
+            </body>
+            </html>
+            """.trimIndent()
     }
 
     private data class Action(
