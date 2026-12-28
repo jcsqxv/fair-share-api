@@ -3,8 +3,48 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <!-- Text as large as chosen on an Android phone. iPhones and iPads don't
+         know this, so a script below does it for them. -->
+    <meta name="text-scale" content="scale" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <title>FairShare</title>
+    <script>
+      // Text as large as chosen on an iPhone or iPad, where the size of this
+      // font tells. Before anything shows, or the text would jump.
+      // Keycloak reads this page as a template, where a dollar sign before a
+      // brace is an instruction, so there are no template strings here.
+      ;(() => {
+        const FONT = '-apple-system-body'
+        const USUAL = 17
+        const MOST = 2
+        if (
+          // Only there. Safari on a Mac has the font, but no such choice.
+          !CSS.supports('-webkit-touch-callout', 'none') ||
+          !CSS.supports('font', FONT)
+        )
+          return
+        const root = document.documentElement
+        const { style } = root
+        const sizeNow = () => parseFloat(getComputedStyle(root).fontSize)
+        const follow = () => {
+          const before = style.fontSize
+          style.fontSize = ''
+          // Something else than the usual size: the browser does it by itself.
+          if (sizeNow() !== 16) return
+          style.setProperty('font', FONT)
+          const chosen = sizeNow()
+          style.removeProperty('font')
+          style.fontSize =
+            chosen > 0 ? 100 * Math.min(chosen / USUAL, MOST) + '%' : before
+        }
+        follow()
+        // It may have been changed in the meantime.
+        addEventListener('pageshow', follow)
+        document.addEventListener('visibilitychange', () => {
+          if (document.visibilityState === 'visible') follow()
+        })
+      })()
+    </script>
     <style>
       /* Only for #opening, which shows until the page is ready. It has the
          shape of src/components/Page.tsx, whose styles come later. */
