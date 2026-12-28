@@ -28,13 +28,13 @@ class PermanentEmailFailure(
     cause: Throwable? = null,
 ) : RuntimeException(message, cause)
 
-/** Sends nothing and logs only the subject, never the address. */
+/** Sends nothing, and logs neither the address nor the subject, which can hold an expense's title. */
 @Component
 @ConditionalOnProperty(name = ["app.email.provider"], havingValue = "log", matchIfMissing = true)
 class LoggingEmailSender : EmailSender {
     private val logger = LoggerFactory.getLogger(this::class.java)
 
     override fun send(email: EmailMessage) {
-        logger.info("Email provider is 'log'; not sending \"{}\"", email.subject)
+        logger.info("Email provider is 'log'; an email was not sent")
     }
 }

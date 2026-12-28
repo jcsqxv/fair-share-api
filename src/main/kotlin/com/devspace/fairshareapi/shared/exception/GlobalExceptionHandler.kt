@@ -1,5 +1,8 @@
 package com.devspace.fairshareapi.shared.exception
 
+import com.devspace.fairshareapi.shared.logging.RequestReference
+import com.devspace.fairshareapi.shared.logging.RequestReferenceFilter
+import org.apache.tomcat.util.http.InvalidParameterException
 import org.slf4j.LoggerFactory
 import org.springframework.beans.TypeMismatchException
 import org.springframework.http.HttpHeaders
@@ -107,6 +110,15 @@ class GlobalExceptionHandler : ResponseEntityExceptionHandler() {
         )
     }
 
+    /** A parameter the server can't decode, such as `%zz`. Its message quotes the value, which can be a token. */
+    @ExceptionHandler(InvalidParameterException::class)
+    fun handleUnreadableParameter(ex: InvalidParameterException): ResponseEntity<ErrorResponse> {
+        logClientError(HttpStatus.BAD_REQUEST, ex, "a parameter can't be decoded")
+        return ResponseEntity.badRequest().body(
+            ErrorResponse(ErrorBody(code = "BAD_REQUEST", message = RequestReferenceFilter.UNREADABLE_PARAMETER)),
+        )
+    }
+
     /** Every other error Spring raises itself: keep its status and headers (such as `Allow` on a 405). */
     override fun handleExceptionInternal(
         ex: Exception,
@@ -127,7 +139,10 @@ class GlobalExceptionHandler : ResponseEntityExceptionHandler() {
             return ResponseEntity.status(statusCode).headers(headers).build()
         }
         val (code, message) = describeStatus(statusCode)
-        return ResponseEntity.status(statusCode).headers(headers).body(ErrorResponse(ErrorBody(code = code, message = message)))
+        val reference = if (statusCode.value() == HttpStatus.INTERNAL_SERVER_ERROR.value()) RequestReference.current() else null
+        return ResponseEntity.status(statusCode).headers(headers).body(
+            ErrorResponse(ErrorBody(code = code, message = message, reference = reference)),
+        )
     }
 
     private fun validationError(
@@ -282,7 +297,13 @@ class GlobalExceptionHandler : ResponseEntityExceptionHandler() {
     fun handleGenericException(ex: Exception): ResponseEntity<ErrorResponse> {
         log.error("Unhandled exception: ${ex.message}", ex)
         return ResponseEntity.internalServerError().body(
-            ErrorResponse(ErrorBody(code = "INTERNAL_SERVER_ERROR", message = "An unexpected error occurred")),
+            ErrorResponse(
+                ErrorBody(
+                    code = "INTERNAL_SERVER_ERROR",
+                    message = "An unexpected error occurred",
+                    reference = RequestReference.current(),
+                ),
+            ),
         )
     }
 }

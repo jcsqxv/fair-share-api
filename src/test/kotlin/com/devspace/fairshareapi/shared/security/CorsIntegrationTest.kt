@@ -56,7 +56,7 @@ class CorsIntegrationTest : ApiSecurityTestBase() {
             }.andExpect {
                 status { isOk() }
                 header { string(HttpHeaders.ACCESS_CONTROL_ALLOW_ORIGIN, "http://localhost:3000") }
-                header { string(HttpHeaders.ACCESS_CONTROL_EXPOSE_HEADERS, "Retry-After") }
+                header { string(HttpHeaders.ACCESS_CONTROL_EXPOSE_HEADERS, "Retry-After, X-Request-Reference") }
             }
         // Errors carry them too, so the app can read them
         mockMvc

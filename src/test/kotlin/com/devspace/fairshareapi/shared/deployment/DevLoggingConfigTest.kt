@@ -18,5 +18,7 @@ class DevLoggingConfigTest {
     fun `SQL and security debug logging are off unless their variable turns them on`() {
         assertThat(dev.getProperty("logging.level.org.hibernate.SQL")).isEqualTo("\${SQL_LOG_LEVEL:info}")
         assertThat(dev.getProperty("logging.level.org.springframework.security")).isEqualTo("\${SECURITY_LOG_LEVEL:info}")
+        // It logs whole addresses, which can hold an invite code or a token
+        assertThat(dev.getProperty("logging.level.org.springframework.security.web.FilterChainProxy")).isEqualTo("info")
     }
 }
