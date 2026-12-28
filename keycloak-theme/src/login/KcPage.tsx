@@ -29,7 +29,7 @@ export default function KcPage({ kcContext }: { kcContext: KcContext }) {
       if (!asksOnlyForNameAndEmail(kcContext)) break
       return <Register kcContext={kcContext} />
     case 'login-verify-email.ftl':
-      return <VerifyEmail kcContext={kcContext} />
+      return <VerifyEmail kcContext={kcContext} i18n={i18n} />
     case 'login-reset-password.ftl':
       return <ResetPassword kcContext={kcContext} />
     case 'login-update-password.ftl':

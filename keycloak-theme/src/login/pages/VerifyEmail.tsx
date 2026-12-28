@@ -5,11 +5,15 @@ import { Html } from '../../components/Html'
 import { Notice } from '../../components/Notice'
 import { Page } from '../../components/Page'
 import type { PageContext } from '../KcContext'
+import type { I18n } from '../i18n'
 import { useWaitForLink } from '../signUpTabs'
 
-type VerifyEmailProps = { kcContext: PageContext<'login-verify-email.ftl'> }
+type VerifyEmailProps = {
+  kcContext: PageContext<'login-verify-email.ftl'>
+  i18n: I18n
+}
 
-export function VerifyEmail({ kcContext }: VerifyEmailProps) {
+export function VerifyEmail({ kcContext, i18n: { msgStr } }: VerifyEmailProps) {
   const { message, url, user } = kcContext
 
   useEffect(() => {
@@ -31,7 +35,9 @@ export function VerifyEmail({ kcContext }: VerifyEmailProps) {
     >
       {message?.type === 'error' && (
         <Notice tone="problem">
-          <Html>{message.summary}</Html>
+          <Html>
+            {inMinutes(message.summary, msgStr('emailVerifySendCooldown'))}
+          </Html>
         </Notice>
       )}
       <a className="button is-main" href={currentStep()}>
@@ -46,6 +52,19 @@ export function VerifyEmail({ kcContext }: VerifyEmailProps) {
       </p>
     </Page>
   )
+}
+
+/**
+ * Keycloak counts the wait before another email in seconds. More than a minute
+ * reads better in minutes, rounded up so that asking then works.
+ */
+function inMinutes(summary: string, wait: string): string {
+  const [before = '', after] = wait.split('{0}')
+  if (after === undefined || !summary.startsWith(before)) return summary
+  const seconds = Number(summary.slice(before.length, -after.length))
+  if (!(seconds > 60)) return summary
+  const counted = `${before}${seconds} seconds`
+  return summary.replace(counted, `${before}${Math.ceil(seconds / 60)} minutes`)
 }
 
 /**

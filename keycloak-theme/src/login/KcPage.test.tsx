@@ -244,6 +244,39 @@ describe('check your email', () => {
   })
 })
 
+describe('asking for the email again too soon', () => {
+  const wait = (time: string) =>
+    `We’ve just sent you a link. You can ask for another in ${time}.`
+
+  it.each([
+    [120, '2 minutes'],
+    [61, '2 minutes'],
+    [60, '60 seconds'],
+    [45, '45 seconds'],
+  ])('says how long to wait (%i seconds left)', async (seconds, time) => {
+    showPage(
+      getKcContextMock({
+        pageId: 'login-verify-email.ftl',
+        overrides: { message: message('error', wait(`${seconds} seconds`)) },
+      }),
+    )
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(wait(time))
+  })
+
+  it('leaves another error as it is', async () => {
+    const error = 'We couldn’t send the email.'
+    showPage(
+      getKcContextMock({
+        pageId: 'login-verify-email.ftl',
+        overrides: { message: message('error', error) },
+      }),
+    )
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(error)
+  })
+})
+
 describe('after opening the link in another tab', () => {
   it('goes to the step Keycloak is on now, not back to this one', async () => {
     window.history.replaceState(

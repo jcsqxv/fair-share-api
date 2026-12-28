@@ -26,6 +26,9 @@ const { useI18n, ofTypeI18n } = i18nBuilder
       resetPasswordMessage: 'Choose a new password.',
       emailSentMessage:
         'If there’s an account with that address, a link to set a new password is on its way.',
+      // {0} is the seconds left. The page says a long wait in minutes.
+      emailVerifySendCooldown:
+        'We’ve just sent you a link. You can ask for another in {0} seconds.',
       missingPasswordMessage: 'Enter a password.',
       notMatchPasswordMessage: 'The two passwords aren’t the same.',
       invalidPasswordMinLengthMessage: 'Use at least {0} characters.',
