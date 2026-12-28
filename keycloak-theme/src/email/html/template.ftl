@@ -13,12 +13,12 @@
   a { color: #17171c; word-break: break-word; }
   p { margin: 0 0 16px; }
   @media (prefers-color-scheme: dark) {
-    .page { background: #101013 !important; }
+    .page { background: #18181c !important; }
     .text, .text a { color: #f4f4f6 !important; }
     .button { background: #f4f4f6 !important; }
-    .button a { color: #101013 !important; }
+    .button a { color: #18181c !important; }
     .footer, .footer a { color: #ababb6 !important; }
-    .footer { border-color: #34343c !important; }
+    .footer { border-color: #3b3b44 !important; }
   }
 </style>
 </head>
