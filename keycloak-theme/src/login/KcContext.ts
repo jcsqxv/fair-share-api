@@ -9,8 +9,11 @@ export type KcContextExtension = {
 }
 
 export type KcContextExtensionPerPage = {
-  // Keycloak sends it, but Keycloakify's type for this page leaves it out.
-  'login-update-password.ftl': { passwordPolicies?: PasswordPolicies }
+  // Keycloak sends them, but Keycloakify's type for this page leaves them out.
+  'login-update-password.ftl': {
+    passwordPolicies?: PasswordPolicies
+    username?: string
+  }
 }
 
 export type KcContext = ExtendKcContext<
