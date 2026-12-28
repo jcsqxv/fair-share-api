@@ -259,6 +259,8 @@ done
 ```
 
 Next, the key for the backups. GitHub only gets the public half, which can encrypt and not decrypt.
+Make it with age 1.3.0 or newer (`age --version`). From 1.4.0, `age-keygen` makes a post-quantum key
+(`age1pq1...`) by default, which older versions of age can't use.
 
 ```bash
 age-keygen -o ~/fairshare-backup-key.txt
@@ -512,6 +514,9 @@ For Keycloak use `$KEYCLOAK_APP` and `keycloak.fly.toml`.
 
 Every night at 01:40 UTC encrypted copies of both databases go to R2, where they are kept for
 14 days. A restore goes into a new, empty database, so nothing is lost if it goes wrong.
+
+Restoring needs age 1.3.0 or newer (`age --version`): older versions can't open a copy made for a
+post-quantum key.
 
 Run `source ~/.fairshare-hosting`, and save the backup key from your password manager as
 `~/fairshare-backup-key.txt`.
