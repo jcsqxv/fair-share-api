@@ -27,7 +27,22 @@ RUN cat common-passwords/own.txt common-passwords/public.txt > dist_keycloak/com
 FROM scratch AS jar
 COPY --from=build /theme/dist_keycloak/fairshare-theme.jar /theme/dist_keycloak/common-passwords.txt /
 
-FROM quay.io/keycloak/keycloak:26.8.4@sha256:d6fa62cdbf02f731d58ecc23d26dc90d3696a7bd839d6452189ad19b454bb165
+FROM quay.io/keycloak/keycloak:26.8.4@sha256:d6fa62cdbf02f731d58ecc23d26dc90d3696a7bd839d6452189ad19b454bb165 AS keycloak
 COPY --from=build /theme/dist_keycloak/fairshare-theme.jar /opt/keycloak/providers/
 COPY --from=build /theme/dist_keycloak/common-passwords.txt /opt/keycloak/data/password-blacklists/
 COPY common-passwords/licence.txt /opt/keycloak/data/password-blacklists/common-passwords-licence.txt
+
+# The hosted Keycloak, chosen with `--target hosted`: optimized for Postgres and one instance without a cluster. It
+# creates the realm at its first start, from settings in the environment (hosting/keycloak.fly.toml).
+FROM keycloak AS hosted
+ENV KC_DB=postgres KC_CACHE=local KC_HEALTH_ENABLED=true
+# A fixed time, because Keycloak refuses a theme whose time differs from the one it saw while building
+USER root
+RUN touch -m --date=@1743465600 /opt/keycloak/providers/*
+USER 1000
+RUN /opt/keycloak/bin/kc.sh build
+COPY production/fairshare-realm.json /opt/keycloak/data/import/
+CMD ["start", "--optimized", "--import-realm"]
+
+# The last stage is what a build without a target gives: the plain Keycloak of the local stack
+FROM keycloak
