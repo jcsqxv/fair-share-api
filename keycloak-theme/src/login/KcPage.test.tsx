@@ -578,6 +578,32 @@ describe('a message with one thing to do next', () => {
     )
   })
 
+  it('offers a password to someone who opens the link again without one', async () => {
+    showPage(
+      info({
+        messageHeader: 'Email confirmed',
+        message: message('info', 'You’ve already confirmed your email.'),
+      }),
+    )
+
+    await title('Email confirmed')
+    expect(screen.getByText(/No password yet\?/)).toBeVisible()
+    // Without the sign-up that is over
+    expect(
+      screen.getByRole('link', { name: 'Choose a password' }),
+    ).toHaveAttribute(
+      'href',
+      '/realms/x/login-actions/reset-credentials?client_id=web',
+    )
+  })
+
+  it('doesn’t offer one when there is a password for sure', async () => {
+    showPage(info({ message: message('success', 'Your email is confirmed.') }))
+
+    await title('Your email is confirmed.')
+    expect(screen.queryByText(/password/)).not.toBeInTheDocument()
+  })
+
   it('has no link when Keycloak says so', async () => {
     showPage(info({ message: message('info', 'Done'), skipLink: true }))
 

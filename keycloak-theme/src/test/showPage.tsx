@@ -8,8 +8,13 @@ import { kcEnvDefaults, themeNames } from '../kc.gen'
 import type { KcContext, KcContextExtensionPerPage } from '../login/KcContext'
 import KcPage from '../login/KcPage'
 
+const loginResetCredentialsUrl =
+  '/realms/x/login-actions/reset-credentials?client_id=web&tab_id=mine&client_data=abc'
+
 const kcContextExtensionPerPage: KcContextExtensionPerPage = {
   'login-update-password.ftl': {},
+  'login-verify-email.ftl': { client: {}, url: { loginResetCredentialsUrl } },
+  'info.ftl': { url: { loginResetCredentialsUrl } },
 }
 
 export const { getKcContextMock } = createGetKcContextMock({

@@ -39,7 +39,10 @@ const { useI18n, ofTypeI18n } = i18nBuilder
         'Your password can’t be your email. Choose another one.',
 
       confirmEmailAddressVerificationHeader: 'Confirm your email',
-      confirmEmailAddressVerification: 'Is {0} your email address?',
+      // Only seen in another browser than the one of the sign-up. Someone who
+      // has a password sees it too.
+      confirmEmailAddressVerification:
+        'Is {0} your email address? If you’re signing up, you choose a password next. That’s the last step.',
       emailVerifiedMessageHeader: 'Email confirmed',
       emailVerifiedAlreadyMessageHeader: 'Email confirmed',
       emailVerifiedMessage: 'Your email is confirmed.',
