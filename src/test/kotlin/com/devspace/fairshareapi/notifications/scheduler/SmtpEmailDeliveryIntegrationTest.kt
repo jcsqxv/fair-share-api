@@ -87,7 +87,7 @@ class SmtpEmailDeliveryIntegrationTest : ApiSecurityTestBase() {
                 Triple(
                     NotificationType.BALANCE_REMINDER,
                     ResourceType.GROUP,
-                    NotificationMessage("You owe USD 30.00 in ${group.name}", "Settle up when you can."),
+                    NotificationMessage("You owe USD 30.00 in ${group.name}", "Pay when you can."),
                 ),
             ).map { (type, resourceType, message) ->
                 val resourceId = UUID.randomUUID()

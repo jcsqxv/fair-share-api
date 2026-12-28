@@ -305,9 +305,9 @@ class SettlementInitiateIntegrationTest : S3ApiTestBase() {
                 "user_id" to ama.id,
                 "type" to "SETTLEMENT_INITIATED",
                 "group_id" to group.id,
-                "title" to "Kofi paid you USD 3.00",
+                "title" to "Kofi says USD 3.00 is paid",
                 // The proof, so the recipient knows what to look for
-                "body" to "Reference: MOMO-123. Confirm it once you've received it, or dispute it.",
+                "body" to "Reference: MOMO-123. Check that it arrived, then confirm it.",
             ),
         )
         val audit =

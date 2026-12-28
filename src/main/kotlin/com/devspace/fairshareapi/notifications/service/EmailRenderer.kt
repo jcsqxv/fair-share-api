@@ -98,7 +98,7 @@ class EmailRenderer(
         val openGroup = Action("Open the group", group ?: frontendUrl)
 
         return when (email.notificationType) {
-            NotificationType.SETTLEMENT_INITIATED -> Action("Confirm or dispute it", resource ?: frontendUrl)
+            NotificationType.SETTLEMENT_INITIATED -> Action("Check the payment", resource ?: frontendUrl)
 
             NotificationType.SETTLEMENT_CONFIRMED,
             NotificationType.SETTLEMENT_DISPUTED,

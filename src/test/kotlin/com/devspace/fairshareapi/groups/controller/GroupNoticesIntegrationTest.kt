@@ -71,7 +71,7 @@ class GroupNoticesIntegrationTest : ApiSecurityTestBase() {
         val archived = notices("GROUP_ARCHIVED")
         assertThat(archived.map { it["user_id"] }).containsExactly(kofi.id)
         assertThat(archived.single()["title"]).isEqualTo("Ama archived ${group.name}")
-        assertThat(archived.single()["body"]).isEqualTo("Nothing can be added or changed until an admin reactivates it.")
+        assertThat(archived.single()["body"]).isEqualTo("Nothing can be added or changed until an admin reopens it.")
         assertThat(archived.single()["resource_type"]).isEqualTo("GROUP")
         assertThat(emails("GROUP_ARCHIVED")).containsExactly(kofi.id)
 
@@ -79,7 +79,7 @@ class GroupNoticesIntegrationTest : ApiSecurityTestBase() {
 
         val reactivated = notices("GROUP_REACTIVATED")
         assertThat(reactivated.map { it["user_id"] }).containsExactly(kofi.id)
-        assertThat(reactivated.single()["title"]).isEqualTo("Ama reactivated ${group.name}")
+        assertThat(reactivated.single()["title"]).isEqualTo("Ama reopened ${group.name}")
         assertThat(emails("GROUP_REACTIVATED")).containsExactly(kofi.id)
     }
 

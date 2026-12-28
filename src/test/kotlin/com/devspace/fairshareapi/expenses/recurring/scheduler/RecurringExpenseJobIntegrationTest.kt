@@ -228,7 +228,7 @@ class RecurringExpenseJobIntegrationTest : ApiSecurityTestBase() {
         assertThat(expenses(id)).isEmpty()
         assertThat(status(id)).isEqualTo("PAUSED")
         assertThat(nextDue(id)).isNull()
-        assertThat(reason(id)).isEqualTo("Yaw is not an active member of the group.")
+        assertThat(reason(id)).isEqualTo("Yaw isn't in the group any more.")
         assertThat(pausedMembers(id)).containsExactly(yaw.id.toString())
         assertThat(pausedNotices(id)).containsExactly(kofi.id)
         assertThat(
@@ -241,7 +241,7 @@ class RecurringExpenseJobIntegrationTest : ApiSecurityTestBase() {
                 id,
             ),
         ).isEqualTo(
-            mapOf("title" to "Rent stopped repeating", "body" to "Yaw is not an active member of the group.", "group_id" to group.id),
+            mapOf("title" to "Rent stopped repeating", "body" to "Yaw isn't in the group any more.", "group_id" to group.id),
         )
         assertThat(
             jdbcTemplate.queryForObject(
@@ -262,13 +262,13 @@ class RecurringExpenseJobIntegrationTest : ApiSecurityTestBase() {
         job.run(today)
 
         rename(yaw, "Yaw Boateng")
-        assertThat(reason(id)).isEqualTo("Yaw Boateng is not an active member of the group.")
-        assertThat(pausedBody(id)).isEqualTo("Yaw Boateng is not an active member of the group.")
+        assertThat(reason(id)).isEqualTo("Yaw Boateng isn't in the group any more.")
+        assertThat(pausedBody(id)).isEqualTo("Yaw Boateng isn't in the group any more.")
 
         // Deleting an account leaves it named "Deleted user"
         rename(yaw, "Deleted user")
-        assertThat(reason(id)).isEqualTo("Deleted user is not an active member of the group.")
-        assertThat(pausedBody(id)).isEqualTo("Deleted user is not an active member of the group.")
+        assertThat(reason(id)).isEqualTo("Deleted user isn't in the group any more.")
+        assertThat(pausedBody(id)).isEqualTo("Deleted user isn't in the group any more.")
 
         // The audit entry records who, not their names
         assertThat(
@@ -287,12 +287,12 @@ class RecurringExpenseJobIntegrationTest : ApiSecurityTestBase() {
         leave(group.id, ama)
         job.run(today)
 
-        assertThat(reason(id)).isEqualTo("Ama, Yaw are not active members of the group.")
+        assertThat(reason(id)).isEqualTo("Ama, Yaw aren't in the group any more.")
         assertThat(pausedMembers(id)).containsExactlyInAnyOrder(ama.id.toString(), yaw.id.toString())
-        assertThat(pausedBody(id)).isEqualTo("2 people on it are no longer members of the group.")
+        assertThat(pausedBody(id)).isEqualTo("2 people on it aren't in the group any more.")
 
         rename(ama, "Deleted user")
-        assertThat(reason(id)).isEqualTo("Deleted user, Yaw are not active members of the group.")
+        assertThat(reason(id)).isEqualTo("Deleted user, Yaw aren't in the group any more.")
     }
 
     @Test

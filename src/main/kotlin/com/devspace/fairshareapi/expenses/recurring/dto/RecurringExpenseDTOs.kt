@@ -179,7 +179,7 @@ fun RecurringExpense.toDTO(users: Map<UUID, UserSummaryDTO>): RecurringExpenseDT
 /** Why a recurring expense paused when the people [names] had left the group. */
 fun membersLeftReason(names: List<String>): String =
     if (names.size == 1) {
-        "${names.single()} is not an active member of the group."
+        "${names.single()} isn't in the group any more."
     } else {
-        "${names.joinToString(", ")} are not active members of the group."
+        "${names.joinToString(", ")} aren't in the group any more."
     }

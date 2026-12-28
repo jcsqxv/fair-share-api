@@ -36,7 +36,7 @@ class NotificationControllerIntegrationTest : ApiSecurityTestBase() {
     @Test
     fun `a person lists their own notifications, newest first`() {
         val older = notification(ama, flat, "Kofi added Rent", minutesAgo = 10)
-        val newer = notification(ama, trip, "Kofi paid you USD 30.00", minutesAgo = 1, read = true)
+        val newer = notification(ama, trip, "Kofi says USD 30.00 is paid", minutesAgo = 1, read = true)
         notification(kofi, flat, "Ama added Water", minutesAgo = 0)
 
         list(ama).andExpect {
@@ -44,7 +44,7 @@ class NotificationControllerIntegrationTest : ApiSecurityTestBase() {
             jsonPath("$.content.length()") { value(2) }
             jsonPath("$.content[0].id") { value(newer.toString()) }
             jsonPath("$.content[0].type") { value("SETTLEMENT_INITIATED") }
-            jsonPath("$.content[0].title") { value("Kofi paid you USD 30.00") }
+            jsonPath("$.content[0].title") { value("Kofi says USD 30.00 is paid") }
             jsonPath("$.content[0].body") { value("Details") }
             jsonPath("$.content[0].groupId") { value(trip.id.toString()) }
             jsonPath("$.content[0].resourceType") { value("SETTLEMENT") }

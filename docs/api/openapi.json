@@ -877,8 +877,29 @@
         "required" : [ "balance", "displayName", "paid", "received", "sent", "share", "status", "userId" ],
         "type" : "object"
       },
+      "NotificationActorDTO" : {
+        "properties" : {
+          "displayName" : {
+            "type" : "string"
+          },
+          "id" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        },
+        "required" : [ "displayName", "id" ],
+        "type" : "object"
+      },
       "NotificationDTO" : {
         "properties" : {
+          "actor" : {
+            "description" : "Who it is about; null when it is about nobody in particular, such as a reminder.",
+            "oneOf" : [ {
+              "$ref" : "#/components/schemas/NotificationActorDTO"
+            }, {
+              "type" : "null"
+            } ]
+          },
           "body" : {
             "type" : [ "string", "null" ]
           },

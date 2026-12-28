@@ -4,6 +4,7 @@ import com.devspace.fairshareapi.groups.domain.Group
 import com.devspace.fairshareapi.notifications.scheduler.EmailOutboxJob
 import com.devspace.fairshareapi.notifications.service.EmailSender
 import com.devspace.fairshareapi.shared.security.ApiSecurityTestBase
+import com.devspace.fairshareapi.users.domain.DELETED_USER_NAME
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.mockito.kotlin.argThat
@@ -83,6 +84,40 @@ class NotificationNamesIntegrationTest : ApiSecurityTestBase() {
 
         mockMvc.get("/api/v1/notifications") { header("Authorization", ama.bearer) }.andExpect {
             jsonPath("$.content[0].title") { value("Kofi added  Dinner") }
+        }
+    }
+
+    @Test
+    fun `a notification says who it is about, by id and current name only`() {
+        kofiAddsExpense("Dinner")
+        rename(kofi, "Kofi Mensah")
+
+        mockMvc.get("/api/v1/notifications") { header("Authorization", ama.bearer) }.andExpect {
+            jsonPath("$.content[0].actor.id") { value(kofi.id.toString()) }
+            jsonPath("$.content[0].actor.displayName") { value("Kofi Mensah") }
+            jsonPath("$.content[0].actor.length()") { value(2) }
+        }
+    }
+
+    @Test
+    fun `a deleted person keeps their id and shows as a deleted user`() {
+        kofiAddsExpense("Dinner")
+        rename(kofi, DELETED_USER_NAME)
+
+        mockMvc.get("/api/v1/notifications") { header("Authorization", ama.bearer) }.andExpect {
+            jsonPath("$.content[0].actor.id") { value(kofi.id.toString()) }
+            jsonPath("$.content[0].actor.displayName") { value(DELETED_USER_NAME) }
+        }
+    }
+
+    @Test
+    fun `a notification about nobody in particular has no actor`() {
+        kofiAddsExpense("Dinner")
+        jdbcTemplate.update("UPDATE notifications SET actor_id = NULL WHERE user_id = ?", ama.id)
+
+        mockMvc.get("/api/v1/notifications") { header("Authorization", ama.bearer) }.andExpect {
+            jsonPath("$.content[0].id") { exists() }
+            jsonPath("$.content[0].actor") { value(null) }
         }
     }
 
