@@ -1,5 +1,6 @@
 package com.devspace.fairshareapi.shared.idempotency
 
+import com.devspace.fairshareapi.expenses.dto.ExpenseRequest
 import com.devspace.fairshareapi.groups.domain.Group
 import com.devspace.fairshareapi.shared.security.ApiSecurityTestBase
 import com.jayway.jsonpath.JsonPath
@@ -17,6 +18,7 @@ import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.jdbc.datasource.init.ScriptUtils
 import org.springframework.test.web.servlet.ResultActionsDsl
 import org.springframework.test.web.servlet.post
+import tools.jackson.databind.ObjectMapper
 import java.sql.Connection
 import java.time.LocalDate
 import java.util.UUID
@@ -40,6 +42,9 @@ class IdempotencyIntegrationTest : ApiSecurityTestBase() {
     private lateinit var ama: TestUser
     private lateinit var kofi: TestUser
     private lateinit var group: Group
+
+    @Autowired
+    private lateinit var objectMapper: ObjectMapper
 
     @BeforeEach
     fun setUp() {
@@ -112,6 +117,22 @@ class IdempotencyIntegrationTest : ApiSecurityTestBase() {
             jsonPath("$.createdBy.displayName") { value("Ama") }
         }
         assertThat(expenseCount()).isEqualTo(1)
+    }
+
+    @Test
+    fun `an expense added before versions existed can still be repeated`() {
+        val key = UUID.randomUUID()
+        val id = JsonPath.read<String>(addExpense(ama, key).body(), "$.id")
+        jdbcTemplate.update("UPDATE idempotency_keys SET response = response - 'version' WHERE idempotency_key = ?", key)
+        // The fingerprint is made from this JSON, so it must look as it did then
+        assertThat(objectMapper.writeValueAsString(objectMapper.readValue(body(), ExpenseRequest::class.java))).doesNotContain("version")
+
+        addExpense(ama, key).andExpect {
+            status { isCreated() }
+            header { string("Idempotent-Replayed", "true") }
+            jsonPath("$.id") { value(id) }
+            jsonPath("$.version") { value(1) }
+        }
     }
 
     @Test
