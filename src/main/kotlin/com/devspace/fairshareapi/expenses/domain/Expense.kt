@@ -70,4 +70,7 @@ class Expense(
     val recurringExpenseId: UUID? = null,
     @Column(updatable = false)
     val occurrenceDate: LocalDate? = null,
+    // Written only by the repository's countUp, which compares and counts in one statement
+    @Column(nullable = false, updatable = false)
+    var version: Long = 1,
 ) : BaseEntity()

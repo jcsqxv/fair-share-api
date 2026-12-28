@@ -304,9 +304,14 @@
           "updatedAt" : {
             "format" : "date-time",
             "type" : "string"
+          },
+          "version" : {
+            "description" : "Goes up each time the content changes. Send it back when editing.",
+            "format" : "int64",
+            "type" : "integer"
           }
         },
-        "required" : [ "createdAt", "createdBy", "deleted", "exchangeRate", "expenseDate", "groupAmount", "groupCurrency", "groupId", "id", "originalAmount", "originalCurrency", "payers", "photos", "rateDate", "splitType", "splits", "title", "updatedAt" ],
+        "required" : [ "createdAt", "createdBy", "deleted", "exchangeRate", "expenseDate", "groupAmount", "groupCurrency", "groupId", "id", "originalAmount", "originalCurrency", "payers", "photos", "rateDate", "splitType", "splits", "title", "updatedAt", "version" ],
         "type" : "object"
       },
       "ExpensePayerDTO" : {
@@ -420,6 +425,11 @@
             "maxLength" : 120,
             "minLength" : 1,
             "type" : "string"
+          },
+          "version" : {
+            "description" : "Only for editing: the version the edit was made on. When it isn't the current one, the edit is refused with `409 EDIT_CONFLICT`. Without it, the edit is saved whatever the current version is.",
+            "format" : "int64",
+            "type" : [ "integer", "null" ]
           }
         },
         "required" : [ "amount", "expenseDate", "splitType", "splits", "title" ],
@@ -1136,9 +1146,14 @@
           "updatedAt" : {
             "format" : "date-time",
             "type" : "string"
+          },
+          "version" : {
+            "description" : "Goes up each time it is edited, paused, resumed or ended, not when it adds an expense. Send it back when editing.",
+            "format" : "int64",
+            "type" : "integer"
           }
         },
-        "required" : [ "amount", "createdAt", "createdBy", "currency", "eachPaidOwnShare", "frequency", "groupId", "id", "pausedMembers", "payers", "splitType", "splits", "startDate", "status", "title", "updatedAt" ],
+        "required" : [ "amount", "createdAt", "createdBy", "currency", "eachPaidOwnShare", "frequency", "groupId", "id", "pausedMembers", "payers", "splitType", "splits", "startDate", "status", "title", "updatedAt", "version" ],
         "type" : "object"
       },
       "RecurringExpensePartDTO" : {
@@ -1220,6 +1235,11 @@
             "maxLength" : 120,
             "minLength" : 1,
             "type" : "string"
+          },
+          "version" : {
+            "description" : "Only for editing: the version the edit was made on. When it isn't the current one, the edit is refused with `409 EDIT_CONFLICT`. Without it, the edit is saved whatever the current version is.",
+            "format" : "int64",
+            "type" : [ "integer", "null" ]
           }
         },
         "required" : [ "amount", "frequency", "splitType", "splits", "startDate", "title" ],
@@ -3615,6 +3635,7 @@
         "tags" : [ "expense-controller" ]
       },
       "put" : {
+        "description" : "Replaces the whole expense. With the `version` the edit was made on, `409 EDIT_CONFLICT` when it has changed since, unless what is stored is already the same as the request, as after a retry.",
         "operationId" : "updateExpense",
         "parameters" : [ {
           "in" : "path",
@@ -5172,6 +5193,7 @@
         "tags" : [ "recurring-expense-controller" ]
       },
       "put" : {
+        "description" : "Replaces the whole template. With the `version` the edit was made on, `409 EDIT_CONFLICT` when it has changed since, unless what is stored is already the same as the request, as after a retry.",
         "operationId" : "update",
         "parameters" : [ {
           "in" : "path",

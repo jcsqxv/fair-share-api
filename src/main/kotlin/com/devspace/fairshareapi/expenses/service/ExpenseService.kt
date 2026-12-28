@@ -28,6 +28,7 @@ import com.devspace.fairshareapi.notifications.service.NotificationTexts
 import com.devspace.fairshareapi.shared.PageableSanitizer
 import com.devspace.fairshareapi.shared.SearchPattern
 import com.devspace.fairshareapi.shared.exception.BusinessRuleException
+import com.devspace.fairshareapi.shared.exception.EditConflictException
 import com.devspace.fairshareapi.shared.exception.ExpenseNotFoundException
 import com.devspace.fairshareapi.shared.exception.FormerMemberBalanceException
 import com.devspace.fairshareapi.shared.exception.UnauthorizedException
@@ -145,6 +146,9 @@ class ExpenseService(
     /**
      * Replaces the whole expense. If the money is unchanged (payers, amounts, currency, rate, date, split
      * type and shares), the shares are kept and only the descriptive fields change.
+     *
+     * An edit made on a version that is no longer the current one is refused. The exception is one that asks for
+     * what is already stored, such as a retry whose first answer was lost: it changes nothing and tells nobody.
      */
     @Transactional
     fun updateExpense(
@@ -187,6 +191,17 @@ class ExpenseService(
 
         group.requireNotArchived()
 
+        val oldSplits = expenseSplitRepository.findAllWithUserByExpenseId(expenseId)
+        val oldPayers = expensePayerRepository.findAllWithUserByExpenseId(expenseId)
+
+        // Before any other check, as an outdated edit can fail those for reasons its author can't see yet
+        val version = expenseRepository.countUp(expenseId, request.version)
+        if (version == null) {
+            if (!expense.hasContentOf(request, requestCurrency, oldPayers, oldSplits)) throw EditConflictException("expense")
+            return expense.toDetailDTO(oldPayers, oldSplits, expensePhotoRepository.findAllWithUserByExpenseId(expenseId), imageUrls)
+        }
+        expense.version = version
+
         // Another edit may have changed the currency or date while this one waited for the lock
         val conversion =
             fetched
@@ -196,8 +211,6 @@ class ExpenseService(
                     resolveConversion(request, groupCurrency)
                 }
 
-        val oldSplits = expenseSplitRepository.findAllWithUserByExpenseId(expenseId)
-        val oldPayers = expensePayerRepository.findAllWithUserByExpenseId(expenseId)
         val activeMembers = groupService.internalGetActiveGroupMembers(groupId)
         val activeUserIds = activeMembers.map { it.user.id }.toSet()
 
@@ -275,6 +288,31 @@ class ExpenseService(
         }
 
         return expense.toDetailDTO(savedPayers, splits, expensePhotoRepository.findAllWithUserByExpenseId(expenseId), imageUrls)
+    }
+
+    /** Whether saving [request], in [currency], would leave the expense as it is. */
+    private fun Expense.hasContentOf(
+        request: ExpenseRequest,
+        currency: String,
+        payers: List<ExpensePayer>,
+        splits: List<ExpenseSplit>,
+    ): Boolean {
+        // Only that the request is complete: who may be on the expense doesn't matter when nothing is saved
+        ExpenseRequestRules.checkPeople(request, (request.payers.orEmpty().map { it.userId } + request.splits.map { it.userId }).toSet())
+        val shares = ExpenseRequestRules.originalShares(request)
+        return title == request.title.trim() &&
+            category == request.category?.trim()?.ifEmpty { null } &&
+            notes == request.notes?.trim() &&
+            originalAmount == request.amount &&
+            originalCurrency.equals(currency, ignoreCase = true) &&
+            expenseDate == request.expenseDate &&
+            splitType == request.splitType &&
+            payers.associate { it.user.id to it.originalAmount } == ExpenseRequestRules.originalPayments(request, shares).toMap() &&
+            splits.associate { it.user.id to it.originalAmount } ==
+            request.splits
+                .map { it.userId }
+                .zip(shares)
+                .toMap()
     }
 
     private fun Expense.auditSnapshot(
@@ -545,6 +583,7 @@ class ExpenseService(
         val before = netPositions(payers.map { it.user.id to it.amount }, splits.map { it.user.id to it.amount })
         requireNoFormerMemberAffected(before, emptyMap(), activeUserIds, usersById, "deleted")
 
+        expense.version = checkNotNull(expenseRepository.countUp(expenseId))
         expense.deletedAt = Instant.now()
         expense.deletedBy = caller.user
         expenseRepository.save(expense)
@@ -614,6 +653,7 @@ class ExpenseService(
         val affected = formerMembersAffected(emptyMap(), after, activeUserIds, usersById)
         if (affected.isNotEmpty()) throw FormerMemberBalanceException(affected)
 
+        expense.version = checkNotNull(expenseRepository.countUp(expenseId))
         expense.deletedAt = null
         expense.deletedBy = null
         expenseRepository.saveAndFlush(expense)

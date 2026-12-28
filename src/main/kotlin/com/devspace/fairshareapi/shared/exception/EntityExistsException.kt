@@ -32,6 +32,11 @@ class PendingInvitationException(
 
 class PhotoAlreadyAddedException : EntityExistsException("PHOTO_ALREADY_ADDED", "This photo is already on the expense.")
 
+/** An edit made on a version that is no longer the current one. */
+class EditConflictException(
+    what: String,
+) : EntityExistsException("EDIT_CONFLICT", "This $what has changed since you opened it. Open it again before editing it.")
+
 class PendingSettlementException(
     recipientName: String,
 ) : EntityExistsException(

@@ -49,7 +49,8 @@ class RecurringOccurrenceService(
     /**
      * Creates the template's next expense if it falls due by [today], as the person who set it up, then
      * moves the due date on, ending the template after its last period. Returns false when nothing was
-     * due. A period that already has its expense, even a deleted one, is not created again.
+     * due. A period that already has its expense, even a deleted one, is not created again. Nobody edited the
+     * template, so its version stays, and an edit being made meanwhile can still be saved.
      */
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     fun createNext(
@@ -93,6 +94,7 @@ class RecurringOccurrenceService(
         template.nextDueDate = null
         template.pausedReason = if (membersLeft.isEmpty()) (reason ?: UNKNOWN_REASON).take(MAX_REASON_LENGTH) else null
         template.pausedMemberIds = membersLeft.ifEmpty { null }
+        template.version = checkNotNull(recurringExpenseRepository.countUp(id))
         recurringExpenseRepository.saveAndFlush(template)
         audit(template, AuditAction.RECURRING_EXPENSE_PAUSED, before)
 

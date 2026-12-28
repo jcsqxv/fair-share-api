@@ -11,6 +11,24 @@ import java.time.LocalDate
 import java.util.UUID
 
 interface RecurringExpenseRepository : JpaRepository<RecurringExpense, UUID> {
+    /**
+     * Counts the version up and returns the new one. With an [expected] version, only while that is still the
+     * current one, and null when it isn't: the database compares and counts in one statement, so of several edits
+     * made on the same version only one gets through.
+     */
+    @Query(
+        value = """
+            UPDATE recurring_expenses SET version = version + 1
+            WHERE id = :id AND version = COALESCE(CAST(:expected AS bigint), version)
+            RETURNING version
+        """,
+        nativeQuery = true,
+    )
+    fun countUp(
+        @Param("id") id: UUID,
+        @Param("expected") expected: Long? = null,
+    ): Long?
+
     fun findByIdAndGroupId(
         id: UUID,
         groupId: UUID,
