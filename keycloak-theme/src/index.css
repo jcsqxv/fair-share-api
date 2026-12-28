@@ -4,12 +4,12 @@
    value from the system's setting. The see-through ones lie over the page. */
 :root {
   color-scheme: light dark;
-  --background: light-dark(#ffffff, #101013);
+  --background: light-dark(#ffffff, #18181c);
   /* Text, the main button, checkboxes and the lines under fields. */
   --foreground: light-dark(#17171c, #f4f4f6);
   --muted-foreground: light-dark(#5c5c66, #ababb6);
-  --quiet: light-dark(#f4f4f6, #1c1c21);
-  --line: light-dark(#dadae0, #34343c);
+  --quiet: light-dark(#f4f4f6, #222228);
+  --line: light-dark(#dadae0, #3b3b44);
 
   /* What each block means in the app. Here they are only decoration. */
   --you: light-dark(rgb(91 50 230 / 20%), rgb(139 108 255 / 30%));
@@ -25,7 +25,7 @@
   --problem-line: light-dark(#e5243b, #ff5468);
   --waiting: light-dark(rgb(255 138 31 / 26%), rgb(255 138 61 / 22%));
   --waiting-text: light-dark(#6e3300, #ffc48a);
-  --settled: light-dark(#eaeaee, #2a2a31);
+  --settled: light-dark(#eaeaee, #303038);
 }
 
 *,

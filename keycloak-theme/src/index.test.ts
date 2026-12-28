@@ -50,6 +50,8 @@ describe.each<Theme>(['light', 'dark'])('%s theme', (theme) => {
     ['foreground', 'settled'],
     ['foreground', 'problem'],
     ['muted-foreground', 'background'],
+    ['muted-foreground', 'quiet'],
+    ['muted-foreground', 'settled'],
     // The main button.
     ['background', 'foreground'],
     ['problem-text', 'problem'],
@@ -71,6 +73,13 @@ describe.each<Theme>(['light', 'dark'])('%s theme', (theme) => {
       contrast(color(line, theme), color(behind, theme)),
     ).toBeGreaterThanOrEqual(3)
   })
+})
+
+it('is a dark grey in dark mode, not nearly black', () => {
+  expect(color('background', 'dark')).toEqual([0x18, 0x18, 0x1c])
+  expect(color('quiet', 'dark')).toEqual([0x22, 0x22, 0x28])
+  expect(color('settled', 'dark')).toEqual([0x30, 0x30, 0x38])
+  expect(color('line', 'dark')).toEqual([0x3b, 0x3b, 0x44])
 })
 
 it('has no colour left from the first design', () => {
