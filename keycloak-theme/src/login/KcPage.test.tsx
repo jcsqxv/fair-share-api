@@ -98,6 +98,8 @@ describe('sign in', () => {
     showPage(login())
     await title('Sign in')
     const password = screen.getByLabelText('Password')
+    await userEvent.type(screen.getByLabelText('Email'), 'ama@example.com')
+    await userEvent.type(password, 'a few words')
     await userEvent.click(screen.getByRole('button', { name: 'Show password' }))
 
     fireEvent.submit(password.closest('form')!)

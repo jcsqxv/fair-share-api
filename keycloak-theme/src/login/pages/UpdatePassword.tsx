@@ -68,6 +68,7 @@ export function UpdatePassword({ kcContext, i18n }: UpdatePasswordProps) {
           id="password-new"
           label={isNew ? 'New password' : 'Password'}
           help={<PasswordHelp length={passwordPolicies?.length} />}
+          data-min-length={passwordPolicies?.length}
           type="password"
           autoComplete="new-password"
           error={error}

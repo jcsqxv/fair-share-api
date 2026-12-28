@@ -3,6 +3,7 @@ import { useInitialize } from 'keycloakify/login/Template.useInitialize'
 
 import type { KcContext } from '../login/KcContext'
 import { Blocks } from './Blocks'
+import { checkForms } from './checkForms'
 import { Mark } from './Mark'
 
 type FrameProps = {
@@ -37,6 +38,7 @@ export function Frame({
 }: FrameProps) {
   // The blocks in index.html show until there is a page.
   useLayoutEffect(() => document.getElementById('opening')?.remove(), [])
+  useLayoutEffect(checkForms, [])
 
   useEffect(() => {
     document.title = [tabTitle, 'FairShare'].filter(Boolean).join(' · ')
