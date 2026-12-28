@@ -1,5 +1,3 @@
-import type { PasswordPolicies } from 'keycloakify/login/KcContext'
-
 import { Field } from '../../components/Field'
 import { Frame, Page } from '../../components/Page'
 import type { PageContext } from '../KcContext'
@@ -14,6 +12,11 @@ type UpdatePasswordProps = {
 export function UpdatePassword({ kcContext, i18n }: UpdatePasswordProps) {
   const { isAppInitiatedAction, message, messagesPerField, passwordPolicies } =
     kcContext
+  // The one value here that holds it, after signing up and after a reset. An
+  // account made by hand can have another username, and then there is none.
+  const email = kcContext.username?.includes('@')
+    ? kcContext.username
+    : undefined
   const isNew = isAppInitiatedAction || wasForgotten(message?.summary, i18n)
   const confirmError = messagesPerField.getFirstError('password-confirm')
   // Keycloak ties a refusal by the realm's rules to no field.
@@ -43,10 +46,28 @@ export function UpdatePassword({ kcContext, i18n }: UpdatePasswordProps) {
       lead={!isNew && 'Your email is confirmed. This is the last step.'}
     >
       <form action={kcContext.url.loginAction} method="post">
+        {email && (
+          // Says whose password this is, to the person and to a password
+          // manager. Keycloak reads nothing by this name.
+          <div className="field is-account">
+            <label className="label" htmlFor="account-email">
+              Email
+            </label>
+            <input
+              id="account-email"
+              name="account-email"
+              className="input"
+              type="email"
+              autoComplete="username"
+              value={email}
+              readOnly
+            />
+          </div>
+        )}
         <Field
           id="password-new"
           label={isNew ? 'New password' : 'Password'}
-          help={passwordRules(passwordPolicies)}
+          help={<PasswordHelp length={passwordPolicies?.length} />}
           type="password"
           autoComplete="new-password"
           error={error}
@@ -89,19 +110,18 @@ export function UpdatePassword({ kcContext, i18n }: UpdatePasswordProps) {
   )
 }
 
-/** The realm's own rules in words. Keycloak doesn't say if it has a list of common passwords. */
-function passwordRules(policies: PasswordPolicies = {}): string | undefined {
-  const { length, maxLength, notEmail } = policies
-  const rules = [
-    length && maxLength
-      ? `${length} to ${maxLength} characters.`
-      : length
-        ? `At least ${length} characters.`
-        : maxLength && `At most ${maxLength} characters.`,
-    notEmail && 'Not your email.',
-    length && 'A few words in a row work well.',
-  ].filter(Boolean)
-  return rules.join(' ') || undefined
+/** The length is the realm's. A realm without one gets only the advice. */
+function PasswordHelp({ length }: { length?: number }) {
+  return (
+    <>
+      {Boolean(length) && (
+        <>
+          <b>At least {length} characters.</b>{' '}
+        </>
+      )}
+      Let your password manager make one, or use 4 random words.
+    </>
+  )
 }
 
 const REASON = 'fairshare-password-reason'

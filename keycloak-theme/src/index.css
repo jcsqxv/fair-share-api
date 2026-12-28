@@ -206,6 +206,23 @@ p {
 .help {
   color: var(--muted-foreground);
 }
+.help b {
+  color: var(--foreground);
+  font-weight: 500;
+}
+/* The account a password is for. It reads as text, as it can't be changed. */
+.field.is-account {
+  gap: 0.125rem;
+}
+.is-account .input {
+  height: 2rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-size: 1.1875rem;
+  font-weight: 500;
+  text-overflow: ellipsis;
+}
 .password {
   position: relative;
 }

@@ -310,7 +310,7 @@ describe('choose a password', () => {
     await title('Choose a password')
     expect(screen.getByText(/Your email is confirmed/)).toBeVisible()
     expect(screen.getByLabelText('Password')).toHaveAccessibleDescription(
-      '15 to 128 characters. Not your email. A few words in a row work well.',
+      'At least 15 characters. Let your password manager make one, or use 4 random words.',
     )
     expect(screen.getByLabelText('Password again')).toBeRequired()
     expect(screen.queryByRole('checkbox')).not.toBeInTheDocument()
@@ -319,19 +319,54 @@ describe('choose a password', () => {
     expect(screen.queryByText(first)).not.toBeInTheDocument()
   })
 
+  const advice = 'Let your password manager make one, or use 4 random words.'
+
   it.each([
-    [{ length: 12 }, 'At least 12 characters. A few words in a row work well.'],
-    [{ maxLength: 64 }, 'At most 64 characters.'],
-    [{ notEmail: true }, 'Not your email.'],
-    [{}, ''],
-  ])('says only the rules the realm has (%o)', async (policies, rules) => {
+    [{ length: 12 }, `At least 12 characters. ${advice}`],
+    [{ maxLength: 64, notEmail: true }, advice],
+    [{}, advice],
+  ])('takes the length from the realm (%o)', async (policies, help) => {
     const context = update({ message: message('warning', first) })
     context.passwordPolicies = policies
     showPage(context)
 
     await title('Choose a password')
-    expect(screen.getByLabelText('Password')).toHaveAccessibleDescription(rules)
+    expect(screen.getByLabelText('Password')).toHaveAccessibleDescription(help)
   })
+
+  it.each([first, reset])(
+    'names the account for the person and a password manager (%s)',
+    async (sent) => {
+      showPage(
+        update({
+          message: message('warning', sent),
+          username: 'ama@example.com',
+        }),
+      )
+
+      const email = await screen.findByLabelText('Email')
+      expect(email).toHaveValue('ama@example.com')
+      expect(email).toHaveAttribute('readonly')
+      expect(email).toHaveAttribute('autocomplete', 'username')
+      // Keycloak reads a username or an email by these names.
+      expect(email).toHaveAttribute('name', 'account-email')
+      expect(
+        email.compareDocumentPosition(
+          screen.getByLabelText(/^(New password|Password)$/),
+        ),
+      ).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+    },
+  )
+
+  it.each(['dev', undefined])(
+    'leaves the line out without an email (%s)',
+    async (username) => {
+      showPage(update({ message: message('warning', first), username }))
+
+      await title('Choose a password')
+      expect(screen.queryByLabelText('Email')).not.toBeInTheDocument()
+    },
+  )
 
   it.each([
     'Use at least 15 characters.',

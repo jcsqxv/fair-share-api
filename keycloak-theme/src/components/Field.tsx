@@ -1,11 +1,17 @@
-import { useEffect, useRef, useState, type ComponentProps } from 'react'
+import {
+  useEffect,
+  useRef,
+  useState,
+  type ComponentProps,
+  type ReactNode,
+} from 'react'
 
 import { Html } from './Html'
 
 type FieldProps = ComponentProps<'input'> & {
   id: string
   label: string
-  help?: string
+  help?: ReactNode
   /** What Keycloak says is wrong, or an empty string. */
   error?: string
 }
