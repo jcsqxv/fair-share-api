@@ -3,6 +3,7 @@
   "displayName": "FairShare",
   "enabled": true,
   "loginTheme": "fairshare",
+  "emailTheme": "fairshare",
   "registrationAllowed": true,
   "registrationEmailAsUsername": true,
   "loginWithEmailAllowed": true,
