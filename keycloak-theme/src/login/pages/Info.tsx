@@ -1,13 +1,15 @@
 import { Html } from '../../components/Html'
 import { Page } from '../../components/Page'
 import type { PageContext } from '../KcContext'
+import { forgottenPassword } from '../forgottenPassword'
 import type { I18n } from '../i18n'
 
 type InfoProps = { kcContext: PageContext<'info.ftl'>; i18n: I18n }
 
 /** A message from Keycloak, such as "Email confirmed", with what comes next. */
-export function Info({ kcContext, i18n: { advancedMsgStr } }: InfoProps) {
-  const { actionUri, client, message, messageHeader, pageRedirectUri } =
+export function Info({ kcContext, i18n }: InfoProps) {
+  const { advancedMsgStr, msgStr } = i18n
+  const { actionUri, client, message, messageHeader, pageRedirectUri, url } =
     kcContext
   const title = messageHeader ? advancedMsgStr(messageHeader) : message.summary
   const steps = kcContext.requiredActions?.map((action) =>
@@ -15,6 +17,9 @@ export function Info({ kcContext, i18n: { advancedMsgStr } }: InfoProps) {
   )
   const back = pageRedirectUri ?? (actionUri ? undefined : client?.baseUrl)
   const next = back ?? actionUri
+  // From the link in the email, opened again. Whoever left before the last step
+  // has no password, and Keycloak doesn't say whether there is one.
+  const isOldLink = message.summary === msgStr('emailVerifiedAlreadyMessage')
 
   return (
     <Page
@@ -34,6 +39,14 @@ export function Info({ kcContext, i18n: { advancedMsgStr } }: InfoProps) {
         <a className="button is-main" href={next}>
           {back ? 'Go to FairShare' : 'Continue'}
         </a>
+      )}
+      {isOldLink && (
+        <p className="row">
+          No password yet?{' '}
+          <a href={forgottenPassword(url.loginResetCredentialsUrl)}>
+            Choose a password
+          </a>
+        </p>
       )}
     </Page>
   )
