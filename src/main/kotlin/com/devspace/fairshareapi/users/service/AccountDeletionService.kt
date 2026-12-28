@@ -68,6 +68,7 @@ class AccountDeletionService(
             "DELETE FROM notifications WHERE user_id = :userId",
             "DELETE FROM email_outbox WHERE user_id = :userId",
             "DELETE FROM idempotency_keys WHERE user_id = :userId",
+            "DELETE FROM user_seen WHERE user_id = :userId",
             // Decided requests stay as the group's record of who let whom in
             "DELETE FROM group_join_requests WHERE user_id = :userId AND status = 'PENDING'",
             // The only change ever made to the audit log: the IP addresses the person acted from
