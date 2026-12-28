@@ -16,8 +16,10 @@ data class UserDetailDTO(
     val linkedProviders: Set<String>,
     val activityEmails: Boolean = true,
     val reminderEmails: Boolean = true,
+    /** What the person has been shown, sorted. Only ever sent to the person themself. */
+    val seen: List<String> = emptyList(),
 ) {
-    constructor(user: User, linkedProviders: Set<String>?, avatarUrl: String?) : this(
+    constructor(user: User, linkedProviders: Set<String>?, avatarUrl: String?, seen: List<String>) : this(
         id = user.id,
         email = user.email,
         displayName = user.displayName,
@@ -27,6 +29,7 @@ data class UserDetailDTO(
         linkedProviders = linkedProviders ?: emptySet(),
         activityEmails = user.activityEmails,
         reminderEmails = user.reminderEmails,
+        seen = seen,
     )
 }
 

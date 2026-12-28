@@ -20,6 +20,7 @@ import org.springframework.test.web.servlet.delete
 import org.springframework.test.web.servlet.get
 import org.springframework.test.web.servlet.multipart
 import org.springframework.test.web.servlet.post
+import org.springframework.test.web.servlet.put
 import org.springframework.transaction.support.TransactionTemplate
 import java.security.MessageDigest
 import java.time.Instant
@@ -66,9 +67,14 @@ class AccountDeletionIntegrationTest : S3ApiTestBase() {
             group.id,
             group.id,
         )
+        listOf(kofi, yaw).forEach {
+            mockMvc.put("/api/v1/account/seen/tour") { header("Authorization", it.bearer) }.andExpect { status { isNoContent() } }
+        }
 
         deleteAccount(kofi).andExpect { status { isNoContent() } }
 
+        assertThat(count("SELECT count(*) FROM user_seen WHERE user_id = ?", kofi.id)).isZero()
+        assertThat(count("SELECT count(*) FROM user_seen WHERE user_id = ?", yaw.id)).isEqualTo(1)
         val row = jdbcTemplate.queryForMap("SELECT * FROM users WHERE id = ?", kofi.id)
         assertThat(row["display_name"]).isEqualTo("Deleted user")
         assertThat(row["email"]).isEqualTo("deleted-${kofi.id}@deleted.invalid")

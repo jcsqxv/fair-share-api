@@ -4,13 +4,16 @@ import com.devspace.fairshareapi.users.dto.UpdateAccountRequest
 import com.devspace.fairshareapi.users.dto.UserDetailDTO
 import com.devspace.fairshareapi.users.service.AccountDeletionService
 import com.devspace.fairshareapi.users.service.UserService
+import io.swagger.v3.oas.annotations.Operation
 import jakarta.validation.Valid
 import org.springframework.http.HttpStatus
 import org.springframework.http.MediaType
 import org.springframework.web.bind.annotation.DeleteMapping
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PatchMapping
+import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.PostMapping
+import org.springframework.web.bind.annotation.PutMapping
 import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RequestPart
@@ -39,6 +42,18 @@ class UserController(
     fun updateAccount(
         @Valid @RequestBody request: UpdateAccountRequest,
     ): UserDetailDTO = userService.updateAccount(request)
+
+    @Operation(
+        description =
+            "Marks a tour or hint as seen by the caller, listed in `seen` on their account. The name has 1 to 40 " +
+                "lowercase letters, digits and hyphens (`INVALID_SEEN_NAME`), and an account has at most 50 " +
+                "(`SEEN_LIMIT_REACHED`). Marking one again changes nothing. Nothing marks one as unseen.",
+    )
+    @PutMapping("/seen/{name}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    fun markSeen(
+        @PathVariable name: String,
+    ) = userService.markSeen(name)
 
     /** A JPEG, PNG or WebP of up to 5 MB, sent as the multipart part `file`. */
     @PostMapping("/avatar", consumes = [MediaType.MULTIPART_FORM_DATA_VALUE])

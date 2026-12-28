@@ -1,6 +1,7 @@
 package com.devspace.fairshareapi.users.service
 
 import com.devspace.fairshareapi.currencies.service.ExchangeRateService
+import com.devspace.fairshareapi.shared.exception.BadRequestException
 import com.devspace.fairshareapi.shared.exception.UnauthorizedException
 import com.devspace.fairshareapi.shared.security.CurrentUserProvider
 import com.devspace.fairshareapi.shared.storage.ImageKind
@@ -10,6 +11,7 @@ import com.devspace.fairshareapi.users.domain.User
 import com.devspace.fairshareapi.users.dto.UpdateAccountRequest
 import com.devspace.fairshareapi.users.dto.UserDetailDTO
 import com.devspace.fairshareapi.users.repository.UserRepository
+import com.devspace.fairshareapi.users.repository.UserSeenRepository
 import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
@@ -23,6 +25,7 @@ class UserService(
     private val currentUserProvider: CurrentUserProvider,
     private val imageUrls: ImageUrls,
     private val imageUploads: ImageUploads,
+    private val userSeenRepository: UserSeenRepository,
 ) {
     private val logger = LoggerFactory.getLogger(this::class.java)
 
@@ -39,10 +42,23 @@ class UserService(
     fun getAuthenticatedUserId(): UUID = currentUserProvider.getAuthenticatedUserId() ?: throw UnauthorizedException()
 
     @Transactional(readOnly = true)
-    fun getAccountDetails(): UserDetailDTO {
-        val user = getAuthenticatedUserWithIdentities()
-        val providers = user.externalIdentities.map { it.providerName }.toSet()
-        return UserDetailDTO(user, providers, imageUrls.avatar(user))
+    fun getAccountDetails(): UserDetailDTO = accountDetails(getAuthenticatedUserWithIdentities())
+
+    /** Marking a name again changes nothing, even when the list is full. */
+    @Transactional
+    fun markSeen(name: String) {
+        if (!SEEN_NAME.matches(name)) {
+            throw BadRequestException(
+                "INVALID_SEEN_NAME",
+                "A name has 1 to 40 characters: lowercase letters a to z, digits and hyphens.",
+            )
+        }
+        val userId = getAuthenticatedUserId()
+        if (!userSeenRepository.lockAccount(userId)) throw UnauthorizedException()
+        // Counted after adding: throwing rolls the new name back
+        if (userSeenRepository.add(userId, name) && userSeenRepository.count(userId) > MAX_SEEN) {
+            throw BadRequestException("SEEN_LIMIT_REACHED", "An account can have at most $MAX_SEEN names marked as seen.")
+        }
     }
 
     @Transactional
@@ -54,10 +70,7 @@ class UserService(
                 it !=
                     null
             }
-        if (!hasUpdates) {
-            val providers = user.externalIdentities.map { it.providerName }.toSet()
-            return UserDetailDTO(user, providers, imageUrls.avatar(user))
-        }
+        if (!hasUpdates) return accountDetails(user)
 
         var profileUpdated = false
         user.apply {
@@ -78,9 +91,7 @@ class UserService(
             user.profileLastUpdatedBy = "USER"
         }
 
-        val updatedUser = userRepository.save(user)
-        val providers = updatedUser.externalIdentities.map { it.providerName }.toSet()
-        return UserDetailDTO(updatedUser, providers, imageUrls.avatar(updatedUser))
+        return accountDetails(userRepository.save(user))
     }
 
     /**
@@ -110,5 +121,15 @@ class UserService(
     }
 
     private fun accountDetails(user: User): UserDetailDTO =
-        UserDetailDTO(user, user.externalIdentities.map { it.providerName }.toSet(), imageUrls.avatar(user))
+        UserDetailDTO(
+            user,
+            user.externalIdentities.map { it.providerName }.toSet(),
+            imageUrls.avatar(user),
+            userSeenRepository.findNames(user.id),
+        )
+
+    private companion object {
+        val SEEN_NAME = Regex("[a-z0-9-]{1,40}")
+        const val MAX_SEEN = 50
+    }
 }
