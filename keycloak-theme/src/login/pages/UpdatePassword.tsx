@@ -1,6 +1,6 @@
+import type { PasswordPolicies } from 'keycloakify/login/KcContext'
+
 import { Field } from '../../components/Field'
-import { Html } from '../../components/Html'
-import { Notice } from '../../components/Notice'
 import { Frame, Page } from '../../components/Page'
 import type { PageContext } from '../KcContext'
 import type { I18n } from '../i18n'
@@ -15,9 +15,11 @@ export function UpdatePassword({ kcContext, i18n }: UpdatePasswordProps) {
   const { isAppInitiatedAction, message, messagesPerField, passwordPolicies } =
     kcContext
   const isNew = isAppInitiatedAction || wasForgotten(message?.summary, i18n)
-  const error = messagesPerField.getFirstError('password')
   const confirmError = messagesPerField.getFirstError('password-confirm')
-  const length = passwordPolicies?.length
+  // Keycloak ties a refusal by the realm's rules to no field.
+  const error =
+    messagesPerField.getFirstError('password') ||
+    (message?.type === 'error' && !confirmError ? message.summary : '')
   const place = useWhereToFinish({
     isSignUp: !isNew,
     isFirstLook: message?.summary === i18n.msgStr('updatePasswordMessage'),
@@ -40,16 +42,11 @@ export function UpdatePassword({ kcContext, i18n }: UpdatePasswordProps) {
       title={isNew ? 'Choose a new password' : 'Choose a password'}
       lead={!isNew && 'Your email is confirmed. This is the last step.'}
     >
-      {message?.type === 'error' && !error && !confirmError && (
-        <Notice tone="problem">
-          <Html>{message.summary}</Html>
-        </Notice>
-      )}
       <form action={kcContext.url.loginAction} method="post">
         <Field
           id="password-new"
           label={isNew ? 'New password' : 'Password'}
-          help={length ? `At least ${length} characters` : undefined}
+          help={passwordRules(passwordPolicies)}
           type="password"
           autoComplete="new-password"
           error={error}
@@ -90,6 +87,21 @@ export function UpdatePassword({ kcContext, i18n }: UpdatePasswordProps) {
       </form>
     </Page>
   )
+}
+
+/** The realm's own rules in words. Keycloak doesn't say if it has a list of common passwords. */
+function passwordRules(policies: PasswordPolicies = {}): string | undefined {
+  const { length, maxLength, notEmail } = policies
+  const rules = [
+    length && maxLength
+      ? `${length} to ${maxLength} characters.`
+      : length
+        ? `At least ${length} characters.`
+        : maxLength && `At most ${maxLength} characters.`,
+    notEmail && 'Not your email.',
+    length && 'A few words in a row work well.',
+  ].filter(Boolean)
+  return rules.join(' ') || undefined
 }
 
 const REASON = 'fairshare-password-reason'

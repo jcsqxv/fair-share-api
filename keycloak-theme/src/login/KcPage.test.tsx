@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react'
+import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 
@@ -71,10 +71,36 @@ describe('sign in', () => {
     const password = screen.getByLabelText('Password')
     const button = screen.getByRole('button', { name: 'Show password' })
 
+    await userEvent.type(password, 'a few words')
     await userEvent.click(button)
     expect(password).toHaveAttribute('type', 'text')
+    expect(password).toHaveValue('a few words')
+    // Typing goes on where it was
+    expect(password).toHaveFocus()
 
     await userEvent.click(screen.getByRole('button', { name: 'Hide password' }))
+    expect(password).toHaveAttribute('type', 'password')
+    expect(password).toHaveValue('a few words')
+  })
+
+  it('keeps the focus on the button for someone on a keyboard', async () => {
+    showPage(login())
+    await title('Sign in')
+    const button = screen.getByRole('button', { name: 'Show password' })
+    button.focus()
+
+    await userEvent.keyboard('{Enter}')
+    expect(button).toHaveAccessibleName('Hide password')
+    expect(button).toHaveFocus()
+  })
+
+  it('sends a shown password as a password, for password managers', async () => {
+    showPage(login())
+    await title('Sign in')
+    const password = screen.getByLabelText('Password')
+    await userEvent.click(screen.getByRole('button', { name: 'Show password' }))
+
+    fireEvent.submit(password.closest('form')!)
     expect(password).toHaveAttribute('type', 'password')
   })
 
@@ -82,14 +108,15 @@ describe('sign in', () => {
     showPage(
       login({
         messagesPerField: fieldErrors({
-          username: 'That email or password isn’t right',
+          username: 'That email or password isn’t right.',
         }),
       }),
     )
 
     const alert = await screen.findByRole('alert')
-    expect(alert).toHaveTextContent('That email or password isn’t right')
-    expect(alert).toHaveTextContent('Check both, or set a new password.')
+    expect(alert).toHaveTextContent(
+      /^That email or password isn’t right\. After several tries, wait a few minutes\.$/,
+    )
     expect(screen.getByLabelText('Email')).toBeInvalid()
   })
 
@@ -102,7 +129,7 @@ describe('sign in', () => {
 
     const alert = await screen.findByRole('alert')
     expect(alert).toHaveTextContent('This account is off.')
-    expect(alert).not.toHaveTextContent('Check both')
+    expect(alert).not.toHaveTextContent('After several tries')
   })
 
   it('says a reset link is on its way without saying the account exists', async () => {
@@ -271,7 +298,10 @@ describe('choose a password', () => {
   const update = (overrides = {}) =>
     getKcContextMock({
       pageId: 'login-update-password.ftl',
-      overrides: { passwordPolicies: { length: 8 }, ...overrides },
+      overrides: {
+        passwordPolicies: { length: 15, maxLength: 128, notEmail: true },
+        ...overrides,
+      },
     })
 
   it('is the last step for a new person', async () => {
@@ -280,13 +310,60 @@ describe('choose a password', () => {
     await title('Choose a password')
     expect(screen.getByText(/Your email is confirmed/)).toBeVisible()
     expect(screen.getByLabelText('Password')).toHaveAccessibleDescription(
-      'At least 8 characters',
+      '15 to 128 characters. Not your email. A few words in a row work well.',
     )
     expect(screen.getByLabelText('Password again')).toBeRequired()
     expect(screen.queryByRole('checkbox')).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Finish' })).toBeEnabled()
     // The page says it itself, so Keycloak's sentence isn't shown as well.
     expect(screen.queryByText(first)).not.toBeInTheDocument()
+  })
+
+  it.each([
+    [{ length: 12 }, 'At least 12 characters. A few words in a row work well.'],
+    [{ maxLength: 64 }, 'At most 64 characters.'],
+    [{ notEmail: true }, 'Not your email.'],
+    [{}, ''],
+  ])('says only the rules the realm has (%o)', async (policies, rules) => {
+    const context = update({ message: message('warning', first) })
+    context.passwordPolicies = policies
+    showPage(context)
+
+    await title('Choose a password')
+    expect(screen.getByLabelText('Password')).toHaveAccessibleDescription(rules)
+  })
+
+  it.each([
+    'Use at least 15 characters.',
+    'This password is too common. Choose another one.',
+    'Your password can’t be your email. Choose another one.',
+  ])('says under the field why it was refused (%s)', async (reason) => {
+    showPage(
+      update({
+        // Keycloak ties these to no field
+        message: message('error', reason),
+        messagesPerField: fieldErrors({}),
+      }),
+    )
+
+    const password = await screen.findByLabelText(/^(New password|Password)$/)
+    expect(password).toBeInvalid()
+    expect(password.closest('.field')).toHaveTextContent(reason)
+    expect(screen.getAllByText(reason)).toHaveLength(1)
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+
+  it('shows only under the second field that the two differ', async () => {
+    const reason = 'The two passwords aren’t the same.'
+    showPage(
+      update({
+        message: message('error', reason),
+        messagesPerField: fieldErrors({ 'password-confirm': reason }),
+      }),
+    )
+
+    expect(await screen.findByLabelText(/again$/)).toBeInvalid()
+    expect(screen.getAllByText(reason)).toHaveLength(1)
   })
 
   it('offers to sign out elsewhere after a forgotten password', async () => {
@@ -314,9 +391,9 @@ describe('choose a password', () => {
 
       showPage(
         update({
-          message: message('error', 'Use at least 8 characters.'),
+          message: message('error', 'Use at least 15 characters.'),
           messagesPerField: fieldErrors({
-            password: 'Use at least 8 characters.',
+            password: 'Use at least 15 characters.',
           }),
         }),
       )
@@ -324,17 +401,9 @@ describe('choose a password', () => {
       await title(name)
       expect(
         screen.getByLabelText(/^(New password|Password)$/),
-      ).toHaveAccessibleDescription(/Use at least 8 characters\./)
+      ).toHaveAccessibleDescription(/Use at least 15 characters\./)
     },
   )
-
-  it('shows an error that Keycloak ties to no field', async () => {
-    showPage(update({ message: message('error', 'Use another password.') }))
-
-    expect(await screen.findByRole('alert')).toHaveTextContent(
-      'Use another password.',
-    )
-  })
 
   it('can be cancelled when the person asked for it themselves', async () => {
     showPage(update({ isAppInitiatedAction: true }))
