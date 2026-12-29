@@ -188,13 +188,13 @@ class SearchIntegrationTest : ApiSecurityTestBase() {
     }
 
     @Test
-    fun `nobody finds anything in a group they aren't in, and only admins search activity`() {
+    fun `nobody finds anything in a group they aren't in`() {
         addExpense("Lisbon hotel", listOf(ama))
 
         listOf(expenses, settlements, activity).forEach { list ->
             find(outsider, list, "q" to "lisbon").andExpect { status { isForbidden() } }
         }
-        find(kofi, activity, "q" to "lisbon").andExpect { status { isForbidden() } }
+        find(kofi, activity, "q" to "lisbon").andExpect { jsonPath("$.page.totalElements") { value(1) } }
         assertThat(noticesTo(outsider, "q" to "lisbon")).isEmpty()
 
         val other = createGroup(outsider, kofi)
