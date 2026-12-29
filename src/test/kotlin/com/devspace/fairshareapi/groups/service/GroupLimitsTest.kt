@@ -1,7 +1,9 @@
 package com.devspace.fairshareapi.groups.service
 
 import com.devspace.fairshareapi.groups.repository.GroupMemberRepository
+import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import org.mockito.kotlin.mock
@@ -18,7 +20,17 @@ class GroupLimitsTest {
         assertFalse(limits.isFull(UUID.randomUUID()))
         limits.requireMayJoin(UUID.randomUUID(), UUID.randomUUID())
         limits.requireMayApprove(UUID.randomUUID(), UUID.randomUUID(), "Jude")
+        assertNull(limits.memberLimit)
+        assertNull(limits.groupLimit)
         verifyNoInteractions(repository)
+    }
+
+    @Test
+    fun `a limit that is set can be read`() {
+        val limits = GroupLimits(repository, 30, 50)
+
+        assertEquals(30, limits.memberLimit)
+        assertEquals(50, limits.groupLimit)
     }
 
     @Test

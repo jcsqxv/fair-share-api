@@ -1,6 +1,7 @@
 package com.devspace.fairshareapi.users.service
 
 import com.devspace.fairshareapi.currencies.service.ExchangeRateService
+import com.devspace.fairshareapi.groups.service.GroupLimits
 import com.devspace.fairshareapi.shared.exception.BadRequestException
 import com.devspace.fairshareapi.shared.exception.UnauthorizedException
 import com.devspace.fairshareapi.shared.security.CurrentUserProvider
@@ -28,6 +29,7 @@ class UserService(
     private val imageUploads: ImageUploads,
     private val userSeenRepository: UserSeenRepository,
     private val phoneNumberRepository: PhoneNumberRepository,
+    private val groupLimits: GroupLimits,
 ) {
     private val logger = LoggerFactory.getLogger(this::class.java)
 
@@ -151,6 +153,7 @@ class UserService(
             imageUrls.avatar(user),
             userSeenRepository.findNames(user.id),
             phoneNumberRepository.findGroupsShownIn(user.id),
+            groupLimits.groupLimit,
         )
 
     private companion object {

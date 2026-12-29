@@ -825,6 +825,18 @@
           "joinApprovalRequired" : {
             "type" : "boolean"
           },
+          "memberLimit" : {
+            "description" : "The most people in a group. Null means no limit.",
+            "format" : "int32",
+            "type" : [ "integer", "null" ]
+          },
+          "members" : {
+            "description" : "Everyone in the group, now or before: the same entries as `GET /groups/{groupId}/members`.",
+            "items" : {
+              "$ref" : "#/components/schemas/GroupMemberDTO"
+            },
+            "type" : "array"
+          },
           "name" : {
             "type" : "string"
           },
@@ -837,7 +849,7 @@
             "type" : "string"
           }
         },
-        "required" : [ "activeMembers", "createdAt", "createdBy", "currency", "id", "joinApprovalRequired", "name", "status", "updatedAt" ],
+        "required" : [ "activeMembers", "createdAt", "createdBy", "currency", "id", "joinApprovalRequired", "members", "name", "status", "updatedAt" ],
         "type" : "object"
       },
       "GroupInviteDTO" : {
@@ -899,11 +911,11 @@
             "type" : "string"
           },
           "phoneNumber" : {
-            "description" : "Only in `GET /groups/{groupId}/members`, and only of an active member who shows it to the group. Otherwise null, to admins as well, whether the person has a number or not.",
+            "description" : "Only in `GET /groups/{groupId}/members` and a group's `members`, and only of an active member who shows it to the group. Otherwise null, to admins as well, whether the person has a number or not.",
             "type" : [ "string", "null" ]
           },
           "phoneNumberShown" : {
-            "description" : "Only in `GET /groups/{groupId}/members`, and only for the caller's own entry: whether they show their phone number to the group. Null for everyone else.",
+            "description" : "Only in `GET /groups/{groupId}/members` and a group's `members`, and only for the caller's own entry: whether they show their phone number to the group. Null for everyone else.",
             "type" : [ "boolean", "null" ]
           },
           "role" : {
@@ -994,6 +1006,11 @@
           "memberCount" : {
             "format" : "int32",
             "type" : "integer"
+          },
+          "memberLimit" : {
+            "description" : "The most people in a group. Null means no limit.",
+            "format" : "int32",
+            "type" : [ "integer", "null" ]
           }
         },
         "required" : [ "approvalRequired", "groupFull", "groupName", "memberCount" ],
@@ -1983,6 +2000,11 @@
           },
           "email" : {
             "type" : "string"
+          },
+          "groupLimit" : {
+            "description" : "The most groups a person can be in. Null means no limit. Archived groups don't count.",
+            "format" : "int32",
+            "type" : [ "integer", "null" ]
           },
           "id" : {
             "format" : "uuid",

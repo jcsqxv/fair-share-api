@@ -29,6 +29,12 @@ class GroupLimits(
         require(membersPerGroup >= 0 && groupsPerPerson >= 0) { "A limit for groups can't be negative." }
     }
 
+    /** The most people in a group, or null without a limit. */
+    val memberLimit: Int? get() = membersPerGroup.takeIf { it > 0 }
+
+    /** The most groups a person can be in, or null without a limit. */
+    val groupLimit: Int? get() = groupsPerPerson.takeIf { it > 0 }
+
     fun isFull(groupId: UUID): Boolean =
         membersPerGroup > 0 && groupMemberRepository.countByGroupIdAndStatus(groupId, MemberStatus.ACTIVE) >= membersPerGroup
 
