@@ -132,14 +132,16 @@ jobs:
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v4
 
-      # Without cache, so the image has the OS packages a release build would get today
+      # The last stage without cache, so the image has the OS packages a release build would get today.
+      # The stage that compiles comes from the cache that CI's image job writes on develop; nothing is written here.
       - name: Build image
         uses: docker/build-push-action@v7
         with:
           context: .
           load: true
           push: false
-          no-cache: true
+          no-cache-filters: runtime
+          cache-from: type=gha
           tags: fair-share-api:scan
 
       # Runs the Apache-licensed Trivy CLI image, pinned by digest, on the image's OS packages only:
