@@ -25,7 +25,7 @@ class EmailOutboxService(
     private val logger = LoggerFactory.getLogger(this::class.java)
 
     /**
-     * Sends the email if it is still pending and due at [now], to the person's current address. A failed
+     * Sends the email if it is still pending and due at [now], to its recipient or else the person's current address. A failed
      * send is tried again after 1, 2, 4, 8 and 16 minutes, then given up; a [PermanentEmailFailure] is
      * given up at once.
      */
@@ -39,7 +39,7 @@ class EmailOutboxService(
 
         val user = userRepository.findById(email.userId).orElse(null)
         // Turned off since it was queued
-        if (user != null && !EmailCategory.of(email.notificationType).isWantedBy(user)) {
+        if (user != null && EmailCategory.of(email.notificationType)?.isWantedBy(user) == false) {
             email.status = EmailStatus.SKIPPED
             emailOutboxRepository.save(email)
             return
