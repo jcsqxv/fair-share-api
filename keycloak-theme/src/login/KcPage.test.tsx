@@ -214,6 +214,36 @@ describe('create an account', () => {
     expect(email).toHaveFocus()
   })
 
+  it('links to the terms and the privacy policy of the app, in a new tab', async () => {
+    showPage(registerContext())
+
+    await title('Create your account')
+    const terms = screen.getByRole('link', { name: 'terms' })
+    expect(terms.closest('p')).toHaveTextContent(
+      'By creating an account, you agree to the terms. The privacy policy says what we do with your data.',
+    )
+    const privacy = screen.getByRole('link', { name: 'privacy policy' })
+    expect(terms).toHaveAttribute('href', 'https://app.example.com/terms')
+    expect(privacy).toHaveAttribute('href', 'https://app.example.com/privacy')
+    for (const link of [terms, privacy])
+      expect(link).toHaveAttribute('target', '_blank')
+  })
+
+  it('keeps what was typed when there were too many sign-ups', async () => {
+    const context = registerContext({
+      firstName: 'Ama Owusu',
+      email: 'ama@example.com',
+    })
+    const error =
+      'Too many accounts were created from your network. Try again in an hour.'
+    Object.assign(context.messagesPerField, fieldErrors({ global: error }))
+    showPage(context)
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(error)
+    expect(screen.getByLabelText('Your name')).toHaveValue('Ama Owusu')
+    expect(screen.getByLabelText('Email')).toHaveValue('ama@example.com')
+  })
+
   it('still asks for everything a realm set up differently wants', async () => {
     showPage(getKcContextMock({ pageId: 'register.ftl' }))
 
@@ -324,6 +354,41 @@ describe('forgot your password', () => {
     expect(screen.getByLabelText('Email')).toHaveAccessibleDescription(
       'Enter your email.',
     )
+  })
+})
+
+describe('delete the sign-in', () => {
+  const confirm = (overrides = {}) =>
+    getKcContextMock({
+      pageId: 'delete-account-confirm.ftl',
+      overrides: { triggered_from_aia: true, ...overrides },
+    })
+
+  it('says what goes, and offers to keep it', async () => {
+    const context = confirm()
+    showPage(context)
+
+    await title('Delete your sign-in')
+    expect(
+      screen.getByText(
+        'Your FairShare account is deleted. This removes your email and password as well. It can’t be undone.',
+      ),
+    ).toBeVisible()
+    const remove = screen.getByRole('button', { name: 'Delete my sign-in' })
+    expect(remove).not.toHaveAttribute('name')
+    expect(remove.closest('form')).toHaveAttribute(
+      'action',
+      context.url.loginAction,
+    )
+    const keep = screen.getByRole('button', { name: 'Keep it' })
+    expect(keep).toHaveAttribute('name', 'cancel-aia')
+  })
+
+  it('says when it didn’t work', async () => {
+    const error = 'We couldn’t delete your sign-in. Try again.'
+    showPage(confirm({ message: message('error', error) }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(error)
   })
 })
 

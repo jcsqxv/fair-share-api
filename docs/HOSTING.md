@@ -29,6 +29,7 @@ buckets, and the hosts of the services, are therefore only in the services thems
 - [Going back to an older version](#going-back-to-an-older-version)
 - [Restoring a backup](#restoring-a-backup)
 - [Changing the realm](#changing-the-realm)
+- [Limits on sign-ups](#limits-on-sign-ups)
 - [Moving to another domain](#moving-to-another-domain)
 - [Looking after it](#looking-after-it)
 
@@ -163,7 +164,8 @@ fly certs add fairshare-auth.palmcircuit.com --app "$KEYCLOAK_APP"
 
 Each `fly certs add` shows an `A` and an `AAAA` record. Add all four at Cloudflare under **DNS**, with the
 proxy **off** (a grey cloud, "DNS only"). With the proxy on, the API would see Cloudflare's address
-instead of the visitor's, and the limit on requests would hit everyone at once.
+instead of the visitor's, and the limit on requests would hit everyone at once. The same goes for the sign-in address
+and its limit on sign-ups: it must stay "DNS only" too.
 
 **Check:** after a few minutes both say that the certificate is issued.
 
@@ -599,6 +601,30 @@ the page **Change your email**. In the admin console, choose the realm `fairshar
 
 **Check:** in the app, choose to change your email and enter another address of yours. The email says that the link
 works for 1 day. After opening it, you sign in with the new address.
+
+### Letting people delete their sign-in
+
+Deleting an account in the app deletes it in the API. The app then sends the person to Keycloak, to delete their
+sign-in with its email and password. A realm made from the current file allows this already. In one that is older, do
+this once, after the release that has the page **Delete your sign-in**, and before the web app uses it. In the admin
+console, choose the realm `fairshare`, then:
+
+1. **Realm settings** → **User registration** → **Default roles**: press **Assign role**, choose **Client roles**, tick
+   `delete-account` of the client `account`, and press **Assign**. Everyone has the default roles, also people who signed
+   up before.
+2. **Authentication** → **Required actions**: in the row **Delete Account**, turn **Enabled** on. Leave **Set as default
+   action** off, or every new account would be asked to delete itself.
+
+**Check:** with a test account, delete the account in the app. Keycloak asks for the password again, then shows
+**Delete your sign-in**. After that, signing in with it no longer works, and its email can sign up again.
+
+## Limits on sign-ups
+
+Keycloak limits how many accounts are created from one network in an hour and by everyone in a day, and how many password
+links are asked for from one network in an hour. The numbers are in `hosting/keycloak.fly.toml`, and a change goes online
+with the next release. `0` means no limit. Choose the one for a day so that its emails fit what the email service allows.
+
+Keycloak counts in memory, so a restart starts over. The day is a day in UTC. These limits need no change to the realm.
 
 ## Moving to another domain
 

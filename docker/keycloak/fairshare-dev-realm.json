@@ -52,6 +52,22 @@
     "from": "no-reply@fairshare.local",
     "fromDisplayName": "FairShare (local)"
   },
+  "defaultRole": {
+    "name": "default-roles-fairshare"
+  },
+  "roles": {
+    "realm": [
+      {
+        "name": "default-roles-fairshare",
+        "composite": true,
+        "composites": {
+          "client": {
+            "account": ["delete-account"]
+          }
+        }
+      }
+    ]
+  },
   "requiredActions": [
     {
       "alias": "TERMS_AND_CONDITIONS",
@@ -104,7 +120,7 @@
       "alias": "delete_account",
       "name": "Delete Account",
       "providerId": "delete_account",
-      "enabled": false,
+      "enabled": true,
       "defaultAction": false,
       "priority": 60,
       "config": {}

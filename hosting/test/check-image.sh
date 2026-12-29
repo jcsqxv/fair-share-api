@@ -83,7 +83,8 @@ fi
 admin_password="$(openssl rand -hex 16)"
 secrets=(-e SMTP_PASSWORD="$password" -e KC_BOOTSTRAP_ADMIN_USERNAME=setup
   -e KC_BOOTSTRAP_ADMIN_PASSWORD="$admin_password")
-run_app keycloak db "${secrets[@]}" -p 127.0.0.1::8080 -p 127.0.0.1::9000
+run_app keycloak db "${secrets[@]}" -e SIGN_UPS_PER_HOUR=3 -e SIGN_UPS_PER_DAY=18 -e PASSWORD_LINKS_PER_HOUR=3 \
+  -p 127.0.0.1::8080 -p 127.0.0.1::9000 -p 127.0.0.1::8081
 run_app elsewhere elsewhere "${secrets[@]}"
 wait_for keycloak "$(address keycloak 9000)/health/ready"
 url="$(address keycloak 8080)"
@@ -134,3 +135,15 @@ wait_for keycloak "$(address keycloak 9000)/health/ready"
 url="$(address keycloak 8080)"
 [ "$(admin fairshare | jq -r .displayName)" = "Changed by hand" ] || fail "a restart imported the realm again"
 echo "ok: a restart keeps the realm as it is"
+
+# From here on its emails go to a mailbox that belongs to this run
+start mail -p 127.0.0.1::8025 axllent/mailpit:v1.35.1
+admin fairshare -X PUT -H 'Content-Type: application/json' \
+  -d "{\"smtpServer\": {\"host\": \"$run-mail\", \"port\": \"1025\", \"from\": \"check@example.com\"}}"
+# Passes connections on from inside Keycloak's container, so that they don't come from where the proxy is
+started+=("$run-direct")
+docker run -d --name "$run-direct" --network "container:$run-keycloak" --entrypoint nc \
+  "${POSTGRES_IMAGE:-postgres:17-alpine}" -lk -p 8081 -e nc 127.0.0.1 8080 > /dev/null
+KEYCLOAK_URL="$url" DIRECT_URL="$(address keycloak 8081)" MAIL_URL="$(address mail 8025)" \
+  VISITOR_ADDRESS_HEADER="$(setting VISITOR_ADDRESS_HEADER)" REALM=fairshare APP_URL="$app_url" \
+  ADMIN=setup ADMIN_PASSWORD="$admin_password" python3 "$here/sign_ups.py"

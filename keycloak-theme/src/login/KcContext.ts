@@ -10,6 +10,7 @@ export type KcContextExtension = {
 
 export type KcContextExtensionPerPage = {
   // Keycloak sends all of these, but Keycloakify's types leave them out.
+  'register.ftl': { client: { baseUrl?: string } }
   'login-verify-email.ftl': {
     client: { baseUrl?: string }
     url: { loginResetCredentialsUrl: string }
