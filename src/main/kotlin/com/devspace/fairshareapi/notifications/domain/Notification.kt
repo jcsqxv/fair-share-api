@@ -27,6 +27,8 @@ class Notification(
     var title: String,
     var body: String? = null,
     var actorId: UUID? = null,
+    /** Whose name goes where the text holds [OTHER_ACTOR][com.devspace.fairshareapi.notifications.service.OTHER_ACTOR]. */
+    var otherActorId: UUID? = null,
     @Enumerated(EnumType.STRING)
     var resourceType: ResourceType? = null,
     var resourceId: UUID? = null,

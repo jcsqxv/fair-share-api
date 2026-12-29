@@ -102,6 +102,28 @@ class NotificationTextsTest {
     }
 
     @Test
+    fun `comments name one or two people, or count the others`() {
+        val others = List(2) { UUID.randomUUID() }
+
+        fun commented(vararg people: UUID) = NotificationTexts.commented(people.toList(), "Taxi home", "Us too?").shownAs("Kofi", "Esi")
+        assertThat(commented(actor)).isEqualTo(NotificationMessage("Kofi commented on Taxi home", "Us too?"))
+        assertThat(commented(actor, others[0])).isEqualTo(NotificationMessage("Kofi and Esi commented on Taxi home", "Us too?"))
+        assertThat(commented(actor, others[0], others[1]))
+            .isEqualTo(NotificationMessage("Kofi and 2 others commented on Taxi home", "Us too?"))
+        assertThat(NotificationTexts.commented(listOf(actor), "Taxi", "I$OTHER_ACTOR$ACTOR did").body).isEqualTo("I did")
+    }
+
+    @Test
+    fun `a payment is named as its reader knows it`() {
+        val recipient = UUID.randomUUID()
+
+        fun payment(reader: UUID) = NotificationTexts.paymentFor(reader, payer = actor, recipient, 90400, "GHS")
+        assertThat(payment(actor)).isEqualTo("your payment of GHS 904.00")
+        assertThat(payment(recipient)).isEqualTo("the payment of GHS 904.00 to you")
+        assertThat(payment(UUID.randomUUID())).isEqualTo("a payment of GHS 904.00")
+    }
+
+    @Test
     fun `a name is filled in when shown, or Someone when the person can't be found`() {
         val message = NotificationTexts.expenseAdded(actor, "Rent", 120000, "USD", recurring = true)
 

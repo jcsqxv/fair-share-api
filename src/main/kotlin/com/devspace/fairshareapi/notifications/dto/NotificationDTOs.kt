@@ -36,9 +36,10 @@ data class MarkAllReadDTO(
     val updated: Int,
 )
 
-/** With [actorName], the current name of the person it is about, filled in. */
-fun Notification.toDTO(actorName: String?): NotificationDTO {
-    val shown = NotificationMessage(title, body, actorId).shownAs(actorName)
+/** With the current [names] of the people it is about filled in. */
+fun Notification.toDTO(names: Map<UUID, String>): NotificationDTO {
+    val actorName = names[actorId]
+    val shown = NotificationMessage(title, body, actorId, otherActorId).shownAs(actorName, names[otherActorId])
     return NotificationDTO(
         id = id,
         type = type,

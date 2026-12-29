@@ -26,6 +26,9 @@ enum class NotificationType(
     EXPENSE_OBJECTION_INSISTED,
     EXPENSE_OBJECTION_ENDED,
 
+    // Too common to email about. While it is unread, it gathers the later comments on the same expense or payment
+    COMMENT_ADDED(email = false),
+
     SETTLEMENT_INITIATED,
     SETTLEMENT_PROOF_SENT,
     SETTLEMENT_CONFIRMED,

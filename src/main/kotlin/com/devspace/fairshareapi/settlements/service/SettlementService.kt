@@ -3,6 +3,7 @@ package com.devspace.fairshareapi.settlements.service
 import com.devspace.fairshareapi.audit.domain.AuditAction
 import com.devspace.fairshareapi.audit.domain.AuditResourceType
 import com.devspace.fairshareapi.audit.service.AuditLogService
+import com.devspace.fairshareapi.comments.repository.CommentRepository
 import com.devspace.fairshareapi.expenses.balances.service.BalanceService
 import com.devspace.fairshareapi.groups.service.GroupService
 import com.devspace.fairshareapi.notifications.domain.NotificationType
@@ -76,6 +77,7 @@ class SettlementService(
     private val idempotencyService: IdempotencyService,
     private val imageUploads: ImageUploads,
     private val imageUrls: ImageUrls,
+    private val commentRepository: CommentRepository,
 ) {
     /** Backed by a payment reference. A repeat with the same [idempotencyKey] and request returns the first result. */
     @Transactional
@@ -605,6 +607,7 @@ class SettlementService(
         val callerId = userService.getAuthenticatedUserId()
         val archived = groupService.internalIsArchived(groupId)
         val active = groupService.internalGetActiveUserIds(groupId)
+        val commentCounts = commentRepository.countOnSettlements(settlements.map { it.id }).associate { it.onId to it.comments }
         return settlements.map {
             it.toDTO(
                 payer = users.getValue(it.payerId),
@@ -612,6 +615,8 @@ class SettlementService(
                 currency = currency,
                 imageUrls = imageUrls,
                 may = if (archived) emptySet() else possibleSteps(it, callerId, active),
+                commentCount = commentCounts[it.id] ?: 0L,
+                canComment = !archived,
                 earlier = earlierProofs?.invoke(it.id),
             )
         }

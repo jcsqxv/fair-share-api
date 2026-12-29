@@ -23,7 +23,6 @@ import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Propagation
 import org.springframework.transaction.annotation.Transactional
 import java.time.Instant
-import java.time.temporal.ChronoUnit
 import java.util.UUID
 
 @Service
@@ -107,27 +106,31 @@ class NotificationService(
         }
         val page = PageRequest.of(pageable.pageNumber, minOf(pageable.pageSize, MAX_PAGE_SIZE))
         val pattern = SearchPattern.containing(q)
-        val notifications = notificationRepository.findForUser(userId, read, groupId, pattern, ACTOR, UNKNOWN_ACTOR, page)
+        val notifications = notificationRepository.findForUser(userId, read, groupId, pattern, ACTOR, OTHER_ACTOR, UNKNOWN_ACTOR, page)
         val names = actorNames(notifications.content)
-        return notifications.map { it.toDTO(names[it.actorId]) }
+        return notifications.map { it.toDTO(names) }
     }
 
     @Transactional(readOnly = true)
     fun getUnreadCount(): UnreadCountDTO =
         UnreadCountDTO(notificationRepository.countByUserIdAndReadFalse(userService.getAuthenticatedUserId()))
 
-    /** Marks one of the caller's notifications read; marking it again keeps the time it was first read. */
+    /**
+     * Marks one of the caller's notifications read; marking it again keeps the time it was first read. When another
+     * comment changes it at the same moment, it stays unread and is returned with that comment.
+     */
     @Transactional
     fun markRead(notificationId: UUID): NotificationDTO {
         val userId = userService.getAuthenticatedUserId()
+
         // Someone else's notification is not found, so its existence is not revealed
-        val notification =
-            notificationRepository.findByIdAndUserId(notificationId, userId) ?: throw NotificationNotFoundException(notificationId)
+        fun find() = notificationRepository.findByIdAndUserId(notificationId, userId) ?: throw NotificationNotFoundException(notificationId)
+        var notification = find()
         if (!notification.read) {
-            notification.read = true
-            notification.readAt = Instant.now().truncatedTo(ChronoUnit.MICROS)
+            notificationRepository.markRead(notificationId, requireNotNull(notification.createdAt), Instant.now())
+            notification = find()
         }
-        return notification.toDTO(actorNames(listOf(notification))[notification.actorId])
+        return notification.toDTO(actorNames(listOf(notification)))
     }
 
     /** Marks all the caller's unread notifications read, or only one group's, in one update. */
@@ -137,7 +140,7 @@ class NotificationService(
 
     /** The current names of the people [notifications] name, in one query. */
     private fun actorNames(notifications: List<Notification>): Map<UUID, String> {
-        val ids = notifications.mapNotNull { it.actorId }.toSet()
+        val ids = notifications.flatMap { listOfNotNull(it.actorId, it.otherActorId) }.toSet()
         if (ids.isEmpty()) return emptyMap()
         return userRepository.findAllById(ids).associate { it.id to it.displayName }
     }

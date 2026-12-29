@@ -3,6 +3,7 @@ package com.devspace.fairshareapi.expenses.service
 import com.devspace.fairshareapi.audit.domain.AuditAction
 import com.devspace.fairshareapi.audit.domain.AuditResourceType
 import com.devspace.fairshareapi.audit.service.AuditLogService
+import com.devspace.fairshareapi.comments.repository.CommentRepository
 import com.devspace.fairshareapi.currencies.service.ExchangeRateService
 import com.devspace.fairshareapi.expenses.domain.Expense
 import com.devspace.fairshareapi.expenses.domain.ExpensePayer
@@ -71,6 +72,7 @@ class ExpenseService(
     private val exchangeRateService: ExchangeRateService,
     private val imageUrls: ImageUrls,
     private val idempotencyService: IdempotencyService,
+    private val commentRepository: CommentRepository,
 ) {
     /**
      * [createExpense] at most once per [idempotencyKey]: a repeat with the same key and request returns the
@@ -841,6 +843,8 @@ class ExpenseService(
         val splitMap = splits.associateBy { it.expense.id }
         val payersByExpense = expensePayerRepository.findAllWithUserByExpenseIdIn(expenseIds).groupBy { it.expense.id }
 
+        val commentCounts = commentRepository.countOnExpenses(expenseIds).associate { it.onId to it.comments }
+
         val people =
             userRepository
                 .findAllById(expensesPage.content.flatMap { listOfNotNull(it.createdBy.id, it.deletedBy?.id) }.toSet())
@@ -853,6 +857,7 @@ class ExpenseService(
                     split = splitMap[expense.id],
                     creator = people.getValue(expense.createdBy.id),
                     deleter = expense.deletedBy?.let { people.getValue(it.id) },
+                    commentCount = commentCounts[expense.id] ?: 0L,
                 )
             }
 
