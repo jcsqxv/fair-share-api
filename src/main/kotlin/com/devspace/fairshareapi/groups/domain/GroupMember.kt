@@ -30,6 +30,9 @@ class GroupMember(
     @Column(nullable = false)
     var joinedAt: Instant = Instant.now(),
     var leftAt: Instant? = null,
+    // Whether the group's members see the person's phone number. Only read here: PhoneNumberRepository writes it
+    @Column(nullable = false, insertable = false, updatable = false)
+    val phoneNumberShown: Boolean = false,
 ) : BaseEntity() {
     /** Makes someone who left active again, always as an ordinary member. */
     fun rejoin() {

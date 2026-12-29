@@ -3,6 +3,7 @@ package com.devspace.fairshareapi.groups.service
 import com.devspace.fairshareapi.audit.domain.AuditAction
 import com.devspace.fairshareapi.audit.domain.AuditResourceType
 import com.devspace.fairshareapi.audit.service.AuditLogService
+import com.devspace.fairshareapi.expenses.objections.service.ExpenseHoldService
 import com.devspace.fairshareapi.groups.domain.Group
 import com.devspace.fairshareapi.groups.domain.GroupInvite
 import com.devspace.fairshareapi.groups.domain.GroupJoinRequest
@@ -55,6 +56,7 @@ class GroupInviteService(
     private val notificationService: NotificationService,
     private val joinRequestRepository: GroupJoinRequestRepository,
     private val groupService: GroupService,
+    private val expenseHoldService: ExpenseHoldService,
     @Value($$"${app.frontend.url:http://localhost:3000}") private val frontendUrl: String,
 ) {
     private val secureRandom = SecureRandom()
@@ -198,7 +200,14 @@ class GroupInviteService(
                     role = MemberRole.MEMBER,
                     status = MemberStatus.ACTIVE,
                 )
-        groupMemberRepository.save(member)
+        if (formerMember != null) {
+            // Nobody else may change the group's expenses meanwhile; joining takes no lock otherwise
+            groupService.internalLockGroup(group.id)
+            groupMemberRepository.saveAndFlush(member)
+            expenseHoldService.workOutAfterReturn(group.id, user.id)
+        } else {
+            groupMemberRepository.save(member)
+        }
 
         auditLog(
             group.id,

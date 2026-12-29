@@ -105,7 +105,7 @@ class SettlementCancelIntegrationTest : ApiSecurityTestBase() {
     }
 
     @Test
-    fun `only a pending settlement can be cancelled`() {
+    fun `only an open settlement can be cancelled`() {
         val id = kofiPaysAma()
         cancel(kofi, id).andExpect { status { isOk() } }
 
@@ -114,8 +114,14 @@ class SettlementCancelIntegrationTest : ApiSecurityTestBase() {
             jsonPath("$.error.code") { value("INVALID_STATE_TRANSITION") }
         }
 
-        listOf("CONFIRMED" to null, "DISPUTED" to "Never arrived").forEach { (status, reason) ->
-            jdbcTemplate.update("UPDATE settlements SET status = ?, dispute_reason = ? WHERE id = ?", status, reason, id)
+        listOf(Triple("CONFIRMED", null, null), Triple("DISPUTED", "Never arrived", "now")).forEach { (status, reason, closedAt) ->
+            jdbcTemplate.update(
+                "UPDATE settlements SET status = ?, dispute_reason = ?, closed_at = ?::timestamptz WHERE id = ?",
+                status,
+                reason,
+                closedAt,
+                id,
+            )
             cancel(kofi, id).andExpect {
                 status { isBadRequest() }
                 jsonPath("$.error.code") { value("INVALID_STATE_TRANSITION") }

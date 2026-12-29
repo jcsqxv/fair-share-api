@@ -175,7 +175,7 @@ class GroupListQueries(
                    GREATEST(
                        g.updated_at,
                        (SELECT MAX(e.updated_at) FROM expenses e WHERE e.group_id = g.id),
-                       (SELECT MAX(GREATEST(s.created_at, s.resolved_at)) FROM settlements s WHERE s.group_id = g.id),
+                       (SELECT MAX(GREATEST(s.created_at, s.proof_sent_at, s.resolved_at)) FROM settlements s WHERE s.group_id = g.id),
                        (SELECT MAX(gm.joined_at) FROM group_members gm WHERE gm.group_id = g.id)
                    ) AS last_activity_at
             $FROM_SQL

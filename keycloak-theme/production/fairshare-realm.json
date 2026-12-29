@@ -44,6 +44,7 @@
   "attributes": {
     "adminEventsExpiration": "7776000",
     "actionTokenGeneratedByUserLifespan.verify-email": "86400",
+    "actionTokenGeneratedByUserLifespan.update-email": "86400",
     "actionTokenGeneratedByUserLifespan.reset-credentials": "3600"
   },
   "smtpServer": {
@@ -117,7 +118,7 @@
       "alias": "UPDATE_EMAIL",
       "name": "Update Email",
       "providerId": "UPDATE_EMAIL",
-      "enabled": false,
+      "enabled": true,
       "defaultAction": false,
       "priority": 70,
       "config": {}

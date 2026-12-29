@@ -485,7 +485,170 @@ describe('choose a password', () => {
   })
 })
 
+describe('change your email', () => {
+  const change = ({
+    asked = 'ama@example.com',
+    pending,
+    error,
+    ...overrides
+  }: Record<string, unknown> & {
+    asked?: string
+    pending?: string
+    error?: string
+  } = {}) => {
+    const context = getKcContextMock({
+      pageId: 'update-email.ftl',
+      overrides: {
+        // As Keycloak sends them: `email` turns into what was typed
+        user: {
+          email: asked,
+          attributes: {
+            email: 'ama@example.com',
+            ...(pending && { 'kc.email.pending': pending }),
+          },
+        },
+        messagesPerField: fieldErrors(error ? { email: error } : {}),
+        ...overrides,
+      },
+    })
+    context.profile.attributesByName = {
+      email: { ...context.profile.attributesByName.email!, value: asked },
+    }
+    return context
+  }
+  const field = () => screen.getByLabelText('New email')
+  const keep = () => screen.getByRole('button', { name: 'Keep my email' })
+
+  it('says which email there is now, and asks for the new one', async () => {
+    const context = change({
+      isAppInitiatedAction: true,
+      // Keycloak's own words, which don't fit someone who asked for this
+      message: message('warning', 'You need to update your email address.'),
+    })
+    showPage(context)
+
+    await title('Change your email')
+    expect(screen.getByText('ama@example.com')).toBeVisible()
+    expect(field()).toHaveValue('')
+    expect(field()).toHaveAttribute('name', 'email')
+    expect(field()).toHaveFocus()
+    expect(screen.queryByRole('checkbox')).not.toBeInTheDocument()
+    expect(screen.queryByText(/You need to update/)).not.toBeInTheDocument()
+    expect(field().closest('form')).toHaveAttribute(
+      'action',
+      context.url.loginAction,
+    )
+    expect(
+      screen.getByRole('button', { name: 'Send me the link' }),
+    ).toBeEnabled()
+    // Back to the app, whatever is in the field
+    expect(keep()).toHaveAttribute('name', 'cancel-aia')
+    expect(keep()).toHaveAttribute('formnovalidate')
+  })
+
+  it('shows when Keycloak leaves out errors there are none of', async () => {
+    const context = change({ isAppInitiatedAction: true })
+    context.messagesPerField.getFirstError = () =>
+      undefined as unknown as string
+    showPage(context)
+
+    await title('Change your email')
+    expect(field()).not.toHaveAttribute('aria-invalid')
+  })
+
+  it.each([
+    'There’s already an account with this email. Sign in instead.<br>Username already exists.',
+    'Username already exists.',
+  ])('refuses an email that another account has (%s)', async (error) => {
+    showPage(
+      change({
+        isAppInitiatedAction: true,
+        asked: 'kofi@example.com',
+        error,
+        message: message('error', error),
+      }),
+    )
+
+    await title('Change your email')
+    expect(field()).toHaveValue('kofi@example.com')
+    expect(screen.getByText('ama@example.com')).toBeVisible()
+    expect(field()).toHaveAccessibleDescription(
+      'Another account already uses this email. Enter another one.',
+    )
+    expect(screen.queryByText(/Sign in instead/)).not.toBeInTheDocument()
+  })
+
+  it('says when it is too soon for another link', async () => {
+    const tooSoon =
+      'We’ve just sent you a link. You can ask for another in 20 seconds.'
+    showPage(
+      change({
+        isAppInitiatedAction: true,
+        message: message('error', tooSoon),
+      }),
+    )
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(tooSoon)
+  })
+
+  it('has a way out while a link is waiting, where Keycloak has none', async () => {
+    showPage(
+      change({
+        asked: 'ama.owusu@example.com',
+        pending: 'ama.owusu@example.com',
+        message: message('info', 'A verification email was sent.'),
+      }),
+    )
+
+    await title('Check your email')
+    expect(screen.getByText('ama.owusu@example.com')).toBeVisible()
+    expect(field()).toHaveValue('ama.owusu@example.com')
+    expect(screen.getByRole('button', { name: 'Send it again' })).toBeEnabled()
+    expect(screen.getByRole('link', { name: 'Carry on' })).toBeVisible()
+    // Sending the email they have cancels the change
+    expect(new FormData(keep().closest('form')!).get('email')).toBe(
+      'ama@example.com',
+    )
+    expect(keep()).not.toHaveAttribute('name')
+  })
+
+  it('still has it after a mistake while a link is waiting', async () => {
+    showPage(
+      change({
+        asked: 'kofi@example.com',
+        pending: 'ama.owusu@example.com',
+        error: 'Username already exists.',
+      }),
+    )
+
+    await title('Change your email')
+    expect(field()).toHaveValue('kofi@example.com')
+    expect(new FormData(keep().closest('form')!).get('email')).toBe(
+      'ama@example.com',
+    )
+  })
+})
+
 describe('when something went wrong', () => {
+  it('says that the email was taken before the link was opened', async () => {
+    showPage(
+      getKcContextMock({
+        pageId: 'error.ftl',
+        overrides: {
+          message: {
+            summary:
+              'There’s already an account with this email. Sign in instead.',
+          },
+        },
+      }),
+    )
+
+    await title('That didn’t work')
+    expect(
+      screen.getByText(/Another account uses this email now/),
+    ).toBeVisible()
+  })
+
   it.each([
     'That link has run out',
     'That link has run out. Sign in and we’ll send a new one.',
@@ -559,6 +722,18 @@ describe('a message with one thing to do next', () => {
     expect(
       screen.getByRole('link', { name: 'Go to FairShare' }),
     ).toHaveAttribute('href', 'http://localhost:3000/')
+  })
+
+  it('says where the link to a new email went', async () => {
+    showPage(
+      info({
+        messageHeader: 'Check your email',
+        message: message('info', 'We sent a link to ama.owusu@example.com.'),
+      }),
+    )
+
+    await title('Check your email')
+    expect(screen.getByText('Nothing there? Look in spam.')).toBeVisible()
   })
 
   it('goes on with a step that Keycloak wants confirmed', async () => {

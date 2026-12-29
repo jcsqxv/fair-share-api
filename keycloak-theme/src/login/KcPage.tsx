@@ -8,6 +8,7 @@ import { Login } from './pages/Login'
 import { ErrorPage, PageExpired } from './pages/Problem'
 import { asksOnlyForNameAndEmail, Register } from './pages/Register'
 import { ResetPassword } from './pages/ResetPassword'
+import { UpdateEmail } from './pages/UpdateEmail'
 import { UpdatePassword } from './pages/UpdatePassword'
 import { VerifyEmail } from './pages/VerifyEmail'
 import Template from './Template'
@@ -34,6 +35,8 @@ export default function KcPage({ kcContext }: { kcContext: KcContext }) {
       return <ResetPassword kcContext={kcContext} />
     case 'login-update-password.ftl':
       return <UpdatePassword kcContext={kcContext} i18n={i18n} />
+    case 'update-email.ftl':
+      return <UpdateEmail kcContext={kcContext} i18n={i18n} />
     case 'error.ftl':
       return <ErrorPage kcContext={kcContext} i18n={i18n} />
     case 'info.ftl':

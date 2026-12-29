@@ -2,6 +2,7 @@ package com.devspace.fairshareapi.audit.controller
 
 import com.devspace.fairshareapi.groups.domain.Group
 import com.devspace.fairshareapi.shared.security.ApiSecurityTestBase
+import com.jayway.jsonpath.JsonPath
 import jakarta.persistence.EntityManagerFactory
 import org.assertj.core.api.Assertions.assertThat
 import org.hamcrest.Matchers.containsString
@@ -20,7 +21,7 @@ import java.time.Instant
 import java.time.temporal.ChronoUnit
 import java.util.UUID
 
-/** Group admins read their group's audit history; nobody else can. */
+/** Active members read their group's history; what only admins may see is neither shown to others nor counted. */
 class AuditLogControllerIntegrationTest : ApiSecurityTestBase() {
     @Autowired
     private lateinit var jdbcTemplate: JdbcTemplate
@@ -135,19 +136,69 @@ class AuditLogControllerIntegrationTest : ApiSecurityTestBase() {
     }
 
     @Test
-    fun `members who are not admins, and people outside the group, are refused`() {
+    fun `people outside the group are refused, also once they have left`() {
         entry(group, ama, "GROUP_UPDATED", "GROUP", minutesAgo = 1)
 
-        logs(kofi).andExpect { status { isForbidden() } }
         logs(outsider).andExpect { status { isForbidden() } }
-        jdbcTemplate.update(
-            "UPDATE group_members SET status = 'LEFT', left_at = joined_at WHERE group_id = ? AND user_id = ?",
-            group.id,
-            ama.id,
-        )
-        logs(ama).andExpect { status { isForbidden() } }
+        listOf(ama, kofi).forEach {
+            logs(it).andExpect { status { isOk() } }
+            jdbcTemplate.update(
+                "UPDATE group_members SET status = 'LEFT', left_at = joined_at WHERE group_id = ? AND user_id = ?",
+                group.id,
+                it.id,
+            )
+            logs(it).andExpect { status { isForbidden() } }
+        }
         mockMvc.get("/api/v1/groups/${group.id}/audit-logs").andExpect { status { isUnauthorized() } }
     }
+
+    @Test
+    fun `a member sees everything but invite links and requests to join, in every filter, search and count`() {
+        val shown =
+            listOf("EXPENSE", "RECURRING_EXPENSE", "SETTLEMENT", "GROUP", "MEMBER").mapIndexed { i, type ->
+                entry(group, ama, "GROUP_UPDATED", type, minutesAgo = i + 1L, after = """{"title": "Secret"}""")
+            }
+        val hidden =
+            listOf("INVITE" to "INVITE_CREATED", "JOIN_REQUEST" to "JOIN_REQUESTED").map { (type, action) ->
+                entry(group, outsider, action, type, minutesAgo = 10, after = """{"title": "Secret"}""")
+            }
+
+        listOf("", "?actorId=${ama.id}", "?q=secret", "?q=ama").forEach {
+            assertThat(idsIn(logs(kofi, it))).`as`(it).isEqualTo(shown.map(UUID::toString))
+            logs(kofi, "$it${if (it.isEmpty()) "?" else "&"}size=1").andExpect { jsonPath("$.page.totalElements") { value(5) } }
+        }
+        listOf("?resourceType=INVITE", "?resourceType=JOIN_REQUEST", "?actorId=${outsider.id}", "?q=outsider").forEach {
+            logs(kofi, it).andExpect {
+                status { isOk() }
+                jsonPath("$.page.totalElements") { value(0) }
+            }
+        }
+        assertThat(idsIn(logs(ama))).containsAll((shown + hidden).map(UUID::toString)).hasSize(7)
+        logs(ama, "?q=outsider").andExpect { jsonPath("$.page.totalElements") { value(2) } }
+    }
+
+    @Test
+    fun `a member isn't told that an admin let someone in`() {
+        val joined = entry(group, ama, "MEMBER_JOINED", "MEMBER", minutesAgo = 1, after = """{"userId": "${outsider.id}"}""")
+
+        logs(kofi).andExpect { jsonPath("$.content[0].actor.displayName") { value("Outsider") } }
+        assertThat(idsIn(logs(kofi, "?actorId=${outsider.id}"))).containsExactly(joined.toString())
+        assertThat(idsIn(logs(kofi, "?q=outsider"))).containsExactly(joined.toString())
+        listOf("?actorId=${ama.id}", "?q=ama").forEach { assertThat(idsIn(logs(kofi, it))).`as`(it).isEmpty() }
+
+        logs(ama).andExpect { jsonPath("$.content[0].actor.displayName") { value("Ama") } }
+        assertThat(idsIn(logs(ama, "?actorId=${ama.id}"))).containsExactly(joined.toString())
+        assertThat(idsIn(logs(ama, "?actorId=${outsider.id}"))).isEmpty()
+    }
+
+    private fun idsIn(result: ResultActionsDsl): List<String> =
+        JsonPath.read(
+            result
+                .andExpect { status { isOk() } }
+                .andReturn()
+                .response.contentAsString,
+            "$.content[*].id",
+        )
 
     @Test
     fun `the log is paged, at most 100 to a page, and sorts only by timestamp`() {

@@ -9,6 +9,7 @@ import com.devspace.fairshareapi.users.domain.ExternalIdentity
 import com.devspace.fairshareapi.users.domain.User
 import com.devspace.fairshareapi.users.dto.UpdateAccountRequest
 import com.devspace.fairshareapi.users.repository.UserRepository
+import com.devspace.fairshareapi.users.repository.UserSeenRepository
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -26,14 +27,17 @@ class UserServiceTest {
     private val userRepository: UserRepository = mock()
     private val exchangeRateService: ExchangeRateService = mock()
     private val currentUserProvider: CurrentUserProvider = mock()
+    private val userSeenRepository: UserSeenRepository = mock()
     private lateinit var service: UserService
 
     private val authenticatedUserId = UUID.randomUUID()
 
     @BeforeEach
     fun setup() {
-        service = UserService(userRepository, exchangeRateService, currentUserProvider, ImageUrls(mock()), mock(), mock())
+        service =
+            UserService(userRepository, exchangeRateService, currentUserProvider, ImageUrls(mock()), mock(), userSeenRepository, mock())
         whenever(currentUserProvider.getAuthenticatedUserId()).thenReturn(authenticatedUserId)
+        whenever(userSeenRepository.lockAccount(authenticatedUserId)).thenReturn(true)
     }
 
     @Test

@@ -84,19 +84,64 @@ object NotificationTexts {
         currency: String,
     ) = NotificationMessage("$ACTOR restored ${title.typed()}", "It's ${money(amount, currency)}", actor)
 
+    // What people wrote goes in the body only: the title is an email's subject
+    fun expenseObjected(
+        person: UUID,
+        title: String,
+        reason: String,
+    ) = NotificationMessage("$ACTOR objected to ${title.typed()}", reason.typed(), person)
+
+    fun objectionAnswered(
+        actor: UUID,
+        title: String,
+        answer: String,
+    ) = NotificationMessage("$ACTOR answered your objection to ${title.typed()}", answer.typed(), actor)
+
+    fun objectionInsisted(
+        person: UUID,
+        title: String,
+    ) = NotificationMessage("$ACTOR says ${title.typed()} still isn't right", "What they objected to stays on hold.", person)
+
+    fun objectionAccepted(
+        person: UUID,
+        title: String,
+    ) = NotificationMessage("$ACTOR says ${title.typed()} is right after all", "Their objection has ended.", person)
+
+    /** To whoever objected; [editor] changed the expense for them. */
+    fun ownObjectionEnded(
+        editor: UUID,
+        title: String,
+    ) = NotificationMessage(
+        "Your objection to ${title.typed()} has ended",
+        "$ACTOR changed the expense. Check that it's right now.",
+        editor,
+    )
+
+    /** To whoever added the expense and its payers. */
+    fun objectionEnded(
+        editor: UUID,
+        title: String,
+    ) = NotificationMessage("An objection to ${title.typed()} has ended", "$ACTOR changed the expense.", editor)
+
     /** With the proof: the transaction [reference], or a photo when there is none. */
     fun settlementInitiated(
         payer: UUID,
         amount: Long,
         currency: String,
         reference: String?,
-    ): NotificationMessage {
+    ) = NotificationMessage("$ACTOR says ${money(amount, currency)} is paid", checkProof(reference), payer)
+
+    /** New proof for a payment the recipient had disputed. */
+    fun settlementProofSent(
+        payer: UUID,
+        amount: Long,
+        currency: String,
+        reference: String?,
+    ) = NotificationMessage("$ACTOR sent new proof that ${money(amount, currency)} is paid", checkProof(reference), payer)
+
+    private fun checkProof(reference: String?): String {
         val proof = reference?.let { "Reference: ${it.typed()}." } ?: "They added a photo of the payment."
-        return NotificationMessage(
-            "$ACTOR says ${money(amount, currency)} is paid",
-            "$proof Check that it arrived, then confirm it.",
-            payer,
-        )
+        return "$proof Check that it arrived, then confirm it."
     }
 
     fun settlementConfirmed(
@@ -175,7 +220,27 @@ object NotificationTexts {
         NotificationMessage("${title.typed()} stopped repeating", "${people.size} people on it aren't in the group any more.")
     }
 
+    /** Emailed to the person themself. [change] is one of the three below; more are added on lines of their own. */
+    fun paymentDetailsChanged(change: String) = NotificationMessage("Your payment details changed", change)
+
+    // Only the service or bank: never a number or a name on an account
+    fun paymentDetailAdded(service: String) = "${service.typed()} was added."
+
+    fun paymentDetailChanged(
+        before: String,
+        after: String,
+    ) = if (before == after) "${after.typed()} was changed." else "${before.typed()} was changed to ${after.typed()}."
+
+    fun paymentDetailRemoved(service: String) = "${service.typed()} was removed."
+
+    const val MORE_CHANGES = "There were more changes after that."
+
+    /** Sent to the old address, so it doesn't say what the new one is. */
+    fun emailChanged() =
+        NotificationMessage("Your FairShare email was changed", "You no longer sign in to FairShare with this address, but with a new one.")
+
     /** What someone typed, unable to stand in for a name. */
+
     private fun String.typed(): String = replace(ACTOR, "")
 
     /** [amount] minor units shown in major units, such as "USD 1,200.00", with the currency's own decimals. */

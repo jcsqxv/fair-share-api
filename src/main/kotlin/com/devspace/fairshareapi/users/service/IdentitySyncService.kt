@@ -1,5 +1,6 @@
 package com.devspace.fairshareapi.users.service
 
+import com.devspace.fairshareapi.notifications.service.SecurityEmails
 import com.devspace.fairshareapi.shared.validation.Text
 import com.devspace.fairshareapi.users.domain.ExternalIdentity
 import com.devspace.fairshareapi.users.domain.User
@@ -15,6 +16,7 @@ import org.springframework.security.oauth2.jwt.Jwt
 import org.springframework.security.oauth2.server.resource.InvalidBearerTokenException
 import org.springframework.stereotype.Service
 import org.springframework.transaction.support.TransactionTemplate
+import java.time.Instant
 
 /**
  * Bridges external IdP identities (Keycloak, Auth0, etc.) with internal user records.
@@ -35,6 +37,7 @@ class IdentitySyncService(
     private val externalIdentityRepository: ExternalIdentityRepository,
     private val deletedIdentities: DeletedIdentities,
     private val transactionTemplate: TransactionTemplate,
+    private val securityEmails: SecurityEmails,
 ) {
     private val logger = LoggerFactory.getLogger(IdentitySyncService::class.java)
 
@@ -162,18 +165,18 @@ class IdentitySyncService(
     ): User {
         var dirty = false
 
-        if (profile.emailVerified && profile.email != user.email) {
+        if (profile.emailVerified && profile.email != user.email && !isOlderThanEmail(user, profile)) {
             // Another account already has it: keep this one's, rather than fail every request
             if (userRepository.findByEmail(profile.email)?.let { it.id != user.id } == true) {
                 logger.warn("Kept the email of user id={}: the token's email belongs to another account", user.id)
             } else {
-                user.email = profile.email
-                dirty = true
+                replaceEmail(user, profile)
             }
         }
 
         if (user.profileLastUpdatedBy != "USER" && profile.displayName != user.displayName) {
             user.displayName = profile.displayName
+            user.profileLastUpdatedBy = providerName
             dirty = true
         }
 
@@ -184,13 +187,33 @@ class IdentitySyncService(
         }
 
         if (dirty || pictureChanged) {
-            if (dirty) user.profileLastUpdatedBy = providerName
             val saved = userRepository.save(user)
             logger.debug("Synced profile for user id={} from provider={}", saved.id, providerName)
             return saved
         }
 
         return user
+    }
+
+    /** A token from before the email changed, such as another device's, still has the old one. */
+    private fun isOlderThanEmail(
+        user: User,
+        profile: JwtProfile,
+    ): Boolean = user.emailFromTokenAt?.let { profile.issuedAt == null || profile.issuedAt <= it } ?: false
+
+    /** The app sends several requests with a new token at once: only the one that replaces the email tells the old address. */
+    private fun replaceEmail(
+        user: User,
+        profile: JwtProfile,
+    ) {
+        val previous = user.email
+        val issuedAt = profile.issuedAt ?: Instant.now()
+        if (userRepository.replaceEmail(user.id, previous, profile.email, issuedAt) == 0) return
+        user.email = profile.email
+        user.emailFromTokenAt = issuedAt
+        // Written in another case, it is still the same address
+        if (!previous.equals(profile.email, ignoreCase = true)) securityEmails.emailChanged(user.id, previous)
+        logger.info("Took over a new email for user id={}", user.id)
     }
 
     /** An account needs an email it can store; a token without one is refused like any other bad token. */
@@ -223,6 +246,7 @@ class IdentitySyncService(
             displayName = extractDisplayName(jwt, email),
             avatarUrl = jwt.getClaimAsString("picture")?.takeIf(::isHttpsLink),
             emailVerified = isEmailVerified(jwt),
+            issuedAt = jwt.issuedAt,
         )
     }
 
@@ -241,6 +265,7 @@ class IdentitySyncService(
         val displayName: String,
         val avatarUrl: String?,
         val emailVerified: Boolean,
+        val issuedAt: Instant?,
     )
 
     private companion object {

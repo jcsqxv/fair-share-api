@@ -30,54 +30,91 @@ class EmailRenderer(
         val subject = shown.title
         val action = action(email)
         val category = EmailCategory.of(email.notificationType)
-        val token = tokens.issue(to.id, category)
-        val unsubscribe = "$frontendUrl/unsubscribe?token=$token"
-        val kind = if (category == EmailCategory.REMINDERS) "balance reminders" else "activity emails"
+        // Emails about the security of the account can't be turned off
+        val turnOff = category?.let { turnOff(it, to) }
         // The stored body is the title when the notification has no body of its own
-        val body = shown.body.takeIf { it != subject }
-        val why = groupName?.let { "You're getting this because you're in $it." }
+        val body = listOfNotNull(shown.body.takeIf { it != subject }, ifItWasNotYou(email.notificationType)).takeIf { it.isNotEmpty() }
+        val why =
+            if (category == null) {
+                "You always get this email, because it's about the security of your account."
+            } else {
+                groupName?.let { "You're getting this because you're in $it." }
+            }
 
         val text =
             buildString {
                 appendLine(subject)
-                body?.let { appendLine().appendLine(it) }
+                body?.forEach { appendLine().appendLine(it) }
                 appendLine().appendLine("${action.label}: ${action.url}")
                 appendLine().appendLine("--")
                 why?.let { appendLine(it) }
-                appendLine("Turn off $kind: $unsubscribe")
+                turnOff?.let { appendLine("${it.label}: ${it.url}") }
             }
 
-        val html = html(subject, body, action, why, unsubscribe, "Turn off $kind")
+        val html = html(subject, body.orEmpty(), action, why, turnOff)
 
         return EmailMessage(
-            to = to.email,
+            to = email.recipient ?: to.email,
             subject = subject,
             text = text,
             html = html,
             headers =
-                mapOf(
-                    // RFC 8058 one-click unsubscribe: mail apps post to this link
-                    "List-Unsubscribe" to "<$apiUrl/api/v1/email/unsubscribe?token=$token>",
-                    "List-Unsubscribe-Post" to "List-Unsubscribe=One-Click",
-                ),
+                turnOff
+                    ?.let {
+                        mapOf(
+                            // RFC 8058 one-click unsubscribe: mail apps post to this link
+                            "List-Unsubscribe" to "<$apiUrl/api/v1/email/unsubscribe?token=${it.token}>",
+                            "List-Unsubscribe-Post" to "List-Unsubscribe=One-Click",
+                        )
+                    }.orEmpty(),
         )
     }
+
+    private fun turnOff(
+        category: EmailCategory,
+        person: User,
+    ): TurnOff {
+        val token = tokens.issue(person.id, category)
+        val kind = if (category == EmailCategory.REMINDERS) "balance reminders" else "activity emails"
+        return TurnOff("Turn off $kind", "$frontendUrl/unsubscribe?token=$token", token)
+    }
+
+    /** What to do about a change to the account that the person didn't make. */
+    private fun ifItWasNotYou(type: NotificationType): String? =
+        when (type) {
+            NotificationType.PAYMENT_DETAILS_CHANGED -> {
+                "If this wasn't you, change your password now, then check where you get paid. Someone may be using your account."
+            }
+
+            NotificationType.EMAIL_CHANGED -> {
+                "If this wasn't you, open FairShare where you're still signed in, change your email back and choose a new password."
+            }
+
+            else -> {
+                null
+            }
+        }
 
     // The same layout as Keycloak's emails, in keycloak-theme/src/email: change both together.
     // Email programs need tables and inline styles. The style block only adds dark colours.
     private fun html(
         title: String,
-        body: String?,
+        body: List<String>,
         action: Action,
         why: String?,
-        unsubscribe: String,
-        turnOff: String,
+        turnOff: TurnOff?,
     ): String {
         val link = esc(action.url)
         val label = esc(action.label)
         val font = "font-family:Arial,Helvetica,sans-serif"
-        val message = body?.let { """<p style="margin:0 0 24px">${esc(it)}</p>""" }.orEmpty()
-        val reason = why?.let { "${esc(it)}<br>" }.orEmpty()
+        val message =
+            body.joinToString("") {
+                // The changes to someone's payment details are one a line
+                val shown = if (turnOff == null) esc(it).replace("\n", "<br>") else esc(it)
+                """<p style="margin:0 0 24px">$shown</p>"""
+            }
+        val unsubscribe = turnOff?.let { """<a href="${esc(it.url)}" style="color:#5c5c66">${it.label}</a>""" }
+        val footer = listOfNotNull(why?.let(::esc), unsubscribe).joinToString("<br>")
 
         return """
             <!DOCTYPE html>
@@ -114,7 +151,7 @@ class EmailRenderer(
             <p style="margin:0 0 32px;font-size:13px;line-height:20px;word-break:break-all;overflow-wrap:anywhere"><a href="$link" style="color:#17171c">$link</a></p>
             </td></tr>
             <tr><td class="footer" align="left" style="padding:16px 0 0;border-top:1px solid #dadae0;$font;font-size:13px;line-height:20px;color:#5c5c66">
-            $reason<a href="${esc(unsubscribe)}" style="color:#5c5c66">$turnOff</a>
+            $footer
             </td></tr>
             </table>
             <!--[if mso]></td></tr></table><![endif]-->
@@ -130,6 +167,12 @@ class EmailRenderer(
         val url: String,
     )
 
+    private data class TurnOff(
+        val label: String,
+        val url: String,
+        val token: String,
+    )
+
     /** Where each kind of email sends the person, and what the button says. */
     private fun action(email: EmailOutbox): Action {
         val group = email.groupId?.let { "$frontendUrl/groups/$it" }
@@ -143,16 +186,35 @@ class EmailRenderer(
         val openGroup = Action("Open the group", group ?: frontendUrl)
 
         return when (email.notificationType) {
-            NotificationType.SETTLEMENT_INITIATED -> Action("Check the payment", resource ?: frontendUrl)
+            NotificationType.SETTLEMENT_INITIATED, NotificationType.SETTLEMENT_PROOF_SENT -> {
+                Action(
+                    "Check the payment",
+                    resource ?: frontendUrl,
+                )
+            }
 
             NotificationType.SETTLEMENT_CONFIRMED,
             NotificationType.SETTLEMENT_DISPUTED,
             NotificationType.SETTLEMENT_CANCELLED,
-            -> Action("View the payment", resource ?: frontendUrl)
+            -> {
+                Action("View the payment", resource ?: frontendUrl)
+            }
 
-            NotificationType.RECURRING_EXPENSE_PAUSED -> Action("View the recurring expense", resource ?: frontendUrl)
+            NotificationType.RECURRING_EXPENSE_PAUSED -> {
+                Action("View the recurring expense", resource ?: frontendUrl)
+            }
 
-            NotificationType.BALANCE_REMINDER -> Action("See your balances", group?.let { "$it/balances" } ?: frontendUrl)
+            NotificationType.BALANCE_REMINDER -> {
+                Action("See your balances", group?.let { "$it/balances" } ?: frontendUrl)
+            }
+
+            NotificationType.EXPENSE_OBJECTED,
+            NotificationType.EXPENSE_OBJECTION_ANSWERED,
+            NotificationType.EXPENSE_OBJECTION_INSISTED,
+            NotificationType.EXPENSE_OBJECTION_ENDED,
+            -> {
+                Action("View the expense", group?.let { "$it/expenses/${email.resourceId}" } ?: frontendUrl)
+            }
 
             NotificationType.EXPENSE_ADDED,
             NotificationType.EXPENSE_EDITED,
@@ -162,14 +224,26 @@ class EmailRenderer(
             NotificationType.MEMBER_LEFT,
             NotificationType.GROUP_ARCHIVED,
             NotificationType.GROUP_REACTIVATED,
-            -> openGroup
+            -> {
+                openGroup
+            }
 
-            NotificationType.JOIN_REQUESTED -> Action("Review the request", resource ?: frontendUrl)
+            NotificationType.JOIN_REQUESTED -> {
+                Action("Review the request", resource ?: frontendUrl)
+            }
 
-            NotificationType.JOIN_APPROVED -> openGroup
+            NotificationType.JOIN_APPROVED -> {
+                openGroup
+            }
+
+            NotificationType.PAYMENT_DETAILS_CHANGED, NotificationType.EMAIL_CHANGED -> {
+                Action("Open your account", "$frontendUrl/account")
+            }
 
             // They can't open the group
-            NotificationType.MEMBER_REMOVED, NotificationType.JOIN_REJECTED -> Action("Open FairShare", frontendUrl)
+            NotificationType.MEMBER_REMOVED, NotificationType.JOIN_REJECTED -> {
+                Action("Open FairShare", frontendUrl)
+            }
         }
     }
 

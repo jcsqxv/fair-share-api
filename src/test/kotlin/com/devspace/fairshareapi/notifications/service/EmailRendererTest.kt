@@ -60,6 +60,8 @@ class EmailRendererTest {
             .contains("Check the payment: https://app.example/groups/$groupId/settlements/$resourceId")
         assertThat(linkOf(NotificationType.RECURRING_EXPENSE_PAUSED, ResourceType.RECURRING_EXPENSE))
             .contains("https://app.example/groups/$groupId/recurring-expenses/$resourceId")
+        assertThat(linkOf(NotificationType.EXPENSE_OBJECTED, ResourceType.EXPENSE))
+            .contains("https://app.example/groups/$groupId/expenses/$resourceId")
         assertThat(linkOf(NotificationType.MEMBER_LEFT, ResourceType.MEMBER)).contains("https://app.example/groups/$groupId\n")
         // Someone removed can no longer open the group
         assertThat(linkOf(NotificationType.MEMBER_REMOVED, ResourceType.MEMBER))
@@ -73,6 +75,23 @@ class EmailRendererTest {
             val email = renderer.render(outbox(it, ResourceType.GROUP), ama, "Flat 4")
             assertThat(email.text).describedAs(it.name).contains("Kofi added Rent", "https://app.example")
             assertThat(email.html).describedAs(it.name).contains("<a href=")
+        }
+    }
+
+    @Test
+    fun `an email about the account says what to do if it wasn't the person, and can't be turned off`() {
+        val payment = renderer.render(outbox(NotificationType.PAYMENT_DETAILS_CHANGED, ResourceType.GROUP), ama, null)
+        val address = renderer.render(outbox(NotificationType.EMAIL_CHANGED, ResourceType.GROUP), ama, null)
+
+        assertThat(payment.text).contains("If this wasn't you, change your password now")
+        assertThat(address.text).contains("If this wasn't you, open FairShare where you're still signed in, change your email back")
+        listOf(payment, address).forEach {
+            assertThat(
+                it.text,
+            ).contains("Open your account: https://app.example/account", "because it's about the security of your account")
+            assertThat(it.html).contains("href=\"https://app.example/account\"", "If this wasn&#39;t you")
+            assertThat(it.text + it.html).doesNotContain("unsubscribe", "Turn off", "null")
+            assertThat(it.headers).isEmpty()
         }
     }
 

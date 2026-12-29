@@ -21,7 +21,13 @@ enum class NotificationType(
     EXPENSE_DELETED(email = false),
     EXPENSE_RESTORED(email = false),
 
+    EXPENSE_OBJECTED,
+    EXPENSE_OBJECTION_ANSWERED,
+    EXPENSE_OBJECTION_INSISTED,
+    EXPENSE_OBJECTION_ENDED,
+
     SETTLEMENT_INITIATED,
+    SETTLEMENT_PROOF_SENT,
     SETTLEMENT_CONFIRMED,
     SETTLEMENT_DISPUTED,
     SETTLEMENT_CANCELLED,
@@ -34,4 +40,8 @@ enum class NotificationType(
     JOIN_REQUESTED,
     JOIN_APPROVED(inApp = false),
     JOIN_REJECTED(inApp = false),
+
+    // About the person's own account, in case it wasn't them. Always sent, see EmailCategory
+    PAYMENT_DETAILS_CHANGED(inApp = false),
+    EMAIL_CHANGED(inApp = false),
 }

@@ -3,6 +3,7 @@ package com.devspace.fairshareapi.expenses.balances.dto
 import com.devspace.fairshareapi.groups.domain.MemberStatus
 import com.devspace.fairshareapi.shared.openapi.MINOR_UNITS
 import io.swagger.v3.oas.annotations.media.Schema
+import java.time.LocalDate
 import java.util.UUID
 
 /**
@@ -18,6 +19,35 @@ data class BalanceSummaryDTO(
     val totalOwing: Long,
     val raw: List<RawBalanceDTO> = emptyList(),
     val simplified: List<SimplifiedPaymentDTO> = emptyList(),
+    @field:Schema(
+        description = "The expenses with something on hold, latest first. None of it counts in the figures above.",
+        requiredMode = Schema.RequiredMode.REQUIRED,
+    )
+    val onHold: List<ExpenseOnHoldDTO> = emptyList(),
+)
+
+/** An expense that isn't deleted and has something on hold. */
+data class ExpenseOnHoldDTO(
+    val expenseId: UUID,
+    val title: String,
+    val expenseDate: LocalDate,
+    @field:Schema(description = "How much of the expense is on hold. $MINOR_UNITS")
+    val amount: Long,
+    @field:Schema(description = "How much of what the caller paid is on hold. $MINOR_UNITS")
+    val yourPaid: Long,
+    @field:Schema(description = "How much of the caller's share is on hold. $MINOR_UNITS")
+    val yourShare: Long,
+    @field:Schema(
+        description =
+            "Whose objections hold it. Empty when they have ended and only what was on hold for someone who then left " +
+                "the group still is.",
+    )
+    val objectedBy: List<ObjectorDTO>,
+)
+
+data class ObjectorDTO(
+    val userId: UUID,
+    val displayName: String,
 )
 
 /** Before simplification: [fromUserId] owes [toUserId] [amount], after both directions are netted. */
@@ -67,7 +97,7 @@ data class BalanceTotalsDTO(
     val members: List<MemberTotalsDTO>,
 )
 
-/** One member's figures: [paid] less [share], plus [sent], less [received], is [balance]. Deleted expenses don't count. */
+/** One member's figures: [paid] less [share], plus [sent], less [received], is [balance]. Deleted expenses and what is on hold don't count. */
 data class MemberTotalsDTO(
     val userId: UUID,
     val displayName: String,
@@ -83,4 +113,14 @@ data class MemberTotalsDTO(
     val received: Long,
     @field:Schema(description = "Positive: they are owed this much. Negative: they owe it. $MINOR_UNITS")
     val balance: Long,
+    @field:Schema(
+        description = "What they paid that is on hold; not in `paid`. $MINOR_UNITS",
+        requiredMode = Schema.RequiredMode.REQUIRED,
+    )
+    val paidOnHold: Long = 0,
+    @field:Schema(
+        description = "Their part of the expenses that is on hold; not in `share`. $MINOR_UNITS",
+        requiredMode = Schema.RequiredMode.REQUIRED,
+    )
+    val shareOnHold: Long = 0,
 )

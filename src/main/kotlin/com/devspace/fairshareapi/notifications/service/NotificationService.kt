@@ -72,7 +72,7 @@ class NotificationService(
 
         if (type.email) {
             val category = EmailCategory.of(type)
-            val wanted = userRepository.findAllById(recipients).filter(category::isWantedBy).map { it.id }
+            val wanted = userRepository.findAllById(recipients).filter { category == null || category.isWantedBy(it) }.map { it.id }
             emailOutboxRepository.saveAll(
                 wanted.map { userId ->
                     EmailOutbox(

@@ -15,6 +15,10 @@ export type KcContextExtensionPerPage = {
     url: { loginResetCredentialsUrl: string }
   }
   'info.ftl': { url: { loginResetCredentialsUrl: string } }
+  // Keycloak has no user to send when it can't tell who is asking.
+  'update-email.ftl': {
+    user?: { email?: string; attributes?: Record<string, string> }
+  }
   'login-update-password.ftl': {
     passwordPolicies?: PasswordPolicies
     username?: string

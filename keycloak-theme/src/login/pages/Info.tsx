@@ -19,6 +19,8 @@ export function Info({ kcContext, i18n }: InfoProps) {
   const next = back ?? actionUri
   // From the link in the email, opened again. Whoever left before the last step
   // has no password, and Keycloak doesn't say whether there is one.
+  const isNewEmailSent =
+    messageHeader === msgStr('emailUpdateConfirmationSentTitle')
   const isOldLink = message.summary === msgStr('emailVerifiedAlreadyMessage')
 
   return (
@@ -40,6 +42,7 @@ export function Info({ kcContext, i18n }: InfoProps) {
           {back ? 'Go to FairShare' : 'Continue'}
         </a>
       )}
+      {isNewEmailSent && <p className="row">Nothing there? Look in spam.</p>}
       {isOldLink && (
         <p className="row">
           No password yet?{' '}

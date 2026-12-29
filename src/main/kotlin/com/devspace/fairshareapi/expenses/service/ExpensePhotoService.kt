@@ -5,7 +5,7 @@ import com.devspace.fairshareapi.audit.domain.AuditResourceType
 import com.devspace.fairshareapi.audit.service.AuditLogService
 import com.devspace.fairshareapi.expenses.domain.ExpensePhoto
 import com.devspace.fairshareapi.expenses.dto.ExpenseDetailDTO
-import com.devspace.fairshareapi.expenses.dto.toDetailDTO
+import com.devspace.fairshareapi.expenses.objections.service.ExpenseDetails
 import com.devspace.fairshareapi.expenses.repository.ExpensePayerRepository
 import com.devspace.fairshareapi.expenses.repository.ExpensePhotoRepository
 import com.devspace.fairshareapi.expenses.repository.ExpenseRepository
@@ -23,7 +23,6 @@ import com.devspace.fairshareapi.shared.idempotency.IdempotencyService
 import com.devspace.fairshareapi.shared.idempotency.IdempotentResult
 import com.devspace.fairshareapi.shared.storage.ImageKind
 import com.devspace.fairshareapi.shared.storage.ImageUploads
-import com.devspace.fairshareapi.shared.storage.ImageUrls
 import com.devspace.fairshareapi.users.service.UserService
 import org.springframework.stereotype.Service
 import org.springframework.web.multipart.MultipartFile
@@ -45,7 +44,7 @@ class ExpensePhotoService(
     private val userService: UserService,
     private val auditLogService: AuditLogService,
     private val idempotencyService: IdempotencyService,
-    private val imageUrls: ImageUrls,
+    private val expenseDetails: ExpenseDetails,
     private val imageUploads: ImageUploads,
 ) {
     /**
@@ -151,11 +150,11 @@ class ExpensePhotoService(
         expenseId: UUID,
     ): ExpenseDetailDTO {
         val expense = expenseRepository.findByIdAndGroupId(expenseId, groupId) ?: throw ExpenseNotFoundException(expenseId)
-        return expense.toDetailDTO(
+        return expenseDetails.of(
+            expense,
             expensePayerRepository.findAllWithUserByExpenseId(expenseId),
             expenseSplitRepository.findAllWithUserByExpenseId(expenseId),
-            expensePhotoRepository.findAllWithUserByExpenseId(expenseId),
-            imageUrls,
+            userService.getAuthenticatedUserId(),
         )
     }
 

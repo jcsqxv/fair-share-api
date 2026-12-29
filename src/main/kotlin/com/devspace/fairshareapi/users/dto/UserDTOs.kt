@@ -2,6 +2,8 @@ package com.devspace.fairshareapi.users.dto
 
 import com.devspace.fairshareapi.shared.validation.SingleLine
 import com.devspace.fairshareapi.users.domain.User
+import io.swagger.v3.oas.annotations.media.Schema
+import jakarta.validation.constraints.Pattern
 import jakarta.validation.constraints.Size
 import java.time.Instant
 import java.util.UUID
@@ -18,8 +20,18 @@ data class UserDetailDTO(
     val reminderEmails: Boolean = true,
     /** What the person has been shown, sorted. Only ever sent to the person themself. */
     val seen: List<String> = emptyList(),
+    @field:Schema(description = "`+` and 7 to 15 digits. Null when there is none.")
+    val phoneNumber: String? = null,
+    @field:Schema(description = "The groups whose active members see the phone number, by name.")
+    val phoneNumberShownIn: List<PhoneNumberGroupDTO> = emptyList(),
 ) {
-    constructor(user: User, linkedProviders: Set<String>?, avatarUrl: String?, seen: List<String>) : this(
+    constructor(
+        user: User,
+        linkedProviders: Set<String>?,
+        avatarUrl: String?,
+        seen: List<String>,
+        phoneNumberShownIn: List<PhoneNumberGroupDTO>,
+    ) : this(
         id = user.id,
         email = user.email,
         displayName = user.displayName,
@@ -30,8 +42,16 @@ data class UserDetailDTO(
         activityEmails = user.activityEmails,
         reminderEmails = user.reminderEmails,
         seen = seen,
+        phoneNumber = user.phoneNumber,
+        phoneNumberShownIn = phoneNumberShownIn,
     )
 }
+
+/** A group where the caller shows their phone number. */
+data class PhoneNumberGroupDTO(
+    val id: UUID,
+    val name: String,
+)
 
 data class UserSummaryDTO(
     val id: UUID,
@@ -53,4 +73,16 @@ data class UpdateAccountRequest(
     val defaultCurrency: String?,
     val activityEmails: Boolean? = null,
     val reminderEmails: Boolean? = null,
+    @field:Schema(
+        description =
+            "In international form: `+`, then 7 to 15 digits, the first not 0. Spaces and hyphens are allowed and not kept. " +
+                "An empty text removes the number, which hides it in every group. Null, or leaving it out, changes nothing.",
+        example = "+233 24 123 4567",
+    )
+    @field:Size(max = 40)
+    @field:Pattern(regexp = PHONE_NUMBER, message = "Enter the number with its country code, such as +233 24 123 4567.")
+    val phoneNumber: String? = null,
 )
+
+// Nothing but spaces removes the number, as empty text does for other optional fields
+private const val PHONE_NUMBER = " *| *\\+[ -]*[1-9]([ -]*[0-9]){6,14}[ -]*"

@@ -580,6 +580,26 @@ is online.
 So make each change in both places: in the admin console, and in the realm files, which a test keeps the same as
 the local realm. Otherwise a new setup would bring back the old settings.
 
+### Letting people change their email
+
+A realm made from the current file has this already. In one that is older, do this once, after the release that has
+the page **Change your email**. In the admin console, choose the realm `fairshare`, then:
+
+1. **Realm settings** → **Login**: check that **Verify email** is **On**. Without it, a new email would count before
+   it is confirmed.
+2. **Realm settings** → **Tokens**, under **Action tokens**. The console has no field for this link alone, so it gets
+   the general lifetime, and the other links keep their own:
+   - **Email Verification**: check that it says `1` **Days**.
+   - **Forgot password**: check that it says `1` **Hours**.
+   - **IdP account email verification**: if it is empty, enter `30` and choose **Minutes**.
+   - **User-Initiated Action Lifespan**: enter `1` and choose **Days**.
+   - Press **Save**.
+3. **Authentication** → **Required actions**: in the row **Update Email**, turn **Enabled** on. Leave **Set as default
+   action** off, or every new account would have to change its email.
+
+**Check:** in the app, choose to change your email and enter another address of yours. The email says that the link
+works for 1 day. After opening it, you sign in with the new address.
+
 ## Moving to another domain
 
 1. At Resend, add and verify the new domain. The API keys from step 4 may be limited to the old one.

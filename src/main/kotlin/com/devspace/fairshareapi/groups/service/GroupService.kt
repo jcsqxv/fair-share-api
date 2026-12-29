@@ -20,6 +20,7 @@ import com.devspace.fairshareapi.groups.dto.UpdateGroupRequest
 import com.devspace.fairshareapi.groups.dto.UpdateMemberRoleRequest
 import com.devspace.fairshareapi.groups.dto.toDTO
 import com.devspace.fairshareapi.groups.dto.toDetailDTO
+import com.devspace.fairshareapi.groups.dto.toListDTO
 import com.devspace.fairshareapi.groups.repository.GroupListQueries
 import com.devspace.fairshareapi.groups.repository.GroupListRow
 import com.devspace.fairshareapi.groups.repository.GroupMemberRepository
@@ -33,6 +34,7 @@ import com.devspace.fairshareapi.settlements.repository.SettlementRepository
 import com.devspace.fairshareapi.shared.PageableSanitizer
 import com.devspace.fairshareapi.shared.SearchPattern
 import com.devspace.fairshareapi.shared.exception.AccountDeletionBlockedException
+import com.devspace.fairshareapi.shared.exception.BadRequestException
 import com.devspace.fairshareapi.shared.exception.BusinessRuleException
 import com.devspace.fairshareapi.shared.exception.DeletionBlocker
 import com.devspace.fairshareapi.shared.exception.GroupNotFoundException
@@ -40,6 +42,7 @@ import com.devspace.fairshareapi.shared.exception.PendingSettlementsException
 import com.devspace.fairshareapi.shared.exception.UnauthorizedException
 import com.devspace.fairshareapi.shared.exception.UnsettledBalanceException
 import com.devspace.fairshareapi.shared.storage.ImageUrls
+import com.devspace.fairshareapi.users.repository.PhoneNumberRepository
 import com.devspace.fairshareapi.users.service.UserService
 import org.springframework.data.domain.Page
 import org.springframework.data.domain.PageImpl
@@ -64,6 +67,7 @@ class GroupService(
     private val imageUrls: ImageUrls,
     private val groupListQueries: GroupListQueries,
     private val settlementRepository: SettlementRepository,
+    private val phoneNumberRepository: PhoneNumberRepository,
 ) {
     @Transactional
     fun createGroup(request: CreateGroupRequest): GroupDetailDTO {
@@ -199,7 +203,28 @@ class GroupService(
             throw UnauthorizedException("You are not an active member of this group.")
         }
 
-        return allMembers.map { it.toDTO(imageUrls) }
+        return allMembers.map { it.toListDTO(imageUrls, userId) }
+    }
+
+    /**
+     * Shows the caller's phone number to the group, or hides it. The person's own choice, not a change to the group:
+     * it isn't in the activity, and an archived group doesn't stop it. The account stays locked meanwhile, so the
+     * number can't be removed at the same moment and a later one be shown unasked.
+     */
+    @Transactional
+    fun showPhoneNumber(
+        groupId: UUID,
+        shown: Boolean,
+    ) {
+        val userId = userService.internalLockAuthenticatedUser().id
+        if (!isActiveMember(groupId, userId)) throw UnauthorizedException("You are not an active member of this group.")
+        if (shown && !phoneNumberRepository.hasNumber(userId)) {
+            throw BadRequestException("PHONE_NUMBER_REQUIRED", "Add a phone number to your account first.")
+        }
+        // They may have left since the check
+        if (!phoneNumberRepository.setShown(groupId, userId, shown)) {
+            throw UnauthorizedException("You are not an active member of this group.")
+        }
     }
 
     @Transactional
@@ -267,6 +292,7 @@ class GroupService(
         validateZeroBalance(groupId, targetUserId)
         validateNoPendingSettlements(groupId, targetUserId, self = false)
 
+        phoneNumberRepository.setShown(groupId, targetUserId, shown = false)
         targetMember.status = MemberStatus.REMOVED
         targetMember.leftAt = Instant.now()
         groupMemberRepository.save(targetMember)
@@ -315,6 +341,7 @@ class GroupService(
         validateZeroBalance(groupId, callerId)
         validateNoPendingSettlements(groupId, callerId, self = true)
 
+        phoneNumberRepository.setShown(groupId, callerId, shown = false)
         callerMember.status = MemberStatus.LEFT
         callerMember.leftAt = Instant.now()
         groupMemberRepository.save(callerMember)
@@ -419,6 +446,7 @@ class GroupService(
         groups.forEach { group ->
             val members = membersByGroup.getValue(group.id)
             val self = members.single { it.user.id == userId }
+            phoneNumberRepository.setShown(group.id, userId, shown = false)
             self.status = MemberStatus.LEFT
             self.leftAt = now
             groupMemberRepository.save(self)
@@ -475,6 +503,10 @@ class GroupService(
         userId: UUID,
     ): MemberRole? = groupMemberRepository.findRoleByGroupIdAndUserIdAndStatus(groupId, userId, MemberStatus.ACTIVE)
 
+    /** Only the ids, so no member entity is loaded. */
+    internal fun internalGetActiveUserIds(groupId: UUID): Set<UUID> =
+        groupMemberRepository.findUserIdsByGroupIdAndStatus(groupId, MemberStatus.ACTIVE)
+
     /** Only the status, so no group entity is loaded before [internalLockGroup]; call after the access check. */
     internal fun internalIsArchived(groupId: UUID): Boolean =
         (groupRepository.findStatusById(groupId) ?: throw GroupNotFoundException(groupId)) == GroupStatus.ARCHIVED
@@ -484,6 +516,14 @@ class GroupService(
         groupId: UUID,
         userId: UUID,
     ): Boolean = groupMemberRepository.existsByGroupIdAndUserIdAndStatusIn(groupId, userId, FORMER_OR_ACTIVE)
+
+    /** Records that a payment by [userId] was confirmed just now and left them owing nothing. */
+    internal fun internalRecordSettledUp(
+        groupId: UUID,
+        userId: UUID,
+    ) {
+        groupMemberRepository.recordSettledUp(groupId, userId, Instant.now())
+    }
 
     internal fun isActiveMember(
         groupId: UUID,

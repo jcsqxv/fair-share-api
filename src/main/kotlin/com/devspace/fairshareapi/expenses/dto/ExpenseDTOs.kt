@@ -5,6 +5,7 @@ import com.devspace.fairshareapi.expenses.domain.ExpensePayer
 import com.devspace.fairshareapi.expenses.domain.ExpensePhoto
 import com.devspace.fairshareapi.expenses.domain.ExpenseSplit
 import com.devspace.fairshareapi.expenses.domain.SplitType
+import com.devspace.fairshareapi.expenses.objections.dto.ExpenseObjectionDTO
 import com.devspace.fairshareapi.shared.SearchPattern
 import com.devspace.fairshareapi.shared.openapi.MINOR_UNITS
 import com.devspace.fairshareapi.shared.storage.ImageUrls
@@ -154,6 +155,15 @@ data class ExpenseDetailDTO(
         requiredMode = Schema.RequiredMode.REQUIRED,
     )
     val version: Long = 1,
+    @field:Schema(
+        description = "How much of the expense is on hold, in the group's currency. $MINOR_UNITS",
+        requiredMode = Schema.RequiredMode.REQUIRED,
+    )
+    val groupAmountOnHold: Long = 0,
+    @field:Schema(description = "Whether the caller may object to the expense now.", requiredMode = Schema.RequiredMode.REQUIRED)
+    val canObject: Boolean = false,
+    @field:Schema(description = "Every objection to it, ended ones too, oldest first.", requiredMode = Schema.RequiredMode.REQUIRED)
+    val objections: List<ExpenseObjectionDTO> = emptyList(),
 )
 
 /**
@@ -166,7 +176,11 @@ data class ExpensePayerDTO(
     val originalAmount: Long,
     @field:Schema(description = MINOR_UNITS)
     val groupAmount: Long,
+    @field:Schema(description = PART_ON_HOLD, requiredMode = Schema.RequiredMode.REQUIRED)
+    val groupAmountOnHold: Long = 0,
 )
+
+private const val PART_ON_HOLD = "How much of `groupAmount` is on hold, and so counts in no balance. $MINOR_UNITS"
 
 fun ExpensePayer.toDTO(): ExpensePayerDTO =
     ExpensePayerDTO(
@@ -174,6 +188,7 @@ fun ExpensePayer.toDTO(): ExpensePayerDTO =
         displayName = this.user.displayName,
         originalAmount = this.originalAmount,
         groupAmount = this.amount,
+        groupAmountOnHold = this.onHold,
     )
 
 /**
@@ -193,6 +208,8 @@ data class ExpenseSplitDTO(
     val targetAmount: Long,
     val targetCurrency: String,
     val exchangeRate: BigDecimal,
+    @field:Schema(description = PART_ON_HOLD, requiredMode = Schema.RequiredMode.REQUIRED)
+    val groupAmountOnHold: Long = 0,
 )
 
 /** A photo on an expense. [url]: a presigned link, made for this response. */
@@ -242,6 +259,7 @@ fun Expense.toDetailDTO(
         deletedAt = this.deletedAt,
         deletedBy = this.deletedBy?.let { UserSummaryDTO(it, imageUrls.avatar(it)) },
         version = this.version,
+        groupAmountOnHold = payers.sumOf { it.onHold },
     )
 
 fun ExpenseSplit.toDTO(): ExpenseSplitDTO =
@@ -254,6 +272,7 @@ fun ExpenseSplit.toDTO(): ExpenseSplitDTO =
         targetAmount = this.targetAmount(),
         targetCurrency = this.targetCurrency,
         exchangeRate = this.exchangeRate,
+        groupAmountOnHold = this.onHold,
     )
 
 /** The share in the person's own currency, rounded down to whole minor units. */
@@ -294,6 +313,11 @@ data class ExpenseSummaryDTO(
     val deletedAt: Instant?,
     /** Who deleted it; null when it isn't deleted, and for some deleted long ago. */
     val deletedBy: UserSummaryDTO?,
+    @field:Schema(
+        description = "How much of the expense is on hold, in the group's currency; 0 when nothing is. $MINOR_UNITS",
+        requiredMode = Schema.RequiredMode.REQUIRED,
+    )
+    val groupAmountOnHold: Long = 0,
 )
 
 /** [creator] and [deleter] are passed in, as reading them from each expense would add a query for every person on the page. */
@@ -326,4 +350,5 @@ fun Expense.toSummaryDTO(
         recurringExpenseId = this.recurringExpenseId,
         deletedAt = this.deletedAt,
         deletedBy = deleter,
+        groupAmountOnHold = payers.sumOf { it.onHold },
     )

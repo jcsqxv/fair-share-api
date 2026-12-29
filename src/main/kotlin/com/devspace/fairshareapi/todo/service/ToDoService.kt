@@ -30,7 +30,7 @@ class ToDoService(
         return (toAnswer + disputedAndStillOwed(userId)).sortedByDescending { it.happenedAt }.take(LIMIT)
     }
 
-    /** A disputed payment waits only while a new one to the same person would be accepted. */
+    /** A disputed payment waits only while a payment to the same person would be accepted. */
     private fun disputedAndStillOwed(userId: UUID): List<ToDoDTO> {
         val disputed = toDoQueries.findDisputed(userId)
         val totals = balanceService.deriveTotals(disputed.map { it.entry.groupId }.toSet())

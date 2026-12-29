@@ -73,6 +73,7 @@ class GroupServiceTest {
                 ImageUrls(mock()),
                 groupListQueries,
                 mock(),
+                mock(),
             )
         whenever(userService.getAuthenticatedUser()).thenReturn(owner)
         whenever(userService.getAuthenticatedUserId()).thenReturn(owner.id)
