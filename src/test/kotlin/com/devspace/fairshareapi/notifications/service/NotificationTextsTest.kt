@@ -48,6 +48,8 @@ class NotificationTextsTest {
             .isEqualTo(NotificationMessage("Ama answered your objection to Rent", "Not until May"))
         assertThat(shown("Yaw") { NotificationTexts.objectionAccepted(it, "Rent") })
             .isEqualTo(NotificationMessage("Yaw says Rent is right after all", "Their objection has ended."))
+        assertThat(shown("Yaw") { NotificationTexts.objectionInsisted(it, "Rent") })
+            .isEqualTo(NotificationMessage("Yaw says Rent still isn't right", "What they objected to stays on hold."))
         assertThat(shown("Ama") { NotificationTexts.ownObjectionEnded(it, "Rent") })
             .isEqualTo(NotificationMessage("Your objection to Rent has ended", "Ama changed the expense. Check that it's right now."))
         assertThat(shown("Ama") { NotificationTexts.objectionEnded(it, "Rent") })

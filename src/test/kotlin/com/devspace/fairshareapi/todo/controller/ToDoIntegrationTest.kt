@@ -129,7 +129,7 @@ class ToDoIntegrationTest : ApiSecurityTestBase() {
     }
 
     @Test
-    fun `a new payment replaces a disputed one, unless the payer cancels it`() {
+    fun `a new payment replaces a disputed one, also when the payer cancels it, and new proof waits for the recipient`() {
         lend(ama, kofi, 300)
         val disputed = pay(kofi, ama, 300)
         dispute(ama, disputed)
@@ -138,11 +138,25 @@ class ToDoIntegrationTest : ApiSecurityTestBase() {
         assertThat(toDo(kofi)).isEmpty()
 
         answer(kofi, again, "cancel")
-        assertThat(idsIn(toDo(kofi))).containsExactly(disputed.toString())
+        assertThat(toDo(kofi)).isEmpty()
 
         val third = pay(kofi, ama, 100)
         dispute(ama, third)
         assertThat(idsIn(toDo(kofi))).containsExactly(third.toString())
+
+        val sent =
+            mockMvc
+                .post("/api/v1/groups/${group.id}/settlements/$third/proof") {
+                    header("Authorization", kofi.bearer)
+                    contentType = MediaType.APPLICATION_JSON
+                    content = """{"proofReference": "MOMO-124"}"""
+                }.andExpect { status { isOk() } }
+                .andReturn()
+                .response.contentAsString
+        assertThat(toDo(kofi)).isEmpty()
+        val entry = toDo(ama).single()
+        assertThat(entry["resourceId"]).isEqualTo(third.toString())
+        assertThat(entry["happenedAt"] as String).isGreaterThan(JsonPath.read(sent, "$.createdAt"))
     }
 
     @Test

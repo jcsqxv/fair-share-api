@@ -27,7 +27,9 @@ class AuditLogController(
 ) {
     @Operation(
         description =
-            "The group's activity, for its admins. `q` looks in the name of whoever did it, and in the title of the expense it was about.",
+            "The group's activity, for its active members. Only admins see invite links and requests to join; for others those " +
+                "aren't counted or found either, and whoever joined is shown as having done so themself, also when an admin let " +
+                "them in. `q` looks in the name of whoever did it, and in the title of the expense it was about.",
     )
     @GetMapping
     fun getAuditLogs(

@@ -166,6 +166,17 @@ class ObjectionIntegrationTest : ObjectionTestBase() {
         ).isEqualTo("INSISTED")
         assertThat(may(yaw, dinner)).isEqualTo(listOf(false, true, false))
         assertThat(group.balances()).isEqualTo(held)
+        // Whoever added it and its payers are told once, in the app and by email
+        group.act(yaw, dinner, objection, "insist").ok()
+        listOf("notifications WHERE type", "email_outbox WHERE notification_type").forEach {
+            assertThat(
+                jdbcTemplate.queryForList(
+                    "SELECT user_id FROM $it = 'EXPENSE_OBJECTION_INSISTED' AND resource_id = ?",
+                    UUID::class.java,
+                    dinner,
+                ),
+            ).`as`(it).containsExactlyInAnyOrder(ama.id, kofi.id)
+        }
         group.act(yaw, dinner, objection, "accept").ok()
         assertThat(may(yaw, dinner)).isEqualTo(listOf(false, false, false))
     }

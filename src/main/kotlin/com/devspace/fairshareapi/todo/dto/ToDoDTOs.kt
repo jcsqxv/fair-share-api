@@ -30,6 +30,8 @@ data class ToDoDTO(
     val currency: String?,
     @field:Schema(description = "The settlement's id, or the join request's.")
     val resourceId: UUID,
-    @field:Schema(description = "When the payment was recorded or disputed, or when the person asked to join.")
+    @field:Schema(
+        description = "When the payment was recorded, its latest proof was sent or it was disputed, or when the person asked to join.",
+    )
     val happenedAt: Instant,
 )

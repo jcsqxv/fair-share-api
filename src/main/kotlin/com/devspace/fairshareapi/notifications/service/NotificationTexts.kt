@@ -97,6 +97,11 @@ object NotificationTexts {
         answer: String,
     ) = NotificationMessage("$ACTOR answered your objection to ${title.typed()}", answer.typed(), actor)
 
+    fun objectionInsisted(
+        person: UUID,
+        title: String,
+    ) = NotificationMessage("$ACTOR says ${title.typed()} still isn't right", "What they objected to stays on hold.", person)
+
     fun objectionAccepted(
         person: UUID,
         title: String,
@@ -124,13 +129,19 @@ object NotificationTexts {
         amount: Long,
         currency: String,
         reference: String?,
-    ): NotificationMessage {
+    ) = NotificationMessage("$ACTOR says ${money(amount, currency)} is paid", checkProof(reference), payer)
+
+    /** New proof for a payment the recipient had disputed. */
+    fun settlementProofSent(
+        payer: UUID,
+        amount: Long,
+        currency: String,
+        reference: String?,
+    ) = NotificationMessage("$ACTOR sent new proof that ${money(amount, currency)} is paid", checkProof(reference), payer)
+
+    private fun checkProof(reference: String?): String {
         val proof = reference?.let { "Reference: ${it.typed()}." } ?: "They added a photo of the payment."
-        return NotificationMessage(
-            "$ACTOR says ${money(amount, currency)} is paid",
-            "$proof Check that it arrived, then confirm it.",
-            payer,
-        )
+        return "$proof Check that it arrived, then confirm it."
     }
 
     fun settlementConfirmed(

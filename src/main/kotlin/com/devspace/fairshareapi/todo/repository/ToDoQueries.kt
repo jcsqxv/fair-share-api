@@ -34,8 +34,7 @@ class ToDoQueries(
     ): List<ToDoDTO> = jdbcTemplate.query(TO_ANSWER_SQL, mapOf("userId" to userId, "limit" to limit)) { rs, _ -> entry(rs) }
 
     /**
-     * Payments by [userId] that were disputed and not followed by another one to the same person. One they
-     * cancelled doesn't count as another. At most one per group and recipient, newest first.
+     * Payments by [userId] that were disputed and are still open: at most one per group and recipient, newest first.
      */
     fun findDisputed(userId: UUID): List<DisputedPayment> =
         jdbcTemplate.query(DISPUTED_SQL, mapOf("userId" to userId)) { rs, _ ->
@@ -72,7 +71,7 @@ class ToDoQueries(
 
         const val TO_ANSWER_SQL =
             """
-            SELECT 'SETTLEMENT_TO_CONFIRM' AS type, w.id AS resource_id, w.created_at AS happened_at, w.amount,
+            SELECT 'SETTLEMENT_TO_CONFIRM' AS type, w.id AS resource_id, COALESCE(w.proof_sent_at, w.created_at) AS happened_at, w.amount,
                    g.id AS group_id, g.name AS group_name, g.currency, $PERSON
             FROM settlements w $MY_ACTIVE_GROUPS JOIN users p ON p.id = w.payer_id
             WHERE w.recipient_id = :userId AND w.status = 'PENDING'
@@ -93,11 +92,7 @@ class ToDoQueries(
                    (SELECT COALESCE(SUM(o.amount), 0) FROM settlements o
                     WHERE o.group_id = g.id AND o.recipient_id = p.id AND o.status = 'PENDING') AS pending_to_recipient
             FROM settlements w $MY_ACTIVE_GROUPS JOIN users p ON p.id = w.recipient_id
-            WHERE w.payer_id = :userId AND w.status = 'DISPUTED'
-              AND NOT EXISTS (SELECT 1 FROM settlements later
-                              WHERE later.group_id = w.group_id AND later.payer_id = w.payer_id
-                                AND later.recipient_id = w.recipient_id AND later.status <> 'CANCELLED'
-                                AND later.created_at > w.created_at)
+            WHERE w.payer_id = :userId AND w.status = 'DISPUTED' AND w.closed_at IS NULL
             ORDER BY happened_at DESC, resource_id DESC
             """
     }

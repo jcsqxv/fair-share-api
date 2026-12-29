@@ -3,6 +3,7 @@ package com.devspace.fairshareapi.settlements.controller
 import com.devspace.fairshareapi.expenses.controller.IDEMPOTENCY_KEY
 import com.devspace.fairshareapi.expenses.controller.IDEMPOTENT_REPLAYED
 import com.devspace.fairshareapi.settlements.dto.DisputeRequest
+import com.devspace.fairshareapi.settlements.dto.NewProofRequest
 import com.devspace.fairshareapi.settlements.dto.SettlementDTO
 import com.devspace.fairshareapi.settlements.dto.SettlementFilterRequest
 import com.devspace.fairshareapi.settlements.dto.SettlementRequest
@@ -79,7 +80,28 @@ class SettlementController(
         @PathVariable settlementId: UUID,
     ): SettlementDTO = settlementService.getSettlement(groupId, settlementId)
 
-    /** The recipient confirms a pending settlement; from then on it counts in the balances. */
+    /**
+     * The payer sends new proof for a disputed settlement, which then waits for the recipient again. The amount and
+     * the people stay. The note and the date are replaced too: left out, there is no note and the date is today.
+     */
+    @PostMapping("/{settlementId}/proof", consumes = [MediaType.APPLICATION_JSON_VALUE])
+    fun sendReference(
+        @PathVariable groupId: UUID,
+        @PathVariable settlementId: UUID,
+        @RequestHeader(IDEMPOTENCY_KEY, required = false) idempotencyKey: UUID?,
+        @Valid @RequestBody request: NewProofRequest,
+    ): ResponseEntity<SettlementDTO> = ok(settlementService.sendReference(groupId, settlementId, request, idempotencyKey))
+
+    @PostMapping("/{settlementId}/proof", consumes = [MediaType.MULTIPART_FORM_DATA_VALUE])
+    fun sendPhoto(
+        @PathVariable groupId: UUID,
+        @PathVariable settlementId: UUID,
+        @RequestHeader(IDEMPOTENCY_KEY, required = false) idempotencyKey: UUID?,
+        @Valid @RequestPart("settlement") request: NewProofRequest,
+        @RequestPart("proof") proof: MultipartFile,
+    ): ResponseEntity<SettlementDTO> = ok(settlementService.sendPhoto(groupId, settlementId, request, proof, idempotencyKey))
+
+    /** The recipient confirms a pending or disputed settlement; from then on it counts in the balances. */
     @PostMapping("/{settlementId}/confirm")
     fun confirm(
         @PathVariable groupId: UUID,
@@ -94,15 +116,22 @@ class SettlementController(
         @Valid @RequestBody request: DisputeRequest,
     ): SettlementDTO = settlementService.dispute(groupId, settlementId, request)
 
-    /** The payer cancels their own pending settlement. */
+    /** The payer cancels their own pending or disputed settlement. */
     @PostMapping("/{settlementId}/cancel")
     fun cancel(
         @PathVariable groupId: UUID,
         @PathVariable settlementId: UUID,
     ): SettlementDTO = settlementService.cancel(groupId, settlementId)
 
-    private fun created(result: IdempotentResult<SettlementDTO>): ResponseEntity<SettlementDTO> {
-        val response = ResponseEntity.status(HttpStatus.CREATED)
+    private fun created(result: IdempotentResult<SettlementDTO>) = respond(HttpStatus.CREATED, result)
+
+    private fun ok(result: IdempotentResult<SettlementDTO>) = respond(HttpStatus.OK, result)
+
+    private fun respond(
+        status: HttpStatus,
+        result: IdempotentResult<SettlementDTO>,
+    ): ResponseEntity<SettlementDTO> {
+        val response = ResponseEntity.status(status)
         if (result.replayed) response.header(IDEMPOTENT_REPLAYED, "true")
         return response.body(result.body)
     }

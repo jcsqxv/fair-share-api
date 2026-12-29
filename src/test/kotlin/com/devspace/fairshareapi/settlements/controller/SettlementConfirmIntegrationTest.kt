@@ -117,7 +117,7 @@ class SettlementConfirmIntegrationTest : ApiSecurityTestBase() {
     }
 
     @Test
-    fun `only a pending settlement can be confirmed`() {
+    fun `only an open settlement can be confirmed`() {
         val id = kofiPaysAma()
         confirm(ama, id).andExpect { status { isOk() } }
 
@@ -128,7 +128,11 @@ class SettlementConfirmIntegrationTest : ApiSecurityTestBase() {
 
         listOf("DISPUTED", "CANCELLED").forEach { status ->
             jdbcTemplate.update(
-                "UPDATE settlements SET status = ?, dispute_reason = CASE WHEN ? = 'DISPUTED' THEN 'test' END WHERE id = ?",
+                """
+                UPDATE settlements SET status = ?, dispute_reason = CASE WHEN ? = 'DISPUTED' THEN 'test' END,
+                                       closed_at = CASE WHEN ? = 'DISPUTED' THEN now() END WHERE id = ?
+                """.trimIndent(),
+                status,
                 status,
                 status,
                 id,
