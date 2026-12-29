@@ -43,6 +43,12 @@ class NotificationTypeTest {
     }
 
     @Test
+    fun `a comment is shown in the app only, whatever the email settings say`() {
+        assertThat(NotificationType.COMMENT_ADDED.inApp).isTrue()
+        assertThat(NotificationType.COMMENT_ADDED.email).isFalse()
+    }
+
+    @Test
     fun `everything else goes both ways`() {
         val both =
             NotificationType.entries -
@@ -53,6 +59,7 @@ class NotificationTypeTest {
                     NotificationType.JOIN_REJECTED,
                     NotificationType.PAYMENT_DETAILS_CHANGED,
                     NotificationType.EMAIL_CHANGED,
+                    NotificationType.COMMENT_ADDED,
                 ) - expenseChanges
 
         both.forEach {

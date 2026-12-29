@@ -12,25 +12,32 @@ import java.util.UUID
  */
 const val ACTOR = "\uE000"
 
+/** Stands for the second person, in the few texts that name two. */
+const val OTHER_ACTOR = "\uE001"
+
 /** Shown when the person a notification names can't be found. */
 const val UNKNOWN_ACTOR = "Someone"
 
 /**
  * What a notification says: a short [title], and a [body] with the detail, if any. [actorId] is the
- * person whose name goes where the text holds [ACTOR].
+ * person whose name goes where the text holds [ACTOR], and [otherActorId] the one for [OTHER_ACTOR].
  */
 data class NotificationMessage(
     val title: String,
     val body: String? = null,
     val actorId: UUID? = null,
+    val otherActorId: UUID? = null,
 ) {
     /** Shortened, if need be, to the notification's columns. */
     fun fitted(): NotificationMessage = copy(title = title.fit(MAX_TITLE_LENGTH), body = body?.fit(MAX_BODY_LENGTH))
 
-    /** As people see it: [actorName] (or [UNKNOWN_ACTOR] when null) in place of [ACTOR], shortened again to fit. */
-    fun shownAs(actorName: String?): NotificationMessage {
-        val name = actorName ?: UNKNOWN_ACTOR
-        return NotificationMessage(title.replace(ACTOR, name), body?.replace(ACTOR, name)).fitted()
+    /** As people see it: the names (or [UNKNOWN_ACTOR] when null) in place of [ACTOR] and [OTHER_ACTOR], shortened again to fit. */
+    fun shownAs(
+        actorName: String?,
+        otherActorName: String? = null,
+    ): NotificationMessage {
+        fun String.named() = replace(ACTOR, actorName ?: UNKNOWN_ACTOR).replace(OTHER_ACTOR, otherActorName ?: UNKNOWN_ACTOR)
+        return NotificationMessage(title.named(), body?.named()).fitted()
     }
 
     private fun String.fit(max: Int): String = if (length <= max) this else take(max - 1) + "…"
@@ -43,7 +50,7 @@ data class NotificationMessage(
 
 /**
  * The text of each notification. Amounts are in minor units of [currency]. A person named is given by
- * id and left as [ACTOR]; anything people typed has [ACTOR] removed, so it can't stand in for a name.
+ * id and left as [ACTOR]; anything people typed has [ACTOR] and [OTHER_ACTOR] removed, so it can't stand in for a name.
  */
 object NotificationTexts {
     fun expenseAdded(
@@ -122,6 +129,36 @@ object NotificationTexts {
         editor: UUID,
         title: String,
     ) = NotificationMessage("An objection to ${title.typed()} has ended", "$ACTOR changed the expense.", editor)
+
+    /** [people] who commented, the latest first and each once, on an expense or a payment, with the newest [text]. */
+    fun commented(
+        people: List<UUID>,
+        on: String,
+        text: String,
+    ): NotificationMessage {
+        val who =
+            when (people.size) {
+                1 -> ACTOR
+                2 -> "$ACTOR and $OTHER_ACTOR"
+                else -> "$ACTOR and ${people.size - 1} others"
+            }
+        val other = if (people.size == 2) people[1] else null
+        return NotificationMessage("$who commented on ${on.typed()}", text.typed(), people.first(), other)
+    }
+
+    /** A payment, as the person who reads about it knows it. */
+    fun paymentFor(
+        reader: UUID,
+        payer: UUID,
+        recipient: UUID,
+        amount: Long,
+        currency: String,
+    ): String =
+        when (reader) {
+            payer -> "your payment of ${money(amount, currency)}"
+            recipient -> "the payment of ${money(amount, currency)} to you"
+            else -> "a payment of ${money(amount, currency)}"
+        }
 
     /** With the proof: the transaction [reference], or a photo when there is none. */
     fun settlementInitiated(
@@ -241,7 +278,7 @@ object NotificationTexts {
 
     /** What someone typed, unable to stand in for a name. */
 
-    private fun String.typed(): String = replace(ACTOR, "")
+    private fun String.typed(): String = replace(ACTOR, "").replace(OTHER_ACTOR, "")
 
     /** [amount] minor units shown in major units, such as "USD 1,200.00", with the currency's own decimals. */
     fun money(

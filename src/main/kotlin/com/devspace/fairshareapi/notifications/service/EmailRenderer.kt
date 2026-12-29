@@ -220,6 +220,7 @@ class EmailRenderer(
             NotificationType.EXPENSE_EDITED,
             NotificationType.EXPENSE_DELETED,
             NotificationType.EXPENSE_RESTORED,
+            NotificationType.COMMENT_ADDED,
             NotificationType.MEMBER_JOINED,
             NotificationType.MEMBER_LEFT,
             NotificationType.GROUP_ARCHIVED,
