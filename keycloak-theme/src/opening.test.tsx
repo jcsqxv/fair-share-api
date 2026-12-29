@@ -43,6 +43,11 @@ it('is as wide as the page, and grows with it on large screens', () => {
   expect(collapsed(html)).toBe(collapsed(css))
 })
 
+it('has the room at its sides that the page has', () => {
+  const room = /--page-room: [^;]+;/.exec(css)![0]
+  expect(html).toContain(room)
+})
+
 it('pulses only for people who don’t mind movement', () => {
   const [before, after] = html.split(
     '@media (prefers-reduced-motion: no-preference)',

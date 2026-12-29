@@ -11,7 +11,6 @@ import com.devspace.fairshareapi.groups.domain.MemberStatus
 import com.devspace.fairshareapi.groups.dto.JoinResult
 import com.devspace.fairshareapi.groups.repository.GroupInviteRepository
 import com.devspace.fairshareapi.groups.repository.GroupMemberRepository
-import com.devspace.fairshareapi.groups.repository.GroupRepository
 import com.devspace.fairshareapi.shared.exception.ArchivedGroupException
 import com.devspace.fairshareapi.shared.exception.InvalidInviteException
 import com.devspace.fairshareapi.shared.exception.InviteNotFoundException
@@ -51,9 +50,6 @@ class GroupInviteServiceTest {
     private lateinit var groupMemberRepository: GroupMemberRepository
 
     @Mock
-    private lateinit var groupRepository: GroupRepository
-
-    @Mock
     private lateinit var auditLogService: AuditLogService
 
     @Mock
@@ -78,13 +74,13 @@ class GroupInviteServiceTest {
             GroupInviteService(
                 groupInviteRepository,
                 groupMemberRepository,
-                groupRepository,
                 auditLogService,
                 userService,
                 ImageUrls(mock()),
                 mock(),
                 mock(),
                 groupService,
+                mock(),
                 mock(),
                 frontendUrl,
             )
@@ -307,7 +303,7 @@ class GroupInviteServiceTest {
 
     @Test
     fun `join successfully adds user to group and increments use count`() {
-        whenever(userService.getAuthenticatedUser()).thenReturn(user)
+        whenever(userService.internalLockAuthenticatedUser()).thenReturn(user)
         whenever(groupInviteRepository.findByCodeAndActiveTrue("test-code")).thenReturn(activeInvite)
 
         whenever(groupMemberRepository.findAllWithUserByGroupIdAndStatus(group.id, MemberStatus.ACTIVE))
@@ -338,7 +334,7 @@ class GroupInviteServiceTest {
 
     @Test
     fun `join throws InviteNotFoundException if code does not exist`() {
-        whenever(userService.getAuthenticatedUser()).thenReturn(user)
+        whenever(userService.internalLockAuthenticatedUser()).thenReturn(user)
         whenever(groupInviteRepository.findByCodeAndActiveTrue("bad-code")).thenReturn(null)
 
         assertThrows<InviteNotFoundException> {
@@ -349,7 +345,7 @@ class GroupInviteServiceTest {
     @Test
     fun `join throws InvalidInviteException if invite is expired`() {
         activeInvite.expiresAt = Instant.now().minus(1, ChronoUnit.HOURS)
-        whenever(userService.getAuthenticatedUser()).thenReturn(user)
+        whenever(userService.internalLockAuthenticatedUser()).thenReturn(user)
         whenever(groupInviteRepository.findByCodeAndActiveTrue("test-code")).thenReturn(activeInvite)
 
         assertThrows<InvalidInviteException> {
@@ -359,7 +355,7 @@ class GroupInviteServiceTest {
 
     @Test
     fun `join throws MemberAlreadyExistsException if user is already in group`() {
-        whenever(userService.getAuthenticatedUser()).thenReturn(user)
+        whenever(userService.internalLockAuthenticatedUser()).thenReturn(user)
         whenever(groupInviteRepository.findByCodeAndActiveTrue("test-code")).thenReturn(activeInvite)
 
         val existingMember =

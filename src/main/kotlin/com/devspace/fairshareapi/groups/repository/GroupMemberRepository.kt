@@ -1,6 +1,7 @@
 package com.devspace.fairshareapi.groups.repository
 
 import com.devspace.fairshareapi.groups.domain.GroupMember
+import com.devspace.fairshareapi.groups.domain.GroupStatus
 import com.devspace.fairshareapi.groups.domain.MemberRole
 import com.devspace.fairshareapi.groups.domain.MemberStatus
 import org.springframework.data.jpa.repository.JpaRepository
@@ -52,6 +53,25 @@ interface GroupMemberRepository : JpaRepository<GroupMember, UUID> {
         groupId: UUID,
         status: MemberStatus,
     ): Int
+
+    /** How many groups of status [groupStatus] the person is a member of. */
+    @Query("SELECT COUNT(m) FROM GroupMember m WHERE m.user.id = :userId AND m.status = :status AND m.group.status = :groupStatus")
+    fun countGroups(
+        @Param("userId") userId: UUID,
+        @Param("status") status: MemberStatus,
+        @Param("groupStatus") groupStatus: GroupStatus,
+    ): Long
+
+    @Query(
+        "SELECT COUNT(m) > 0 FROM GroupMember m " +
+            "WHERE m.user.id = :userId AND m.role = :role AND m.status = :status AND m.group.status = :groupStatus",
+    )
+    fun isAdminOfAnyGroup(
+        @Param("userId") userId: UUID,
+        @Param("role") role: MemberRole,
+        @Param("status") status: MemberStatus,
+        @Param("groupStatus") groupStatus: GroupStatus,
+    ): Boolean
 
     fun existsByGroupIdAndUserIdAndStatus(
         groupId: UUID,

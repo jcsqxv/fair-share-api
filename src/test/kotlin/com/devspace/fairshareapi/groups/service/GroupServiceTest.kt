@@ -74,8 +74,9 @@ class GroupServiceTest {
                 groupListQueries,
                 mock(),
                 mock(),
+                mock(),
             )
-        whenever(userService.getAuthenticatedUser()).thenReturn(owner)
+        whenever(userService.internalLockAuthenticatedUser()).thenReturn(owner)
         whenever(userService.getAuthenticatedUserId()).thenReturn(owner.id)
     }
 

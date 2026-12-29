@@ -36,6 +36,7 @@ class JoinRequestService(
     private val userRepository: UserRepository,
     private val auditLogService: AuditLogService,
     private val notificationService: NotificationService,
+    private val groupLimits: GroupLimits,
 ) {
     /** The group's pending requests, newest first; for its active admins. */
     @Transactional(readOnly = true)
@@ -57,6 +58,9 @@ class JoinRequestService(
         requestId: UUID,
     ): JoinRequestDTO {
         val adminId = requireAdmin(groupId)
+        // The person first, then the group (see GroupLimits)
+        val requesterId = joinRequestRepository.findUserId(requestId, groupId) ?: throw JoinRequestNotFoundException(requestId)
+        userService.internalLockAccount(requesterId)
         val group = groupService.internalLockGroup(groupId)
         val request = pendingRequest(groupId, requestId)
         group.requireNotArchived()
@@ -65,6 +69,7 @@ class JoinRequestService(
         val activeMembers = groupService.internalGetActiveGroupMembers(groupId)
         if (activeMembers.any { it.user.id == user.id }) throw MemberAlreadyExistsException(user.id)
 
+        groupLimits.requireMayApprove(groupId, user.id, user.displayName)
         groupInviteService.internalAdmit(
             group,
             user,
