@@ -1,0 +1,246 @@
+"""Tries the limits on sign-ups and password links, and deleting a sign-in, in a running Keycloak, as a browser would.
+It uses networks of its own, and expects these limits: 3 sign-ups and 3 password links an hour, 18 sign-ups a day.
+KEYCLOAK_URL is reached as if through the proxy, and DIRECT_URL from an address that isn't the proxy's.
+
+    KEYCLOAK_URL=http://127.0.0.1:... DIRECT_URL=http://127.0.0.1:... VISITOR_ADDRESS_HEADER=... REALM=... APP_URL=https://... MAIL_URL=http://127.0.0.1:... ADMIN=... ADMIN_PASSWORD=... \
+      python3 hosting/test/sign_ups.py
+"""
+
+import html
+import http.client
+import itertools
+import json
+import os
+import re
+import secrets
+import sys
+import time
+import urllib.parse
+from concurrent.futures import ThreadPoolExecutor
+
+KEYCLOAK = os.environ["KEYCLOAK_URL"]
+DIRECT = os.environ["DIRECT_URL"]
+HEADER = os.environ["VISITOR_ADDRESS_HEADER"]
+REALM = os.environ["REALM"]
+APP = os.environ["APP_URL"].rstrip("/")
+MAIL = os.environ["MAIL_URL"]
+PER_HOUR, PER_DAY = 3, 18
+made_up = itertools.count(1)
+OPENID = f"/realms/{REALM}/protocol/openid-connect"
+# The example in RFC 7636
+VERIFIER, CHALLENGE = "dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk", "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM"
+
+FROM_NETWORK = "Too many accounts were created from your network. Try again in an hour."
+TODAY = "We can’t take new accounts right now. Try again tomorrow."
+LINKS = "Too many links were asked for from your network. Try again in an hour."
+LINK_SENT = "If there’s an account with that address"
+
+
+def check(what, value):
+    if not value:
+        sys.exit(f"FAILED: {what}")
+
+
+def send(base, method, path, headers=None, body=None):
+    address = urllib.parse.urlsplit(base)
+    connection = http.client.HTTPConnection(address.hostname, address.port, timeout=60)
+    connection.putrequest(method, path)
+    for name, value in headers or []:
+        connection.putheader(name, value)
+    body = (body or "").encode()
+    connection.putheader("Content-Length", str(len(body)))
+    connection.endheaders(body)
+    answer = connection.getresponse()
+    text = answer.read().decode()
+    connection.close()
+    return answer, text
+
+
+class Browser:
+    """Keeps cookies and follows redirects until one leads to the app. The proxy says once who the visitor is, or as
+    often as there are visitors in a list. The visitor makes up another address in X-Forwarded-For each time."""
+
+    def __init__(self, visitor, base=KEYCLOAK):
+        self.base = base
+        self.headers = [("X-Forwarded-For", f"203.0.113.{next(made_up)}, 198.51.100.254"),
+                        ("X-Forwarded-Proto", "https"), ("X-Forwarded-Trusted-Proxy", "true")]
+        self.headers += [(HEADER, address) for address in ([visitor] if isinstance(visitor, str) else visitor)]
+        self.cookies = {}
+        self.page = self.left_to = ""
+
+    def go(self, address, form=None):
+        for _ in range(10):
+            if address.startswith(APP):
+                self.left_to = address
+                return self
+            parts = urllib.parse.urlsplit(address)
+            headers = [*self.headers, ("Cookie", "; ".join(f"{k}={v}" for k, v in self.cookies.items()))]
+            body = None
+            if form is not None:
+                headers.append(("Content-Type", "application/x-www-form-urlencoded"))
+                body = urllib.parse.urlencode(form)
+            path = parts.path + (f"?{parts.query}" if parts.query else "")
+            answer, self.page = send(self.base, "GET" if form is None else "POST", path, headers, body)
+            for cookie in answer.headers.get_all("Set-Cookie") or []:
+                name, value = cookie.split(";")[0].split("=", 1)
+                self.cookies[name] = value
+            if answer.status not in (302, 303):
+                self.page = html.unescape(self.page)
+                return self
+            address, form = answer.headers["Location"], None
+        sys.exit("FAILED: too many redirects")
+
+    def open(self, start="auth", **more):
+        query = {"client_id": "fairshare-api", "redirect_uri": f"{APP}/", "response_type": "code", "scope": "openid",
+                 "code_challenge": CHALLENGE, "code_challenge_method": "S256"} | more
+        return self.go(f"{OPENID}/{start}?{urllib.parse.urlencode(query)}")
+
+    def address(self, name):
+        found = re.search(rf'"{name}":\s*"([^"]+)"', self.page)
+        check(f"no {name} on the page", found)
+        return found[1].replace("\\/", "/")
+
+    def send_form(self, **form):
+        return self.go(self.address("loginAction"), form)
+
+    def is_on(self, page):
+        return re.search(rf'"pageId":\s*"{page}(\.ftl)?"', self.page) is not None
+
+
+def sign_up(visitor, email, name="Ama", base=KEYCLOAK):
+    browser = Browser(visitor, base).open("registrations")
+    return browser.go(browser.address("registrationAction"), {"firstName": name, "email": email})
+
+
+def worked(browser):
+    return browser.is_on("login-verify-email")
+
+
+def ask_for_link(visitor, email):
+    browser = Browser(visitor).open()
+    browser.go(browser.address("loginResetCredentialsUrl"))
+    return browser.send_form(username=email)
+
+
+def admin(method, path, body=None):
+    # A token lasts a minute, so each call gets its own
+    _, tokens = token("master", client_id="admin-cli", grant_type="password", username=os.environ["ADMIN"],
+                      password=os.environ["ADMIN_PASSWORD"])
+    headers = [("Authorization", f"Bearer {tokens['access_token']}"), ("Content-Type", "application/json"),
+               ("X-Forwarded-Proto", "https")]
+    answer, text = send(KEYCLOAK, method, f"/admin/realms/{REALM}/{path}".rstrip("/"), headers, body and json.dumps(body))
+    check(f"{method} {path} answers {answer.status}", answer.status < 300)
+    return json.loads(text) if text else None
+
+
+def token(realm=REALM, **form):
+    answer, text = send(KEYCLOAK, "POST", f"/realms/{realm}/protocol/openid-connect/token",
+                        [("Content-Type", "application/x-www-form-urlencoded"), ("X-Forwarded-Proto", "https")],
+                        urllib.parse.urlencode({"client_id": "fairshare-api"} | form))
+    return answer.status, json.loads(text)
+
+
+def users():
+    return admin("GET", "users/count")
+
+
+def emails():
+    return json.loads(send(MAIL, "GET", "/api/v1/messages")[1])["total"]
+
+
+users_before, emails_before = users(), emails()
+
+page = Browser("198.51.100.1").open("registrations").page
+check("the page for signing up has no address of the app", f'"baseUrl": "{APP}/"' in page.replace("\\/", "/"))
+
+# A name that is too long, and an address that is taken, are other reasons
+visitor = "198.51.100.1"
+check("the first sign-up works", worked(sign_up(visitor, "taken@example.com")))
+for email, name in [("long@example.com", "x" * 300), ("taken@example.com", "Ama")] * 3:
+    browser = sign_up(visitor, email, name)
+    check("a refused form shows its own mistake", browser.is_on("register") and FROM_NETWORK not in browser.page)
+check("mistakes don't count", all(worked(sign_up(visitor, f"edge{i}@example.com")) for i in range(PER_HOUR - 1)))
+sent = emails()
+browser = sign_up(visitor, "over@example.com", "Ama Over")
+check("the next one is refused", browser.is_on("register") and FROM_NETWORK in browser.page)
+check("the form keeps what was typed", "over@example.com" in browser.page and "Ama Over" in browser.page)
+check("nobody was created above the limit", users() == users_before + PER_HOUR)
+check("no email was sent above the limit", emails() == sent)
+print(f"ok: {PER_HOUR} sign-ups an hour from one address, whatever X-Forwarded-For says, and mistakes don't count")
+
+with ThreadPoolExecutor(10) as pool:
+    results = list(pool.map(lambda i: worked(sign_up("198.51.100.2", f"atonce{i}@example.com")), range(10)))
+check(f"{sum(results)} of 10 at once got through", sum(results) == PER_HOUR)
+check("as many people as sign-ups that worked", users() == users_before + 2 * PER_HOUR)
+print("ok: 10 sign-ups at once don't get past the limit")
+
+for i in range(PER_HOUR):
+    check("IPv6 works", worked(sign_up(f"2001:db8:1:1::{i + 1}", f"six{i}@example.com")))
+check("a /64 is one network", FROM_NETWORK in sign_up("2001:db8:1:1:ffff::9", "six@example.com").page)
+check("the next /64 is another one", worked(sign_up("2001:db8:1:2::1", "sixtwo@example.com")))
+print("ok: IPv6 counts by its /64")
+
+for i, visitor in enumerate([[], ["198.51.100.6", "198.51.100.7"], "nonsense"]):
+    check(f"{visitor} works", worked(sign_up(visitor, f"unclear{i}@example.com")))
+for visitor in ([], ["198.51.100.8", "198.51.100.9"], "198.51.100.8, 198.51.100.9", "something else"):
+    check(f"{visitor} counts with the others", FROM_NETWORK in sign_up(visitor, "unclear@example.com").page)
+print("ok: visitors without one usable address count together")
+
+# A realm that requires HTTPS refuses everyone who doesn't come through the proxy
+admin("PUT", "", {"sslRequired": "none"})
+for i in range(PER_HOUR):
+    check("without the proxy it works", worked(sign_up(f"198.51.100.{60 + i}", f"direct{i}@example.com", base=DIRECT)))
+check("without the proxy, its header was believed",
+      FROM_NETWORK in sign_up("198.51.100.69", "direct@example.com", base=DIRECT).page)
+admin("PUT", "", {"sslRequired": "all"})
+print("ok: only the proxy can say who the visitor is")
+
+made = 5 * PER_HOUR + 1
+for i in range(PER_DAY - made):
+    check("the day has room", worked(sign_up(f"198.51.100.{10 + i}", f"day{i}@example.com")))
+check("the day is full", TODAY in sign_up("198.51.100.99", "late@example.com").page)
+check("nobody was created after that", users() == users_before + PER_DAY)
+check("one email for each account", emails() == emails_before + PER_DAY)
+print(f"ok: {PER_DAY} sign-ups a day from everywhere")
+
+# "nobody" has no account, and gets the same answers
+for visitor, email in [("198.51.100.3", "taken@example.com"), ("198.51.100.4", "nobody@example.com")]:
+    for _ in range(PER_HOUR):
+        check(f"a link for {email}", LINK_SENT in ask_for_link(visitor, email).page)
+    browser = ask_for_link(visitor, email)
+    check(f"no more links for {email}", browser.is_on("login-reset-password") and LINKS in browser.page)
+    check("the form keeps the email", f'"attemptedUsername": "{email}"' in browser.page)
+check("one email, as two in a row wait for each other", emails() == emails_before + PER_DAY + 1)
+print(f"ok: {PER_HOUR} password links an hour, with the same answer when there is no account")
+
+password = secrets.token_urlsafe(24)
+person = "leaving@example.com"
+account = {"username": person, "email": person, "emailVerified": True, "enabled": True, "firstName": "Esi",
+           "credentials": [{"type": "password", "value": password}]}
+admin("POST", "users", account)
+first_id = admin("GET", f"users?email={person}")[0]["id"]
+browser = Browser("198.51.100.5").open()
+browser.send_form(username=person, password=password)
+code = urllib.parse.parse_qs(urllib.parse.urlsplit(browser.left_to).query)["code"][0]
+status, tokens = token(grant_type="authorization_code", code=code, code_verifier=VERIFIER, redirect_uri=f"{APP}/")
+check("signing in works", status == 200)
+for keeps in (True, False):
+    # Within the same second, Keycloak counts someone as having just signed in
+    time.sleep(2)
+    browser.open(kc_action="delete_account")
+    check("someone who is signed in has to give the password again", browser.is_on("login"))
+    browser.send_form(username=person, password=password)
+    check("then the page for deleting the sign-in shows", browser.is_on("delete-account-confirm"))
+    browser.left_to = ""
+    browser.send_form(**({"cancel-aia": "true"} if keeps else {}))
+    if keeps:
+        check("keeping it leads back to the app", "kc_action_status=cancelled" in browser.left_to)
+        check("keeping it keeps it", admin("GET", f"users/{first_id}"))
+check("it says that the sign-in is deleted", browser.is_on("info") and "Your sign-in is deleted" in browser.page)
+check("and leads back to the app", f'"baseUrl": "{APP}/"' in browser.page.replace("\\/", "/"))
+check("nobody has that email any more", admin("GET", f"users?email={person}") == [])
+status, answer = token(grant_type="refresh_token", refresh_token=tokens["refresh_token"])
+check("an old token is refused", (status, answer["error"]) == (400, "invalid_grant"))
+admin("POST", "users", account)
+check("the email is free, for someone new", admin("GET", f"users?email={person}")[0]["id"] != first_id)
+print("ok: a sign-in is deleted only after its password, its email is free, and its tokens are refused")

@@ -57,6 +57,7 @@ export function Register({ kcContext }: { kcContext: RegisterContext }) {
           We’ll send you a link to confirm your email. Then you choose a
           password.
         </p>
+        <Terms webApp={kcContext.client.baseUrl} />
         <button type="submit" className="button is-main">
           Create account
         </button>
@@ -65,5 +66,23 @@ export function Register({ kcContext }: { kcContext: RegisterContext }) {
         Already have an account? <a href={url.loginUrl}>Sign in</a>
       </p>
     </Page>
+  )
+}
+
+/** In a new tab, so that nothing typed here is lost. */
+function Terms({ webApp }: { webApp?: string }) {
+  const link = (path: string, text: string) =>
+    webApp ? (
+      <a href={new URL(path, webApp).href} target="_blank" rel="noreferrer">
+        {text}
+      </a>
+    ) : (
+      text
+    )
+  return (
+    <p className="help">
+      By creating an account, you agree to the {link('/terms', 'terms')}. The{' '}
+      {link('/privacy', 'privacy policy')} says what we do with your data.
+    </p>
   )
 }

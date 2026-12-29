@@ -66,5 +66,12 @@ swap_size_mb = 512
   KC_PROXY_HEADERS = "xforwarded"
   KC_PROXY_TRUSTED_ADDRESSES = "172.16.0.0/12"
 
+  # The most accounts created from one network in an hour and by everyone in a day, and the most password links asked
+  # for from one network in an hour; 0 means no limit. The header is the one in which Fly's proxy names the visitor.
+  SIGN_UPS_PER_HOUR = "20"
+  SIGN_UPS_PER_DAY = "50"
+  PASSWORD_LINKS_PER_HOUR = "20"
+  VISITOR_ADDRESS_HEADER = "Fly-Client-IP"
+
   # Under half of the memory for the heap: classes, threads and password hashing need the rest
   JAVA_OPTS_KC_HEAP = "-XX:InitialRAMPercentage=25 -XX:MaxRAMPercentage=45"

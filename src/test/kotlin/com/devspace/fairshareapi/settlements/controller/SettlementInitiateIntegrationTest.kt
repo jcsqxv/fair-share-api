@@ -8,7 +8,6 @@ import com.devspace.fairshareapi.groups.domain.GroupMember
 import com.devspace.fairshareapi.groups.domain.MemberRole
 import com.devspace.fairshareapi.groups.domain.MemberStatus
 import com.devspace.fairshareapi.notifications.shown
-import com.devspace.fairshareapi.settlements.repository.SettlementRepository
 import com.devspace.fairshareapi.shared.storage.S3ApiTestBase
 import com.jayway.jsonpath.JsonPath
 import org.assertj.core.api.Assertions.assertThat
@@ -23,7 +22,6 @@ import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.http.MediaType
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.mock.web.MockMultipartFile
-import org.springframework.test.context.bean.override.mockito.MockitoSpyBean
 import org.springframework.test.web.servlet.ResultActionsDsl
 import org.springframework.test.web.servlet.multipart
 import org.springframework.test.web.servlet.post
@@ -42,9 +40,6 @@ class SettlementInitiateIntegrationTest : S3ApiTestBase() {
 
     @Autowired
     private lateinit var balanceService: BalanceService
-
-    @MockitoSpyBean
-    private lateinit var settlementRepositorySpy: SettlementRepository
 
     // A USD group: Ama is the admin; Kofi, Yaw and Esi are members
     private lateinit var ama: TestUser

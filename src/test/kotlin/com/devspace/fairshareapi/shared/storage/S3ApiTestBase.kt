@@ -1,12 +1,16 @@
 package com.devspace.fairshareapi.shared.storage
 
+import com.devspace.fairshareapi.expenses.repository.ExpensePhotoRepository
+import com.devspace.fairshareapi.settlements.repository.SettlementRepository
 import com.devspace.fairshareapi.shared.security.ApiSecurityTestBase
+import com.devspace.fairshareapi.users.repository.UserRepository
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.beans.factory.annotation.Value
 import org.springframework.test.context.DynamicPropertyRegistry
 import org.springframework.test.context.DynamicPropertySource
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean
 import org.testcontainers.localstack.LocalStackContainer
 import org.testcontainers.utility.DockerImageName
 import software.amazon.awssdk.services.s3.S3Client
@@ -40,6 +44,16 @@ abstract class S3ApiTestBase : ApiSecurityTestBase() {
 
     @Autowired
     protected lateinit var s3Client: S3Client
+
+    // Spies for the tests of a failed save: here, so that every subclass shares one context
+    @MockitoSpyBean
+    protected lateinit var expensePhotoRepositorySpy: ExpensePhotoRepository
+
+    @MockitoSpyBean
+    protected lateinit var settlementRepositorySpy: SettlementRepository
+
+    @MockitoSpyBean
+    protected lateinit var userRepositorySpy: UserRepository
 
     @Value($$"${aws.s3.bucket}")
     protected lateinit var bucket: String

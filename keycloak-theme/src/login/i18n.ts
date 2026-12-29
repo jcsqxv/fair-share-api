@@ -21,6 +21,13 @@ const { useI18n, ofTypeI18n } = i18nBuilder
       'error-user-attribute-required': 'Fill this in.',
       emailExistsMessage:
         'There’s already an account with this email. Sign in instead.',
+      // These three come from sign-up-limit
+      tooManySignUpsFromNetwork:
+        'Too many accounts were created from your network. Try again in an hour.',
+      tooManySignUpsToday:
+        'We can’t take new accounts right now. Try again tomorrow.',
+      tooManyPasswordLinks:
+        'Too many links were asked for from your network. Try again in an hour.',
 
       updatePasswordMessage: 'Choose a password to finish your account.',
       resetPasswordMessage: 'Choose a new password.',
@@ -69,6 +76,10 @@ const { useI18n, ofTypeI18n } = i18nBuilder
       // Mostly seen when someone finished on another device
       cookieNotFoundMessage:
         'This page is no longer in use. Sign in again. If that doesn’t help, allow cookies for this site.',
+
+      userDeletedSuccessfully: 'Your sign-in is deleted',
+      errorDeletingAccount: 'We couldn’t delete your sign-in. Try again.',
+      deletingAccountForbidden: 'Your sign-in can’t be deleted here.',
 
       accountUpdatedTitle: 'You’re all set',
       accountUpdatedMessage: 'Your account is ready. You can sign in now.',

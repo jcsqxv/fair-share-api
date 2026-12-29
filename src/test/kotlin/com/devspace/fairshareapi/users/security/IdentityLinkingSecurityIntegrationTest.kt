@@ -8,7 +8,6 @@ import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import org.mockito.kotlin.whenever
 import org.springframework.beans.factory.annotation.Autowired
-import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc
 import org.springframework.security.oauth2.jwt.Jwt
 import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.get
@@ -19,7 +18,6 @@ import java.util.UUID
  * Runs bearer tokens through the real security filter chain to check that an
  * unverified email can neither take over an existing account nor claim a new one.
  */
-@AutoConfigureMockMvc
 class IdentityLinkingSecurityIntegrationTest : BaseIntegrationTest() {
     @Autowired
     lateinit var mockMvc: MockMvc
