@@ -4,6 +4,7 @@ import com.devspace.fairshareapi.expenses.repository.ExpensePhotoRepository
 import com.devspace.fairshareapi.settlements.repository.SettlementRepository
 import com.devspace.fairshareapi.shared.security.ApiSecurityTestBase
 import com.devspace.fairshareapi.users.repository.UserRepository
+import com.devspace.fairshareapi.users.service.FakeKeycloak
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.springframework.beans.factory.annotation.Autowired
@@ -21,6 +22,9 @@ abstract class S3ApiTestBase : ApiSecurityTestBase() {
         private val localStack: LocalStackContainer =
             LocalStackContainer(DockerImageName.parse("localstack/localstack:3")).withServices("s3")
 
+        /** For deleting an account, here so that every subclass shares one context. */
+        val keycloak = FakeKeycloak()
+
         init {
             localStack.start()
         }
@@ -33,6 +37,7 @@ abstract class S3ApiTestBase : ApiSecurityTestBase() {
             registry.add("aws.s3.region") { localStack.region }
             registry.add("aws.s3.access-key") { localStack.accessKey }
             registry.add("aws.s3.secret-key") { localStack.secretKey }
+            registry.add("app.account-deletion.sign-in-url") { keycloak.url }
         }
 
         // Uploads are parsed to strip metadata, so samples must be real images

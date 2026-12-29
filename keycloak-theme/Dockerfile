@@ -1,6 +1,7 @@
 # syntax=docker/dockerfile:1
 
-# Keycloak with FairShare's sign-in pages and its limit on sign-ups: both are built here, so nobody needs Node or Maven.
+# Keycloak with FairShare's sign-in pages and its own additions, which limit sign-ups and delete a sign-in together with
+# its account: all are built here, so nobody needs Node or Maven.
 # `docker build --target jar --output keycloak-theme/dist_keycloak keycloak-theme` saves only the theme's JAR and the
 # list of common passwords, for another Keycloak.
 
@@ -31,13 +32,15 @@ RUN cat common-passwords/own.txt common-passwords/public.txt > dist_keycloak/com
 FROM scratch AS jar
 COPY --from=build /theme/dist_keycloak/fairshare-theme.jar /theme/dist_keycloak/common-passwords.txt /
 
-# Compiled with the libraries of the Keycloak it runs in, so a newer one that it doesn't fit fails here
+# Compiled with the libraries of the Keycloak it runs in, so a newer one that it doesn't fit fails here. Keycloak looks
+# for addresses, such as the one that deletes a sign-in, only in a JAR with a beans.xml.
 FROM java AS sign-up-limit
 WORKDIR /sign-up-limit
 COPY --from=original /opt/keycloak/lib/lib /keycloak
 COPY sign-up-limit .
 RUN mkdir -p classes/META-INF/services tests \
     && cp services/* classes/META-INF/services/ \
+    && touch classes/META-INF/beans.xml \
     && find src -name '*.java' -exec javac --release 21 -proc:none -cp '/keycloak/main/*:/keycloak/boot/*' -d classes {} + \
     && find test -name '*.java' -exec javac --release 21 -proc:none -cp 'classes:/keycloak/main/*:/keycloak/boot/*' -d tests {} + \
     && java -cp 'tests:classes:/keycloak/main/*:/keycloak/boot/*' com.devspace.fairshare.keycloak.LimitTest \

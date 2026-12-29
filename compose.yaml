@@ -81,6 +81,8 @@ services:
       KEYCLOAK_ISSUER_URI: http://localhost:8080/realms/fairshare-dev
       # The issuer above is checked in tokens; keys are fetched inside the network
       SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_JWKSETURI: http://keycloak:8080/realms/fairshare-dev/protocol/openid-connect/certs
+      # Deletes a sign-in together with its account, also inside the network
+      KEYCLOAK_SIGN_IN_URL: http://keycloak:8080/realms/fairshare-dev/fairshare-sign-in
       S3_BUCKET: fair-share-dev
       S3_REGION: us-east-1
       S3_ACCESS_KEY: test

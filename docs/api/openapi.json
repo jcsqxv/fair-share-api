@@ -1,6 +1,16 @@
 {
   "components" : {
     "schemas" : {
+      "AccountDeletionDTO" : {
+        "properties" : {
+          "signInDeleted" : {
+            "description" : "Whether the email, password and sessions the person signs in with are deleted too. False when Keycloak couldn't be reached or refused: the account is deleted, and the person can delete their sign-in on Keycloak's page.",
+            "type" : "boolean"
+          }
+        },
+        "required" : [ "signInDeleted" ],
+        "type" : "object"
+      },
       "AuditLogDTO" : {
         "properties" : {
           "action" : {
@@ -971,6 +981,9 @@
           "approvalRequired" : {
             "type" : "boolean"
           },
+          "groupFull" : {
+            "type" : "boolean"
+          },
           "groupId" : {
             "format" : "uuid",
             "type" : [ "string", "null" ]
@@ -983,7 +996,7 @@
             "type" : "integer"
           }
         },
-        "required" : [ "approvalRequired", "groupName", "memberCount" ],
+        "required" : [ "approvalRequired", "groupFull", "groupName", "memberCount" ],
         "type" : "object"
       },
       "JoinGroupRequest" : {
@@ -2040,10 +2053,18 @@
   "paths" : {
     "/api/v1/account" : {
       "delete" : {
+        "description" : "Deletes the account at once, and then what the person signs in with. Needs an access token of someone who has just signed in, by default at most 5 minutes ago by its `auth_time`, which a refreshed token keeps. Otherwise `403 FRESH_SIGN_IN_REQUIRED`, and `400 ACCOUNT_DELETION_BLOCKED` while a group isn't settled, with the groups in `details`. After either, nothing is deleted.",
         "operationId" : "deleteAccount",
         "responses" : {
-          "204" : {
-            "description" : "No Content"
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AccountDeletionDTO"
+                }
+              }
+            },
+            "description" : "OK"
           },
           "400" : {
             "content" : {
@@ -3400,6 +3421,7 @@
         "tags" : [ "group-controller" ]
       },
       "post" : {
+        "description" : "`409 GROUP_LIMIT_REACHED` when the caller is already in as many groups as a person can be.",
         "operationId" : "createGroup",
         "requestBody" : {
           "content" : {
@@ -3488,6 +3510,7 @@
     },
     "/api/v1/groups/join" : {
       "post" : {
+        "description" : "`409 GROUP_FULL` when the group has no room, and `409 GROUP_LIMIT_REACHED` when the caller is already in as many groups as a person can be. Both also for asking to join; a request that already waits is answered as before.",
         "operationId" : "joinGroup",
         "requestBody" : {
           "content" : {
@@ -6357,6 +6380,7 @@
     },
     "/api/v1/groups/{groupId}/join-requests/{requestId}/approve" : {
       "post" : {
+        "description" : "`409 APPROVAL_GROUP_FULL` when the group has no room, and `409 MEMBER_GROUP_LIMIT_REACHED` when the person is already in as many groups as a person can be. The request then stays as it is.",
         "operationId" : "approve",
         "parameters" : [ {
           "in" : "path",

@@ -47,6 +47,16 @@ data class UserDetailDTO(
     )
 }
 
+/** The account is deleted; this says whether the sign-in is as well. */
+data class AccountDeletionDTO(
+    @field:Schema(
+        description =
+            "Whether the email, password and sessions the person signs in with are deleted too. False when Keycloak couldn't " +
+                "be reached or refused: the account is deleted, and the person can delete their sign-in on Keycloak's page.",
+    )
+    val signInDeleted: Boolean,
+)
+
 /** A group where the caller shows their phone number. */
 data class PhoneNumberGroupDTO(
     val id: UUID,

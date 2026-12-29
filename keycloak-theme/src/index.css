@@ -35,7 +35,10 @@
   /* Normal text: a little smaller on a phone. */
   --text-md: 1.0625rem;
   /* The widest the content of a page gets, the same as in the web app. */
-  --page-width: 90rem;
+  --page-width: 110rem;
+  /* The room at the sides of what is in the bar and of the text below it, so
+     that the logo and the text start at the same line. */
+  --page-room: clamp(var(--spacing) * 5, 4vw, var(--spacing) * 10);
 }
 /* On a very large screen everything grows together. A percentage, so that the
    text size chosen in the browser still counts. */
@@ -90,11 +93,7 @@ p {
   height: calc(var(--spacing) * 16);
   /* The line runs across the window, what is in the bar lines up with the
      page under it. */
-  padding: 0
-    calc(
-      max(0px, (100% - var(--page-width)) / 2) +
-        clamp(var(--spacing) * 5, 4vw, var(--spacing) * 10)
-    );
+  padding: 0 calc(max(0px, (100% - var(--page-width)) / 2) + var(--page-room));
   border-bottom: 1px solid var(--line);
 }
 .logo {
@@ -121,8 +120,7 @@ p {
   width: 100%;
   min-width: 0;
   max-width: 40rem;
-  padding: calc(var(--spacing) * 7.5) calc(var(--spacing) * 5)
-    calc(var(--spacing) * 9);
+  padding: calc(var(--spacing) * 7.5) var(--page-room) calc(var(--spacing) * 9);
 }
 .blocks {
   display: grid;
@@ -166,8 +164,9 @@ p {
   }
   .page-form {
     align-self: center;
-    padding: calc(var(--spacing) * 10)
-      clamp(var(--spacing) * 5, 6vw, var(--spacing) * 22.5);
+    /* The fields don't get wider than they are easy to read across. */
+    max-width: calc(28.75rem + var(--page-room) * 2);
+    padding-block: calc(var(--spacing) * 10);
   }
   .blocks {
     order: 0;

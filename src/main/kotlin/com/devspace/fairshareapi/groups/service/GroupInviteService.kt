@@ -22,12 +22,10 @@ import com.devspace.fairshareapi.groups.dto.toDetailDTO
 import com.devspace.fairshareapi.groups.repository.GroupInviteRepository
 import com.devspace.fairshareapi.groups.repository.GroupJoinRequestRepository
 import com.devspace.fairshareapi.groups.repository.GroupMemberRepository
-import com.devspace.fairshareapi.groups.repository.GroupRepository
 import com.devspace.fairshareapi.notifications.domain.NotificationType
 import com.devspace.fairshareapi.notifications.domain.ResourceType
 import com.devspace.fairshareapi.notifications.service.NotificationService
 import com.devspace.fairshareapi.notifications.service.NotificationTexts
-import com.devspace.fairshareapi.shared.exception.GroupNotFoundException
 import com.devspace.fairshareapi.shared.exception.InvalidInviteException
 import com.devspace.fairshareapi.shared.exception.InviteNotFoundException
 import com.devspace.fairshareapi.shared.exception.MemberAlreadyExistsException
@@ -49,7 +47,6 @@ import java.util.UUID
 class GroupInviteService(
     private val groupInviteRepository: GroupInviteRepository,
     private val groupMemberRepository: GroupMemberRepository,
-    private val groupRepository: GroupRepository,
     private val auditLogService: AuditLogService,
     private val userService: UserService,
     private val imageUrls: ImageUrls,
@@ -57,6 +54,7 @@ class GroupInviteService(
     private val joinRequestRepository: GroupJoinRequestRepository,
     private val groupService: GroupService,
     private val expenseHoldService: ExpenseHoldService,
+    private val groupLimits: GroupLimits,
     @Value($$"${app.frontend.url:http://localhost:3000}") private val frontendUrl: String,
 ) {
     private val secureRandom = SecureRandom()
@@ -145,6 +143,7 @@ class GroupInviteService(
             groupName = group.name,
             memberCount = groupMemberRepository.countByGroupIdAndStatus(group.id, MemberStatus.ACTIVE),
             approvalRequired = needsApproval(group, membership),
+            groupFull = groupLimits.isFull(group.id),
             groupId = group.id.takeIf { membership?.status == MemberStatus.ACTIVE },
         )
     }
@@ -155,7 +154,9 @@ class GroupInviteService(
      */
     @Transactional
     fun join(code: String): JoinResult {
-        val user = userService.getAuthenticatedUser()
+        // The person first, then the group, before anything of either is read (see GroupLimits)
+        val user = userService.internalLockAuthenticatedUser()
+        groupInviteRepository.findGroupIdByCode(code)?.let { groupService.internalLockGroup(it) }
         val invite = requireUsableInvite(code)
 
         val existingActiveMembers =
@@ -173,6 +174,7 @@ class GroupInviteService(
             return JoinResult.Requested(requestToJoin(invite, user, existingActiveMembers))
         }
 
+        groupLimits.requireMayJoin(invite.group.id, user.id)
         val member = internalAdmit(invite.group, user, formerMember, existingActiveMembers)
         invite.useCount++
         groupInviteRepository.save(invite)
@@ -184,6 +186,7 @@ class GroupInviteService(
      * Makes [user] an active member, as an ordinary member, telling the members already there in the
      * app. Someone who left or was removed keeps their row, and (group_id, user_id) is unique, so it is
      * reused. Also used when an admin approves a join request: [approvedBy] isn't told of what they did.
+     * The caller holds the group's lock and has checked the limits.
      */
     internal fun internalAdmit(
         group: Group,
@@ -201,8 +204,6 @@ class GroupInviteService(
                     status = MemberStatus.ACTIVE,
                 )
         if (formerMember != null) {
-            // Nobody else may change the group's expenses meanwhile; joining takes no lock otherwise
-            groupService.internalLockGroup(group.id)
             groupMemberRepository.saveAndFlush(member)
             expenseHoldService.workOutAfterReturn(group.id, user.id)
         } else {
@@ -244,18 +245,20 @@ class GroupInviteService(
 
     /**
      * Asks the group's admins to let [user] in. Using the link again while a request is pending returns
-     * that request and tells nobody again; the group's lock keeps two at once from both being made.
+     * that request and tells nobody again; the group's lock, which the caller holds, keeps two at once from both
+     * being made. A new request is refused where approving it would be, so that none waits for nothing.
      */
     private fun requestToJoin(
         invite: GroupInvite,
         user: User,
         existingActiveMembers: List<GroupMember>,
     ): JoinRequestDTO {
-        val group = groupRepository.findByIdForUpdate(invite.group.id) ?: throw GroupNotFoundException(invite.group.id)
+        val group = invite.group
         joinRequestRepository.findByGroupIdAndUserIdAndStatus(group.id, user.id, JoinRequestStatus.PENDING)?.let {
             return internalToRequestDTO(it, group.name, user)
         }
 
+        groupLimits.requireMayJoin(group.id, user.id)
         val request = joinRequestRepository.save(GroupJoinRequest(groupId = group.id, userId = user.id, inviteId = invite.id))
         invite.useCount++
         groupInviteRepository.save(invite)

@@ -8,6 +8,7 @@ import com.devspace.fairshareapi.groups.dto.JoinGroupRequest
 import com.devspace.fairshareapi.groups.dto.JoinRequestDTO
 import com.devspace.fairshareapi.groups.dto.JoinResult
 import com.devspace.fairshareapi.groups.service.GroupInviteService
+import io.swagger.v3.oas.annotations.Operation
 import io.swagger.v3.oas.annotations.media.Content
 import io.swagger.v3.oas.annotations.media.Schema
 import io.swagger.v3.oas.annotations.responses.ApiResponse
@@ -44,6 +45,11 @@ class GroupInviteController(
     ): GroupInviteEntryDTO = groupInviteService.deactivate(groupId, request.duration!!)
 
     /** 200 with the group when joined at once; 202 with the request when an admin must approve. */
+    @Operation(
+        description =
+            "`409 GROUP_FULL` when the group has no room, and `409 GROUP_LIMIT_REACHED` when the caller is already in as many " +
+                "groups as a person can be. Both also for asking to join; a request that already waits is answered as before.",
+    )
     @PostMapping("/join")
     @ApiResponse(
         responseCode = "200",

@@ -48,6 +48,14 @@ class UserService(
         return userRepository.findByIdWithIdentities(userId) ?: throw UnauthorizedException()
     }
 
+    /**
+     * Holds [userId]'s account like [internalLockAuthenticatedUser] does, for changes made to it by someone else.
+     * A deleted account is passed over: nothing of it is left to change.
+     */
+    internal fun internalLockAccount(userId: UUID) {
+        userSeenRepository.lockAccount(userId)
+    }
+
     fun getAuthenticatedUserId(): UUID = currentUserProvider.getAuthenticatedUserId() ?: throw UnauthorizedException()
 
     @Transactional(readOnly = true)

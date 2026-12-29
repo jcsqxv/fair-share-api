@@ -84,7 +84,7 @@ admin_password="$(openssl rand -hex 16)"
 secrets=(-e SMTP_PASSWORD="$password" -e KC_BOOTSTRAP_ADMIN_USERNAME=setup
   -e KC_BOOTSTRAP_ADMIN_PASSWORD="$admin_password")
 run_app keycloak db "${secrets[@]}" -e SIGN_UPS_PER_HOUR=3 -e SIGN_UPS_PER_DAY=18 -e PASSWORD_LINKS_PER_HOUR=3 \
-  -p 127.0.0.1::8080 -p 127.0.0.1::9000 -p 127.0.0.1::8081
+  -e SIGN_IN_DELETION_MAX_AGE_SECONDS=15 -p 127.0.0.1::8080 -p 127.0.0.1::9000 -p 127.0.0.1::8081
 run_app elsewhere elsewhere "${secrets[@]}"
 wait_for keycloak "$(address keycloak 9000)/health/ready"
 url="$(address keycloak 8080)"
