@@ -13,6 +13,7 @@ import com.devspace.fairshareapi.shared.exception.BusinessRuleException
 import com.devspace.fairshareapi.shared.exception.GlobalExceptionHandler
 import com.devspace.fairshareapi.shared.exception.GroupNotFoundException
 import com.devspace.fairshareapi.users.dto.UserSummaryDTO
+import com.devspace.fairshareapi.users.security.KnownTokens
 import com.devspace.fairshareapi.users.service.IdentitySyncService
 import org.junit.jupiter.api.Test
 import org.mockito.kotlin.any
@@ -39,7 +40,7 @@ import java.util.UUID
 
 @WebMvcTest(controllers = [GroupController::class])
 @AutoConfigureMockMvc(addFilters = false)
-@Import(GlobalExceptionHandler::class, GroupControllerTest.TestSecurityConfig::class)
+@Import(GlobalExceptionHandler::class, KnownTokens::class, GroupControllerTest.TestSecurityConfig::class)
 class GroupControllerTest {
     @Autowired
     lateinit var mockMvc: MockMvc

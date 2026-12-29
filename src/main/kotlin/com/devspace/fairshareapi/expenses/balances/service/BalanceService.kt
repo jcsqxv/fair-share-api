@@ -142,34 +142,62 @@ class BalanceService(
      * between two people are netted into one debt; pairs that net to zero are left out.
      */
     @Transactional(readOnly = true)
-    fun deriveRawBilateralBalances(groupId: UUID): List<PairBalance> {
+    fun deriveRawBilateralBalances(groupId: UUID): List<PairBalance> = debts(readNets(groupId), readSettlements(groupId))
+
+    /**
+     * Balances and debts together, both from the same rows. REPEATABLE READ makes the two queries see the same
+     * snapshot, so a payment confirmed between them can't count in one and not the other.
+     */
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
+    fun deriveGroupBalances(groupId: UUID): GroupBalances {
+        val nets = readNets(groupId)
+        val settlements = readSettlements(groupId)
+        return GroupBalances(balances(nets, settlements), debts(nets, settlements))
+    }
+
+    /** The same people and amounts as [deriveBalances], also those at zero. */
+    private fun balances(
+        nets: Collection<Map<UUID, Long>>,
+        settlements: List<ConfirmedPayments>,
+    ): Map<UUID, Long> {
+        val balances = mutableMapOf<UUID, Long>()
+        nets.forEach { expense -> expense.forEach { (userId, net) -> balances.merge(userId, net, Math::addExact) } }
+        settlements.forEach {
+            balances.merge(it.payerId, it.amount, Math::addExact)
+            balances.merge(it.recipientId, -it.amount, Math::addExact)
+        }
+        return balances
+    }
+
+    private fun debts(
+        nets: Collection<Map<UUID, Long>>,
+        settlements: List<ConfirmedPayments>,
+    ): List<PairBalance> {
+        val fromExpenses = nets.flatMap { DebtAllocation.allocate(it) }
+        // A settlement from A to B cancels debt A owes B, which is the same as B owing A that amount
+        val fromSettlements = settlements.map { PairBalance(debtorId = it.recipientId, creditorId = it.payerId, amount = it.amount) }
+        return BalanceNetting.net(fromExpenses + fromSettlements)
+    }
+
+    /** For each expense, what everyone on it paid minus their share. */
+    private fun readNets(groupId: UUID): Collection<Map<UUID, Long>> {
         val netsByExpense = mutableMapOf<UUID, MutableMap<UUID, Long>>()
         jdbcTemplate.query(EXPENSE_NETS_SQL, mapOf("groupId" to groupId)) { rs ->
             netsByExpense
                 .getOrPut(rs.getObject("expense_id", UUID::class.java)) { mutableMapOf() }
                 .merge(rs.getObject("user_id", UUID::class.java), rs.getLong("net"), Math::addExact)
         }
-        val fromExpenses = netsByExpense.values.flatMap { DebtAllocation.allocate(it) }
-
-        // A settlement from A to B cancels debt A owes B, which is the same as B owing A that amount
-        val fromSettlements =
-            jdbcTemplate.query(SETTLEMENTS_SQL, mapOf("groupId" to groupId)) { rs, _ ->
-                PairBalance(
-                    debtorId = rs.getObject("recipient_id", UUID::class.java),
-                    creditorId = rs.getObject("payer_id", UUID::class.java),
-                    amount = rs.getLong("amount"),
-                )
-            }
-
-        return BalanceNetting.net(fromExpenses + fromSettlements)
+        return netsByExpense.values
     }
 
-    /**
-     * Balances and debts together. REPEATABLE READ makes both queries see the same snapshot, so an
-     * expense saved between them can't make the two disagree.
-     */
-    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
-    fun deriveGroupBalances(groupId: UUID): GroupBalances = GroupBalances(deriveBalances(groupId), deriveRawBilateralBalances(groupId))
+    private fun readSettlements(groupId: UUID): List<ConfirmedPayments> =
+        jdbcTemplate.query(SETTLEMENTS_SQL, mapOf("groupId" to groupId)) { rs, _ ->
+            ConfirmedPayments(
+                payerId = rs.getObject("payer_id", UUID::class.java),
+                recipientId = rs.getObject("recipient_id", UUID::class.java),
+                amount = rs.getLong("amount"),
+            )
+        }
 
     /** What the balances leave out: the group's expenses with something on hold, latest first. */
     @Transactional(readOnly = true)
@@ -188,6 +216,13 @@ class BalanceService(
                 objectors = (rs.getArray("objectors").array as Array<*>).map { it as UUID },
             )
         }
+
+    /** All that one person has paid another in confirmed settlements. */
+    private data class ConfirmedPayments(
+        val payerId: UUID,
+        val recipientId: UUID,
+        val amount: Long,
+    )
 
     private companion object {
         val ON_HOLD_SQL =

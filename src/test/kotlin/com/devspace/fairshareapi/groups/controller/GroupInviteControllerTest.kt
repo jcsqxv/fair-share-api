@@ -11,6 +11,7 @@ import com.devspace.fairshareapi.shared.exception.GlobalExceptionHandler
 import com.devspace.fairshareapi.shared.exception.InviteNotFoundException
 import com.devspace.fairshareapi.shared.exception.UnauthorizedException
 import com.devspace.fairshareapi.users.dto.UserSummaryDTO
+import com.devspace.fairshareapi.users.security.KnownTokens
 import com.devspace.fairshareapi.users.service.IdentitySyncService
 import org.junit.jupiter.api.Test
 import org.mockito.kotlin.whenever
@@ -33,7 +34,7 @@ import java.util.UUID
 
 @WebMvcTest(controllers = [GroupInviteController::class])
 @AutoConfigureMockMvc(addFilters = false)
-@Import(GlobalExceptionHandler::class, GroupInviteControllerTest.TestSecurityConfig::class)
+@Import(GlobalExceptionHandler::class, KnownTokens::class, GroupInviteControllerTest.TestSecurityConfig::class)
 class GroupInviteControllerTest {
     @Autowired
     lateinit var mockMvc: MockMvc

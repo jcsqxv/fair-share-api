@@ -26,6 +26,7 @@ import com.devspace.fairshareapi.groups.repository.GroupListRow
 import com.devspace.fairshareapi.groups.repository.GroupMemberRepository
 import com.devspace.fairshareapi.groups.repository.GroupRepository
 import com.devspace.fairshareapi.groups.repository.GroupSearch
+import com.devspace.fairshareapi.groups.repository.GroupStanding
 import com.devspace.fairshareapi.notifications.domain.NotificationType
 import com.devspace.fairshareapi.notifications.domain.ResourceType
 import com.devspace.fairshareapi.notifications.service.NotificationService
@@ -513,6 +514,12 @@ class GroupService(
     /** Only the status, so no group entity is loaded before [internalLockGroup]; call after the access check. */
     internal fun internalIsArchived(groupId: UUID): Boolean =
         (groupRepository.findStatusById(groupId) ?: throw GroupNotFoundException(groupId)) == GroupStatus.ARCHIVED
+
+    /** Where the person stands in the group, in one query, for reading only; null unless they are an active member. */
+    internal fun internalGetStanding(
+        groupId: UUID,
+        userId: UUID,
+    ): GroupStanding? = groupRepository.findStanding(groupId, userId)
 
     /** Active now or in the past (left or removed); invitations that were never accepted don't count. */
     internal fun internalHasBeenMember(

@@ -9,6 +9,7 @@ import com.devspace.fairshareapi.shared.exception.BusinessRuleException
 import com.devspace.fairshareapi.shared.exception.GlobalExceptionHandler
 import com.devspace.fairshareapi.shared.idempotency.IdempotentResult
 import com.devspace.fairshareapi.users.dto.UserSummaryDTO
+import com.devspace.fairshareapi.users.security.KnownTokens
 import com.devspace.fairshareapi.users.service.IdentitySyncService
 import org.junit.jupiter.api.Test
 import org.mockito.kotlin.any
@@ -41,7 +42,7 @@ import java.util.UUID
 
 @WebMvcTest(controllers = [ExpenseController::class])
 @AutoConfigureMockMvc(addFilters = false)
-@Import(GlobalExceptionHandler::class, ExpenseControllerTest.TestSecurityConfig::class)
+@Import(GlobalExceptionHandler::class, KnownTokens::class, ExpenseControllerTest.TestSecurityConfig::class)
 class ExpenseControllerTest {
     @Autowired
     lateinit var mockMvc: MockMvc

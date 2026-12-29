@@ -317,8 +317,8 @@ class ToDoIntegrationTest : ApiSecurityTestBase() {
 
         assertThat(toDo(kofi)).hasSize(4)
         assertThat(queries(kofi)).isEqualTo(withOne)
-        // The two lists and the balances, besides finding out who is asking
-        assertThat(withOne).isGreaterThan(3)
+        // The two lists and the balances; who is asking is remembered from the requests before
+        assertThat(withOne).isEqualTo(3)
     }
 
     private fun disputeInNewGroup() {

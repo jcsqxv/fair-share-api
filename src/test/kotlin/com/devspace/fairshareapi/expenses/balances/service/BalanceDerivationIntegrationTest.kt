@@ -1,6 +1,9 @@
 package com.devspace.fairshareapi.expenses.balances.service
 
 import com.devspace.fairshareapi.groups.domain.Group
+import com.devspace.fairshareapi.groups.domain.GroupMember
+import com.devspace.fairshareapi.groups.domain.MemberRole
+import com.devspace.fairshareapi.groups.domain.MemberStatus
 import com.devspace.fairshareapi.shared.security.ApiSecurityTestBase
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.AfterEach
@@ -207,6 +210,35 @@ class BalanceDerivationIntegrationTest : ApiSecurityTestBase() {
     }
 
     @Test
+    fun `balances read together with the debts are the same as on their own, whatever is in the group`() {
+        val esi = createUser("Esi")
+        groupMemberRepository.save(GroupMember(group = group, user = esi.user, role = MemberRole.MEMBER, status = MemberStatus.ACTIVE))
+        addExpense(payer = null, ama to 334, kofi to 333, yaw to 333, payers = listOf(kofi to 700, yaw to 300))
+        addExpense(payer = null, ama to 101, kofi to 100, esi to 99, payers = listOf(ama to 150, esi to 150))
+        val disputed = addExpense(payer = null, ama to 400, kofi to 300, yaw to 200, payers = listOf(ama to 600, yaw to 300))
+        hold(disputed, shares = listOf(kofi to 300), payers = listOf(ama to 200, yaw to 100))
+        addExpense(payer = ama, kofi to 5000, yaw to 5000, deleted = true)
+        addExpense(payer = yaw, yaw to 200, kofi to 200, deletedShare = ama to 400)
+        addSettlement(from = ama, to = kofi, amount = 120, status = "CONFIRMED")
+        addSettlement(from = ama, to = kofi, amount = 30, status = "CONFIRMED")
+        listOf("PENDING", "DISPUTED").forEach { addSettlement(from = kofi, to = yaw, amount = 70, status = it) }
+        // Esi is owed 51, is paid back, and leaves
+        addSettlement(from = kofi, to = esi, amount = 51, status = "CONFIRMED")
+        jdbcTemplate.update(
+            "UPDATE group_members SET status = 'LEFT', left_at = joined_at WHERE group_id = ? AND user_id = ?",
+            group.id,
+            esi.id,
+        )
+
+        val together = balanceService.deriveGroupBalances(group.id)
+
+        assertThat(together.balances).isEqualTo(balanceService.deriveBalances(group.id))
+        assertThat(together.debts).isEqualTo(balanceService.deriveRawBilateralBalances(group.id))
+        assertThat(together.balances)
+            .isEqualTo(mapOf(ama.id to -135L, kofi.id to -32L, yaw.id to 167L, esi.id to 0L))
+    }
+
+    @Test
     fun `when several people pay, those who paid less than their share owe those who paid more`() {
         // Dinner of 900: Ama paid 600 and Kofi 300; shares are Ama 100, Kofi 200, Yaw 600
         addExpense(payer = null, ama to 100, kofi to 200, yaw to 600, payers = listOf(ama to 600, kofi to 300))
@@ -309,10 +341,10 @@ class BalanceDerivationIntegrationTest : ApiSecurityTestBase() {
         originalCurrency: String = "USD",
         originalAmount: Long? = null,
         inGroup: Group = group,
-    ) {
+    ): UUID {
         val total = shares.sumOf { it.second }
+        val expenseId = UUID.randomUUID()
         transactionTemplate.executeWithoutResult {
-            val expenseId = UUID.randomUUID()
             jdbcTemplate.update(
                 """
                 INSERT INTO expenses (id, group_id, title, amount, split_type, created_by, deleted_at,
@@ -339,6 +371,20 @@ class BalanceDerivationIntegrationTest : ApiSecurityTestBase() {
             // A deleted expense keeps its shares active, as the app does; only the expense is marked deleted
             shares.forEach { (user, amount) -> addShare(expenseId, user, amount, deleted = false) }
             deletedShare?.let { (user, amount) -> addShare(expenseId, user, amount, deleted = true) }
+        }
+        return expenseId
+    }
+
+    /** Puts these parts of an expense on hold, as an objection does: as much of the shares as of what was paid. */
+    private fun hold(
+        expenseId: UUID,
+        shares: List<Pair<TestUser, Long>>,
+        payers: List<Pair<TestUser, Long>>,
+    ) = transactionTemplate.executeWithoutResult {
+        listOf("expense_splits" to shares, "expense_payers" to payers).forEach { (table, parts) ->
+            parts.forEach { (user, amount) ->
+                jdbcTemplate.update("UPDATE $table SET on_hold = ? WHERE expense_id = ? AND user_id = ?", amount, expenseId, user.id)
+            }
         }
     }
 

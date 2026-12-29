@@ -10,6 +10,7 @@ import com.devspace.fairshareapi.shared.storage.ImageUploads
 import com.devspace.fairshareapi.users.domain.DELETED_USER_NAME
 import com.devspace.fairshareapi.users.dto.AccountDeletionDTO
 import com.devspace.fairshareapi.users.repository.UserRepository
+import com.devspace.fairshareapi.users.security.KnownTokens
 import org.springframework.beans.factory.annotation.Value
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate
 import org.springframework.security.oauth2.jwt.Jwt
@@ -29,6 +30,7 @@ class AccountDeletionService(
     private val userRepository: UserRepository,
     private val groupService: GroupService,
     private val deletedIdentities: DeletedIdentities,
+    private val knownTokens: KnownTokens,
     private val imageUploads: ImageUploads,
     private val auditLogService: AuditLogService,
     private val commentService: CommentService,
@@ -66,6 +68,8 @@ class AccountDeletionService(
         // Tokens issued before now are refused; the links go, so the same login can sign up afresh
         user.externalIdentities.forEach { deletedIdentities.record(it.providerName, it.externalSubject, now) }
         user.externalIdentities.clear()
+        // Before the images are deleted, which can take a while
+        knownTokens.forgetAfterCommit(user.id)
 
         imageUploads.deleteAfterCommit(listOfNotNull(user.avatarKey))
         user.apply {

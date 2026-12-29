@@ -9,6 +9,7 @@ import com.devspace.fairshareapi.expenses.balances.dto.ObjectorDTO
 import com.devspace.fairshareapi.expenses.balances.dto.RawBalanceDTO
 import com.devspace.fairshareapi.expenses.balances.dto.SimplifiedPaymentDTO
 import com.devspace.fairshareapi.groups.domain.MemberStatus
+import com.devspace.fairshareapi.groups.repository.GroupStanding
 import com.devspace.fairshareapi.groups.service.GroupService
 import com.devspace.fairshareapi.shared.exception.BusinessRuleException
 import com.devspace.fairshareapi.shared.exception.MemberNotFoundException
@@ -34,8 +35,8 @@ class GroupBalanceService(
     // REPEATABLE READ: the totals, the debts and the payments all come from one snapshot
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     fun getSummary(groupId: UUID): BalanceSummaryDTO {
-        val callerId = requireActiveMember(groupId)
-        val currency = groupService.internalGetGroupCurrency(groupId)
+        val callerId = userService.getAuthenticatedUserId()
+        val currency = requireStanding(groupId, callerId).currency
         val (balances, debts) = balanceService.deriveGroupBalances(groupId)
         val payments = DebtSimplification.simplify(balances)
         val onHold = balanceService.findOnHold(groupId, callerId)
@@ -84,11 +85,11 @@ class GroupBalanceService(
     // REPEATABLE READ: the members and their figures come from one snapshot
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     fun getTotals(groupId: UUID): BalanceTotalsDTO {
-        requireActiveMember(groupId)
+        val currency = requireStanding(groupId, userService.getAuthenticatedUserId()).currency
         val totals = balanceService.deriveTotals(groupId)
         return BalanceTotalsDTO(
             groupId = groupId,
-            currency = groupService.internalGetGroupCurrency(groupId),
+            currency = currency,
             members =
                 groupService.getGroupMembers(groupId).mapNotNull { member ->
                     val figures = totals[member.userId] ?: NOTHING
@@ -116,7 +117,8 @@ class GroupBalanceService(
         groupId: UUID,
         userId: UUID,
     ): BilateralBalanceDTO {
-        val callerId = requireActiveMember(groupId)
+        val callerId = userService.getAuthenticatedUserId()
+        val currency = requireStanding(groupId, callerId).currency
         if (userId == callerId) throw BusinessRuleException("Choose another member to see your balance with them.")
         // Former members still count: their pairwise debts can outlast a zero balance
         if (!groupService.internalHasBeenMember(groupId, userId)) throw MemberNotFoundException(userId)
@@ -129,16 +131,15 @@ class GroupBalanceService(
                     else -> 0L
                 }
             }
-        return BilateralBalanceDTO(callerId, userId, amount, groupService.internalGetGroupCurrency(groupId))
+        return BilateralBalanceDTO(callerId, userId, amount, currency)
     }
 
-    private fun requireActiveMember(groupId: UUID): UUID {
-        val userId = userService.getAuthenticatedUserId()
-        if (!groupService.isActiveMember(groupId, userId)) {
-            throw UnauthorizedException("You do not have access to view this group.")
-        }
-        return userId
-    }
+    private fun requireStanding(
+        groupId: UUID,
+        callerId: UUID,
+    ): GroupStanding =
+        groupService.internalGetStanding(groupId, callerId)
+            ?: throw UnauthorizedException("You do not have access to view this group.")
 
     private fun displayNames(ids: List<UUID>): Map<UUID, String> =
         if (ids.isEmpty()) emptyMap() else userRepository.findAllById(ids.toSet()).associate { it.id to it.displayName }
