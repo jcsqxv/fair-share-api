@@ -26,7 +26,12 @@ repositories {
     mavenCentral()
 }
 
+// Merges the coverage of the two parts of the tests in CI
+val jacocoCli: Configuration by configurations.creating
+
 dependencies {
+    jacocoCli("org.jacoco:org.jacoco.cli:${jacoco.toolVersion}:nodeps") { isTransitive = false }
+
     // --- Spring Boot ---
     implementation("org.springframework.boot:spring-boot-starter")
     implementation("org.springframework.boot:spring-boot-starter-webmvc")
@@ -98,10 +103,19 @@ allOpen {
 
 tasks.withType<Test> {
     useJUnitPlatform()
-    // One fork: each extra fork boots its own Postgres container and Spring
-    // contexts, which costs more than it saves. Within one JVM, Spring reuses
-    // cached contexts across test classes.
-    maxParallelForks = 1
+    // Two JVMs, each with its own Postgres container and Spring contexts: about a quarter faster than one,
+    // and a third isn't faster than two on GitHub's machines
+    maxParallelForks = 2
+    // Most code here runs only a few times, so compiling it quickly gains more than optimizing it
+    jvmArgs("-XX:TieredStopAtLevel=1")
+    // CI runs the parts on two machines. The second is whatever the first isn't, so no test is left out.
+    val firstPart = listOf("**/expenses/**", "**/groups/**", "**/users/**")
+    when (val part = providers.gradleProperty("testPart").orNull) {
+        null -> {}
+        "1" -> include(firstPart)
+        "2" -> exclude(firstPart)
+        else -> error("testPart is 1 or 2, not $part")
+    }
     // ApiDocsIntegrationTest compares the API with this file, so a change to it must rerun the tests
     inputs.file("docs/api/openapi.json").withPathSensitivity(PathSensitivity.RELATIVE)
     // The tests of both realms and of the hosting read these
@@ -134,4 +148,11 @@ tasks.jacocoTestReport {
         xml.required.set(true)
         html.required.set(true)
     }
+}
+
+// For the CI job that merges the coverage, which has no Gradle
+tasks.register<Copy>("copyJacocoCli") {
+    from(jacocoCli)
+    into(layout.buildDirectory.dir("jacoco-cli"))
+    rename { "jacococli.jar" }
 }
