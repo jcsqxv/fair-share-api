@@ -7,6 +7,7 @@ import jakarta.persistence.Entity
 import jakarta.persistence.EntityListeners
 import jakarta.persistence.OneToMany
 import jakarta.persistence.Table
+import org.hibernate.annotations.DynamicUpdate
 import org.springframework.data.annotation.CreatedDate
 import org.springframework.data.jpa.domain.support.AuditingEntityListener
 import java.time.Instant
@@ -17,6 +18,8 @@ const val DELETED_USER_NAME = "Deleted user"
 @Entity
 @Table(name = "users")
 @EntityListeners(AuditingEntityListener::class)
+// Only what changed is written, so a request that loaded the person earlier can't bring back a removed phone number
+@DynamicUpdate
 class User(
     @Column(nullable = false, unique = true, length = 255)
     var email: String,
@@ -37,6 +40,9 @@ class User(
     var activityEmails: Boolean = true,
     @Column(nullable = false)
     var reminderEmails: Boolean = true,
+    // "+" and digits. Others only see it in groups where the person shows it (GroupMember.phoneNumberShown)
+    @Column(length = 16)
+    var phoneNumber: String? = null,
     // Set when the account is deleted and anonymised
     var deletedAt: Instant? = null,
     @OneToMany(mappedBy = "user", cascade = [CascadeType.ALL], orphanRemoval = true)

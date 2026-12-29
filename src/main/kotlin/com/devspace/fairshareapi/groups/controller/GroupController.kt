@@ -5,6 +5,7 @@ import com.devspace.fairshareapi.groups.dto.GroupDetailDTO
 import com.devspace.fairshareapi.groups.dto.GroupFilterRequest
 import com.devspace.fairshareapi.groups.dto.GroupMemberDTO
 import com.devspace.fairshareapi.groups.dto.GroupSummaryDTO
+import com.devspace.fairshareapi.groups.dto.ShowPhoneNumberRequest
 import com.devspace.fairshareapi.groups.dto.UpdateGroupRequest
 import com.devspace.fairshareapi.groups.dto.UpdateMemberRoleRequest
 import com.devspace.fairshareapi.groups.service.GroupService
@@ -21,6 +22,7 @@ import org.springframework.web.bind.annotation.ModelAttribute
 import org.springframework.web.bind.annotation.PatchMapping
 import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.PostMapping
+import org.springframework.web.bind.annotation.PutMapping
 import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.ResponseStatus
@@ -89,6 +91,19 @@ class GroupController(
         @PathVariable targetUserId: UUID,
         @Valid @RequestBody request: UpdateMemberRoleRequest,
     ): GroupMemberDTO = groupService.updateMemberRole(groupId, targetUserId, request)
+
+    @Operation(
+        description =
+            "Whether the group's members see the caller's phone number, for the caller's own membership only. It is hidden at " +
+                "first, and again for someone who comes back to a group. `PHONE_NUMBER_REQUIRED` when showing it without " +
+                "a number on the account. Also possible in an archived group.",
+    )
+    @PutMapping("/{groupId}/members/me/phone-number")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    fun showPhoneNumber(
+        @PathVariable groupId: UUID,
+        @Valid @RequestBody request: ShowPhoneNumberRequest,
+    ) = groupService.showPhoneNumber(groupId, request.shown == true)
 
     @DeleteMapping("/{groupId}/members/{targetUserId}")
     @ResponseStatus(HttpStatus.NO_CONTENT)

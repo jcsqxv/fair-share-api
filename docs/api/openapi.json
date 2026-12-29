@@ -832,6 +832,14 @@
             "format" : "date-time",
             "type" : "string"
           },
+          "phoneNumber" : {
+            "description" : "Only in `GET /groups/{groupId}/members`, and only of an active member who shows it to the group. Otherwise null, to admins as well, whether the person has a number or not.",
+            "type" : [ "string", "null" ]
+          },
+          "phoneNumberShown" : {
+            "description" : "Only in `GET /groups/{groupId}/members`, and only for the caller's own entry: whether they show their phone number to the group. Null for everyone else.",
+            "type" : [ "boolean", "null" ]
+          },
           "role" : {
             "enum" : [ "ADMIN", "MEMBER" ],
             "type" : "string"
@@ -1105,7 +1113,7 @@
             "type" : "string"
           },
           "type" : {
-            "enum" : [ "MEMBER_JOINED", "MEMBER_LEFT", "MEMBER_REMOVED", "EXPENSE_ADDED", "EXPENSE_EDITED", "EXPENSE_DELETED", "EXPENSE_RESTORED", "EXPENSE_OBJECTED", "EXPENSE_OBJECTION_ANSWERED", "EXPENSE_OBJECTION_INSISTED", "EXPENSE_OBJECTION_ENDED", "SETTLEMENT_INITIATED", "SETTLEMENT_PROOF_SENT", "SETTLEMENT_CONFIRMED", "SETTLEMENT_DISPUTED", "SETTLEMENT_CANCELLED", "BALANCE_REMINDER", "GROUP_ARCHIVED", "GROUP_REACTIVATED", "RECURRING_EXPENSE_PAUSED", "JOIN_REQUESTED", "JOIN_APPROVED", "JOIN_REJECTED" ],
+            "enum" : [ "MEMBER_JOINED", "MEMBER_LEFT", "MEMBER_REMOVED", "EXPENSE_ADDED", "EXPENSE_EDITED", "EXPENSE_DELETED", "EXPENSE_RESTORED", "EXPENSE_OBJECTED", "EXPENSE_OBJECTION_ANSWERED", "EXPENSE_OBJECTION_INSISTED", "EXPENSE_OBJECTION_ENDED", "SETTLEMENT_INITIATED", "SETTLEMENT_PROOF_SENT", "SETTLEMENT_CONFIRMED", "SETTLEMENT_DISPUTED", "SETTLEMENT_CANCELLED", "BALANCE_REMINDER", "GROUP_ARCHIVED", "GROUP_REACTIVATED", "RECURRING_EXPENSE_PAUSED", "JOIN_REQUESTED", "JOIN_APPROVED", "JOIN_REJECTED", "PAYMENT_DETAILS_CHANGED", "EMAIL_CHANGED" ],
             "type" : "string"
           }
         },
@@ -1262,6 +1270,19 @@
           }
         },
         "required" : [ "content", "page" ],
+        "type" : "object"
+      },
+      "PhoneNumberGroupDTO" : {
+        "properties" : {
+          "id" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "name" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "id", "name" ],
         "type" : "object"
       },
       "RawBalanceDTO" : {
@@ -1632,6 +1653,15 @@
         "required" : [ "amount", "recipientId" ],
         "type" : "object"
       },
+      "ShowPhoneNumberRequest" : {
+        "properties" : {
+          "shown" : {
+            "type" : [ "boolean", "null" ]
+          }
+        },
+        "required" : [ "shown" ],
+        "type" : "object"
+      },
       "SimplifiedPaymentDTO" : {
         "properties" : {
           "amount" : {
@@ -1732,6 +1762,14 @@
             "minLength" : 3,
             "type" : [ "string", "null" ]
           },
+          "phoneNumber" : {
+            "description" : "In international form: `+`, then 7 to 15 digits, the first not 0. Spaces and hyphens are allowed and not kept. An empty text removes the number, which hides it in every group. Null, or leaving it out, changes nothing.",
+            "example" : "+233 24 123 4567",
+            "maxLength" : 40,
+            "minLength" : 0,
+            "pattern" : " *| *\\+[ -]*[1-9]([ -]*[0-9]){6,14}[ -]*",
+            "type" : [ "string", "null" ]
+          },
           "reminderEmails" : {
             "type" : [ "boolean", "null" ]
           }
@@ -1802,6 +1840,17 @@
             "type" : "array",
             "uniqueItems" : true
           },
+          "phoneNumber" : {
+            "description" : "`+` and 7 to 15 digits. Null when there is none.",
+            "type" : [ "string", "null" ]
+          },
+          "phoneNumberShownIn" : {
+            "description" : "The groups whose active members see the phone number, by name.",
+            "items" : {
+              "$ref" : "#/components/schemas/PhoneNumberGroupDTO"
+            },
+            "type" : "array"
+          },
           "reminderEmails" : {
             "type" : "boolean"
           },
@@ -1812,7 +1861,7 @@
             "type" : "array"
           }
         },
-        "required" : [ "activityEmails", "createdAt", "defaultCurrency", "displayName", "email", "id", "linkedProviders", "reminderEmails", "seen" ],
+        "required" : [ "activityEmails", "createdAt", "defaultCurrency", "displayName", "email", "id", "linkedProviders", "phoneNumberShownIn", "reminderEmails", "seen" ],
         "type" : "object"
       },
       "UserSummaryDTO" : {
@@ -5778,6 +5827,97 @@
               }
             },
             "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "The request breaks a rule: `VALIDATION_ERROR` lists the fields in `details`; other codes name the rule, such as `ARCHIVED_GROUP`, `UNSETTLED_BALANCE` or `INVALID_STATE_TRANSITION`."
+          },
+          "401" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "No valid access token: `UNAUTHORIZED`."
+          },
+          "403" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "Not allowed for this person, such as a non-member or non-admin: `ACCESS_DENIED`."
+          },
+          "404" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "Not found, or not visible to this person: a `*_NOT_FOUND` code."
+          },
+          "429" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "Too many requests: `RATE_LIMITED`. The `Retry-After` header gives the seconds to wait."
+          },
+          "500" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "An unexpected error: `INTERNAL_SERVER_ERROR`. `reference` finds it in the API's logs."
+          }
+        },
+        "tags" : [ "group-controller" ]
+      }
+    },
+    "/api/v1/groups/{groupId}/members/me/phone-number" : {
+      "put" : {
+        "description" : "Whether the group's members see the caller's phone number, for the caller's own membership only. It is hidden at first, and again for someone who comes back to a group. `PHONE_NUMBER_REQUIRED` when showing it without a number on the account. Also possible in an archived group.",
+        "operationId" : "showPhoneNumber",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "groupId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ShowPhoneNumberRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
           },
           "400" : {
             "content" : {

@@ -29,7 +29,8 @@ class AccountDeletionService(
 ) {
     @Transactional
     fun deleteAccount() {
-        val user = userService.getAuthenticatedUserWithIdentities()
+        // Locked first, so no change made to the account at the same moment is left behind
+        val user = userService.internalLockAuthenticatedUser()
         val now = Instant.now()
 
         // Throws, changing nothing, while any group blocks leaving
@@ -47,6 +48,7 @@ class AccountDeletionService(
             providerAvatarUrl = null
             activityEmails = false
             reminderEmails = false
+            phoneNumber = null
             profileLastUpdatedBy = "ACCOUNT_DELETION"
             deletedAt = now
         }

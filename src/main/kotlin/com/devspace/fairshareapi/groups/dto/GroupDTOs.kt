@@ -15,6 +15,7 @@ import io.swagger.v3.oas.annotations.Parameter
 import io.swagger.v3.oas.annotations.media.Schema
 import jakarta.validation.constraints.Future
 import jakarta.validation.constraints.NotBlank
+import jakarta.validation.constraints.NotNull
 import jakarta.validation.constraints.Size
 import java.time.Instant
 import java.time.LocalDate
@@ -115,6 +116,18 @@ data class GroupMemberDTO(
     )
     val status: MemberStatus,
     val joinedAt: Instant,
+    @field:Schema(
+        description =
+            "Only in `GET /groups/{groupId}/members`, and only of an active member who shows it to the group. Otherwise null, " +
+                "to admins as well, whether the person has a number or not.",
+    )
+    val phoneNumber: String? = null,
+    @field:Schema(
+        description =
+            "Only in `GET /groups/{groupId}/members`, and only for the caller's own entry: whether they show their phone " +
+                "number to the group. Null for everyone else.",
+    )
+    val phoneNumberShown: Boolean? = null,
 )
 
 fun GroupMember.toDTO(imageUrls: ImageUrls) =
@@ -126,6 +139,23 @@ fun GroupMember.toDTO(imageUrls: ImageUrls) =
         status = this.status,
         joinedAt = this.joinedAt,
     )
+
+/**
+ * An entry of the group's member list, the only place where others see a phone number. Everything else uses [toDTO],
+ * which never has one.
+ */
+fun GroupMember.toListDTO(
+    imageUrls: ImageUrls,
+    callerId: UUID,
+) = toDTO(imageUrls).copy(
+    phoneNumber = this.user.phoneNumber.takeIf { this.phoneNumberShown && this.status == MemberStatus.ACTIVE },
+    phoneNumberShown = this.phoneNumberShown.takeIf { this.user.id == callerId },
+)
+
+data class ShowPhoneNumberRequest(
+    @field:NotNull
+    val shown: Boolean?,
+)
 
 data class CreateGroupRequest(
     @field:NotBlank(message = "Group name is required.")
