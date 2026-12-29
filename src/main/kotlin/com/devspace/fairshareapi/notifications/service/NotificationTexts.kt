@@ -97,6 +97,11 @@ object NotificationTexts {
         answer: String,
     ) = NotificationMessage("$ACTOR answered your objection to ${title.typed()}", answer.typed(), actor)
 
+    fun objectionInsisted(
+        person: UUID,
+        title: String,
+    ) = NotificationMessage("$ACTOR says ${title.typed()} still isn't right", "What they objected to stays on hold.", person)
+
     fun objectionAccepted(
         person: UUID,
         title: String,

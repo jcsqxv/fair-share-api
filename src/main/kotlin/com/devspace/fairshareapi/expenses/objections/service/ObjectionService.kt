@@ -173,6 +173,13 @@ class ObjectionService(
         objection.insist(Instant.now())
         objectionRepository.saveAndFlush(objection)
         audit(locked, objection, AuditAction.EXPENSE_OBJECTION_INSISTED)
+        notify(
+            locked.otherSide(),
+            locked.caller.id,
+            locked.expense,
+            NotificationType.EXPENSE_OBJECTION_INSISTED,
+            NotificationTexts.objectionInsisted(locked.caller.id, locked.expense.title),
+        )
         return details(locked)
     }
 

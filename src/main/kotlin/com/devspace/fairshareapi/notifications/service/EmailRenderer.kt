@@ -143,21 +143,35 @@ class EmailRenderer(
         val openGroup = Action("Open the group", group ?: frontendUrl)
 
         return when (email.notificationType) {
-            NotificationType.SETTLEMENT_INITIATED -> Action("Check the payment", resource ?: frontendUrl)
+            NotificationType.SETTLEMENT_INITIATED -> {
+                Action(
+                    "Check the payment",
+                    resource ?: frontendUrl,
+                )
+            }
 
             NotificationType.SETTLEMENT_CONFIRMED,
             NotificationType.SETTLEMENT_DISPUTED,
             NotificationType.SETTLEMENT_CANCELLED,
-            -> Action("View the payment", resource ?: frontendUrl)
+            -> {
+                Action("View the payment", resource ?: frontendUrl)
+            }
 
-            NotificationType.RECURRING_EXPENSE_PAUSED -> Action("View the recurring expense", resource ?: frontendUrl)
+            NotificationType.RECURRING_EXPENSE_PAUSED -> {
+                Action("View the recurring expense", resource ?: frontendUrl)
+            }
 
-            NotificationType.BALANCE_REMINDER -> Action("See your balances", group?.let { "$it/balances" } ?: frontendUrl)
+            NotificationType.BALANCE_REMINDER -> {
+                Action("See your balances", group?.let { "$it/balances" } ?: frontendUrl)
+            }
 
             NotificationType.EXPENSE_OBJECTED,
             NotificationType.EXPENSE_OBJECTION_ANSWERED,
+            NotificationType.EXPENSE_OBJECTION_INSISTED,
             NotificationType.EXPENSE_OBJECTION_ENDED,
-            -> Action("View the expense", group?.let { "$it/expenses/${email.resourceId}" } ?: frontendUrl)
+            -> {
+                Action("View the expense", group?.let { "$it/expenses/${email.resourceId}" } ?: frontendUrl)
+            }
 
             NotificationType.EXPENSE_ADDED,
             NotificationType.EXPENSE_EDITED,
@@ -167,14 +181,22 @@ class EmailRenderer(
             NotificationType.MEMBER_LEFT,
             NotificationType.GROUP_ARCHIVED,
             NotificationType.GROUP_REACTIVATED,
-            -> openGroup
+            -> {
+                openGroup
+            }
 
-            NotificationType.JOIN_REQUESTED -> Action("Review the request", resource ?: frontendUrl)
+            NotificationType.JOIN_REQUESTED -> {
+                Action("Review the request", resource ?: frontendUrl)
+            }
 
-            NotificationType.JOIN_APPROVED -> openGroup
+            NotificationType.JOIN_APPROVED -> {
+                openGroup
+            }
 
             // They can't open the group
-            NotificationType.MEMBER_REMOVED, NotificationType.JOIN_REJECTED -> Action("Open FairShare", frontendUrl)
+            NotificationType.MEMBER_REMOVED, NotificationType.JOIN_REJECTED -> {
+                Action("Open FairShare", frontendUrl)
+            }
         }
     }
 
