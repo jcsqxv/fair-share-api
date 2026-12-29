@@ -222,12 +222,21 @@
       },
       "ExpenseDetailDTO" : {
         "properties" : {
+          "canComment" : {
+            "description" : "Whether the caller may comment on it now: not when it is deleted or the group is archived.",
+            "type" : "boolean"
+          },
           "canObject" : {
             "description" : "Whether the caller may object to the expense now.",
             "type" : "boolean"
           },
           "category" : {
             "type" : [ "string", "null" ]
+          },
+          "commentCount" : {
+            "description" : "How many comments it has, without deleted ones.",
+            "format" : "int64",
+            "type" : "integer"
           },
           "createdAt" : {
             "format" : "date-time",
@@ -339,7 +348,7 @@
             "type" : "integer"
           }
         },
-        "required" : [ "canObject", "createdAt", "createdBy", "deleted", "exchangeRate", "expenseDate", "groupAmount", "groupAmountOnHold", "groupCurrency", "groupId", "id", "objections", "originalAmount", "originalCurrency", "payers", "photos", "rateDate", "splitType", "splits", "title", "updatedAt", "version" ],
+        "required" : [ "canComment", "canObject", "commentCount", "createdAt", "createdBy", "deleted", "exchangeRate", "expenseDate", "groupAmount", "groupAmountOnHold", "groupCurrency", "groupId", "id", "objections", "originalAmount", "originalCurrency", "payers", "photos", "rateDate", "splitType", "splits", "title", "updatedAt", "version" ],
         "type" : "object"
       },
       "ExpenseObjectionDTO" : {
@@ -632,6 +641,11 @@
           "category" : {
             "type" : [ "string", "null" ]
           },
+          "commentCount" : {
+            "description" : "How many comments it has, without deleted ones.",
+            "format" : "int64",
+            "type" : "integer"
+          },
           "createdAt" : {
             "format" : "date-time",
             "type" : "string"
@@ -724,7 +738,7 @@
             "type" : [ "string", "null" ]
           }
         },
-        "required" : [ "createdAt", "createdBy", "deleted", "expenseDate", "groupAmount", "groupAmountOnHold", "groupCurrency", "groupId", "id", "originalAmount", "originalCurrency", "payers", "splitType", "title", "updatedAt", "yourGroupShare", "yourShare" ],
+        "required" : [ "commentCount", "createdAt", "createdBy", "deleted", "expenseDate", "groupAmount", "groupAmountOnHold", "groupCurrency", "groupId", "id", "originalAmount", "originalCurrency", "payers", "splitType", "title", "updatedAt", "yourGroupShare", "yourShare" ],
         "type" : "object"
       },
       "GroupDetailDTO" : {
@@ -1570,6 +1584,10 @@
           "canCancel" : {
             "type" : "boolean"
           },
+          "canComment" : {
+            "description" : "Whether the caller may comment on it now, whatever its status: not when the group is archived.",
+            "type" : "boolean"
+          },
           "canConfirm" : {
             "description" : "Whether the caller may confirm it, also after disputing it.",
             "type" : "boolean"
@@ -1580,6 +1598,11 @@
           "canSendProof" : {
             "description" : "Whether the caller may send new proof for it. That is still refused with `SETTLEMENT_EXCEEDS_BALANCE` when they owe less than the amount by now.",
             "type" : "boolean"
+          },
+          "commentCount" : {
+            "description" : "How many comments it has, without deleted ones.",
+            "format" : "int64",
+            "type" : "integer"
           },
           "createdAt" : {
             "format" : "date-time",
@@ -1643,7 +1666,7 @@
             "type" : "string"
           }
         },
-        "required" : [ "amount", "canCancel", "canConfirm", "canDispute", "canSendProof", "createdAt", "currency", "groupId", "id", "open", "payer", "proofType", "recipient", "settledAt", "status" ],
+        "required" : [ "amount", "canCancel", "canComment", "canConfirm", "canDispute", "canSendProof", "commentCount", "createdAt", "currency", "groupId", "id", "open", "payer", "proofType", "recipient", "settledAt", "status" ],
         "type" : "object"
       },
       "SettlementHistoryDTO" : {

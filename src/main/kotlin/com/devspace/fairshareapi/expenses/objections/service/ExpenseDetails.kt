@@ -1,5 +1,6 @@
 package com.devspace.fairshareapi.expenses.objections.service
 
+import com.devspace.fairshareapi.comments.repository.CommentRepository
 import com.devspace.fairshareapi.expenses.domain.Expense
 import com.devspace.fairshareapi.expenses.domain.ExpensePayer
 import com.devspace.fairshareapi.expenses.domain.ExpenseSplit
@@ -15,11 +16,12 @@ import com.devspace.fairshareapi.users.dto.UserSummaryDTO
 import org.springframework.stereotype.Component
 import java.util.UUID
 
-/** An expense's details as one active member sees them: with its photos, its objections and what they may do. */
+/** An expense's details as one active member sees them: with its photos, its objections, how many comments it has and what they may do. */
 @Component
 class ExpenseDetails(
     private val expensePhotoRepository: ExpensePhotoRepository,
     private val objectionRepository: ExpenseObjectionRepository,
+    private val commentRepository: CommentRepository,
     private val rules: ObjectionRules,
     private val imageUrls: ImageUrls,
 ) {
@@ -33,6 +35,7 @@ class ExpenseDetails(
         val objections = objectionRepository.findAllWithPeopleByExpenseId(expense.id)
         val canChange = expense.deletedAt == null && expense.group.status == GroupStatus.ACTIVE
         return expense.toDetailDTO(payers, splits, photos, imageUrls).copy(
+            commentCount = commentRepository.countByExpenseIdAndDeletionIsNull(expense.id),
             canObject = canChange && rules.refusalToObject(expense, payers, splits, objections, callerId) == null,
             objections =
                 objections.map {

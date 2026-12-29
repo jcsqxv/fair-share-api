@@ -6,6 +6,7 @@ import com.devspace.fairshareapi.expenses.domain.ExpensePhoto
 import com.devspace.fairshareapi.expenses.domain.ExpenseSplit
 import com.devspace.fairshareapi.expenses.domain.SplitType
 import com.devspace.fairshareapi.expenses.objections.dto.ExpenseObjectionDTO
+import com.devspace.fairshareapi.groups.domain.GroupStatus
 import com.devspace.fairshareapi.shared.SearchPattern
 import com.devspace.fairshareapi.shared.openapi.MINOR_UNITS
 import com.devspace.fairshareapi.shared.storage.ImageUrls
@@ -164,6 +165,14 @@ data class ExpenseDetailDTO(
     val canObject: Boolean = false,
     @field:Schema(description = "Every objection to it, ended ones too, oldest first.", requiredMode = Schema.RequiredMode.REQUIRED)
     val objections: List<ExpenseObjectionDTO> = emptyList(),
+    @field:Schema(description = "How many comments it has, without deleted ones.", requiredMode = Schema.RequiredMode.REQUIRED)
+    val commentCount: Long = 0,
+    // The default is for replaying the stored response of an expense added before comments: one just added takes them
+    @field:Schema(
+        description = "Whether the caller may comment on it now: not when it is deleted or the group is archived.",
+        requiredMode = Schema.RequiredMode.REQUIRED,
+    )
+    val canComment: Boolean = true,
 )
 
 /**
@@ -260,6 +269,7 @@ fun Expense.toDetailDTO(
         deletedBy = this.deletedBy?.let { UserSummaryDTO(it, imageUrls.avatar(it)) },
         version = this.version,
         groupAmountOnHold = payers.sumOf { it.onHold },
+        canComment = this.deletedAt == null && this.group.status == GroupStatus.ACTIVE,
     )
 
 fun ExpenseSplit.toDTO(): ExpenseSplitDTO =
@@ -318,6 +328,8 @@ data class ExpenseSummaryDTO(
         requiredMode = Schema.RequiredMode.REQUIRED,
     )
     val groupAmountOnHold: Long = 0,
+    @field:Schema(description = "How many comments it has, without deleted ones.", requiredMode = Schema.RequiredMode.REQUIRED)
+    val commentCount: Long = 0,
 )
 
 /** [creator] and [deleter] are passed in, as reading them from each expense would add a query for every person on the page. */
@@ -326,6 +338,7 @@ fun Expense.toSummaryDTO(
     split: ExpenseSplit?,
     creator: UserSummaryDTO,
     deleter: UserSummaryDTO?,
+    commentCount: Long,
 ): ExpenseSummaryDTO =
     ExpenseSummaryDTO(
         id = this.id,
@@ -351,4 +364,5 @@ fun Expense.toSummaryDTO(
         deletedAt = this.deletedAt,
         deletedBy = deleter,
         groupAmountOnHold = payers.sumOf { it.onHold },
+        commentCount = commentCount,
     )
