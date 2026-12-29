@@ -12,7 +12,6 @@ import com.devspace.fairshareapi.users.domain.User
 import com.devspace.fairshareapi.users.repository.UserRepository
 import org.mockito.kotlin.whenever
 import org.springframework.beans.factory.annotation.Autowired
-import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc
 import org.springframework.security.oauth2.jwt.Jwt
 import org.springframework.test.web.servlet.MockMvc
 import java.time.Instant
@@ -23,7 +22,6 @@ import java.util.UUID
  * chain, and each test user logs in with a bearer token that the mocked
  * decoder maps to that user's linked identity.
  */
-@AutoConfigureMockMvc
 abstract class ApiSecurityTestBase : BaseIntegrationTest() {
     @Autowired
     lateinit var mockMvc: MockMvc

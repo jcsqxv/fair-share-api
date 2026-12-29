@@ -29,7 +29,7 @@ class ApiDocsExposureTest {
     }
 
     @Nested
-    @TestPropertySource(properties = ["springdoc.api-docs.enabled=false"])
+    // Off in the tests' application.properties too, so this shares the context of the other API tests
     inner class WhenDisabled : ApiSecurityTestBase() {
         @Test
         fun `api docs are not served`() {

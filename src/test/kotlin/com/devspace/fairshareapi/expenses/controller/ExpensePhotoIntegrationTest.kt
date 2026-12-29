@@ -1,6 +1,5 @@
 package com.devspace.fairshareapi.expenses.controller
 
-import com.devspace.fairshareapi.expenses.repository.ExpensePhotoRepository
 import com.devspace.fairshareapi.groups.domain.Group
 import com.devspace.fairshareapi.shared.storage.S3ApiTestBase
 import com.devspace.fairshareapi.shared.storage.TestImages
@@ -17,7 +16,6 @@ import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.http.MediaType
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.mock.web.MockMultipartFile
-import org.springframework.test.context.bean.override.mockito.MockitoSpyBean
 import org.springframework.test.web.servlet.ResultActionsDsl
 import org.springframework.test.web.servlet.delete
 import org.springframework.test.web.servlet.get
@@ -38,9 +36,6 @@ class ExpensePhotoIntegrationTest : S3ApiTestBase() {
 
     @Autowired
     private lateinit var dataSource: DataSource
-
-    @MockitoSpyBean
-    private lateinit var expensePhotoRepositorySpy: ExpensePhotoRepository
 
     private val executor = Executors.newFixedThreadPool(2)
 

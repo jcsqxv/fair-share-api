@@ -1,7 +1,6 @@
 package com.devspace.fairshareapi.users.controller
 
 import com.devspace.fairshareapi.shared.storage.S3ApiTestBase
-import com.devspace.fairshareapi.users.repository.UserRepository
 import com.jayway.jsonpath.JsonPath
 import org.assertj.core.api.Assertions.assertThat
 import org.hamcrest.Matchers.containsString
@@ -16,7 +15,6 @@ import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.http.MediaType
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.mock.web.MockMultipartFile
-import org.springframework.test.context.bean.override.mockito.MockitoSpyBean
 import org.springframework.test.web.servlet.ResultActionsDsl
 import org.springframework.test.web.servlet.delete
 import org.springframework.test.web.servlet.get
@@ -28,9 +26,6 @@ import org.springframework.test.web.servlet.post
 class AvatarIntegrationTest : S3ApiTestBase() {
     @Autowired
     private lateinit var jdbcTemplate: JdbcTemplate
-
-    @MockitoSpyBean
-    private lateinit var userRepositorySpy: UserRepository
 
     private lateinit var ama: TestUser
 

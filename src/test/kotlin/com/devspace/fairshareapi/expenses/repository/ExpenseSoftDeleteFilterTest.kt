@@ -42,12 +42,6 @@ class ExpenseSoftDeleteFilterTest : BaseIntegrationTest() {
 
     @BeforeEach
     fun setup() {
-        expenseRepository.deleteAll()
-        groupRepository.deleteAll()
-        userRepository.deleteAll()
-        entityManager.flush()
-        entityManager.clear()
-
         val user =
             userRepository.save(
                 User(

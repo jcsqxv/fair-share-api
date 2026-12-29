@@ -28,8 +28,20 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  build:
+  # Each machine compiles everything and runs its part of the tests; build.gradle.kts says which
+  tests:
+    name: Tests, part ${{ matrix.part }}
     runs-on: ubuntu-latest
+    strategy:
+      # The other part's failures are worth knowing too
+      fail-fast: false
+      matrix:
+        include:
+          # Also ktlint and the jar
+          - part: 1
+            tasks: build
+          - part: 2
+            tasks: test
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -49,24 +61,77 @@ jobs:
         uses: gradle/actions/setup-gradle@v6
         with:
           cache-provider: basic
-          cache-read-only: ${{ github.event_name == 'pull_request' }}
+          # Only one part writes the cache: the first, which downloads everything the second does, and more
+          cache-read-only: ${{ github.event_name == 'pull_request' || matrix.part != 1 }}
+
+      # While Gradle compiles, so the tests don't wait for them; a pull that fails here is tried again by the tests
+      - name: Pull the tests' containers in the background
+        run: |
+          docker pull --quiet localstack/localstack:3 &
+          docker pull --quiet postgres:16-alpine &
 
       - name: Build and Test
-        run: ./gradlew build --build-cache --parallel --configuration-cache
+        env:
+          TASKS: ${{ matrix.tasks }}
+          PART: ${{ matrix.part }}
+        run: ./gradlew "$TASKS" copyJacocoCli "-PtestPart=$PART" --build-cache --parallel --configuration-cache
 
       - name: Upload Test Report
         if: failure()
         uses: actions/upload-artifact@v7
         with:
-          name: test-report
+          name: test-report-${{ matrix.part }}
           path: "**/build/reports/tests/test/"
 
+      - name: Upload coverage data
+        uses: actions/upload-artifact@v7
+        with:
+          name: coverage-data-${{ matrix.part }}
+          path: |
+            build/jacoco/
+            build/jacoco-cli/
+            build/classes/kotlin/main/
+          retention-days: 1
+
+  # The required check. It runs even when a part failed or was cancelled, because GitHub counts a skipped one as passed.
+  build:
+    needs: tests
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Both parts passed
+        env:
+          RESULT: ${{ needs.tests.result }}
+        run: |
+          if [ "$RESULT" != success ]; then
+            echo "::error::The tests ended with: $RESULT"
+            exit 1
+          fi
+
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Download coverage data
+        uses: actions/download-artifact@v8
+        with:
+          pattern: coverage-data-*
+
+      - name: One coverage report of all tests
+        run: >-
+          java -jar coverage-data-1/jacoco-cli/jacococli.jar report
+          coverage-data-1/jacoco/test.exec coverage-data-2/jacoco/test.exec
+          --classfiles coverage-data-1/classes/kotlin/main
+          --sourcefiles src/main/kotlin
+          --name fair-share-api
+          --html build/reports/jacoco/test/html
+
       - name: Upload Coverage Report
-        if: always()
         uses: actions/upload-artifact@v7
         with:
           name: coverage-report
-          path: "**/build/reports/jacoco/test/html/"
+          path: build/reports/jacoco/test/html/
 
   # Builds the image and checks it: without its settings it refuses to start, and with the hosted ones it works.
   image:
