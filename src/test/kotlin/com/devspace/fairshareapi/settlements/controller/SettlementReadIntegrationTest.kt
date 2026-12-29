@@ -1,13 +1,13 @@
 package com.devspace.fairshareapi.settlements.controller
 
 import com.devspace.fairshareapi.groups.domain.Group
+import com.devspace.fairshareapi.shared.countQueries
 import com.devspace.fairshareapi.shared.storage.S3ApiTestBase
 import com.jayway.jsonpath.JsonPath
 import jakarta.persistence.EntityManagerFactory
 import org.assertj.core.api.Assertions.assertThat
 import org.hamcrest.Matchers.containsString
 import org.hamcrest.Matchers.not
-import org.hibernate.SessionFactory
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -236,6 +236,22 @@ class SettlementReadIntegrationTest : S3ApiTestBase() {
         assertThat(many).isEqualTo(few)
     }
 
+    @Test
+    fun `reading settlements takes few queries`() {
+        val id = settlement(kofi, ama)
+        val one =
+            entityManagerFactory.run {
+                detail(ama, id)
+                countQueries { detail(ama, id).andExpect { status { isOk() } } }
+            }
+        val list = queriesToList()
+        println("Queries to read: settlements $list, one settlement $one")
+
+        assertThat(list).isLessThanOrEqualTo(5)
+        // The list, and the payment's earlier proofs
+        assertThat(one).isLessThanOrEqualTo(6)
+    }
+
     /** Kofi owes Ama 300 for dinner and settles it with a photo of the payment. */
     private fun kofiPaysAmaWithPhoto(): UUID {
         mockMvc
@@ -328,15 +344,7 @@ class SettlementReadIntegrationTest : S3ApiTestBase() {
     private fun queriesToList(): Long {
         // Once first, so a one-off lookup on the first request isn't counted
         list(ama, "?size=100").andExpect { status { isOk() } }
-        val statistics = entityManagerFactory.unwrap(SessionFactory::class.java).statistics
-        statistics.isStatisticsEnabled = true
-        statistics.clear()
-        try {
-            list(ama, "?size=100").andExpect { status { isOk() } }
-            return statistics.prepareStatementCount
-        } finally {
-            statistics.isStatisticsEnabled = false
-        }
+        return entityManagerFactory.countQueries { list(ama, "?size=100").andExpect { status { isOk() } } }
     }
 
     private fun fetch(url: String): HttpResponse<ByteArray> =

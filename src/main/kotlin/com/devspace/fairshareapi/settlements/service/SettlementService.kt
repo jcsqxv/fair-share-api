@@ -5,6 +5,8 @@ import com.devspace.fairshareapi.audit.domain.AuditResourceType
 import com.devspace.fairshareapi.audit.service.AuditLogService
 import com.devspace.fairshareapi.comments.repository.CommentRepository
 import com.devspace.fairshareapi.expenses.balances.service.BalanceService
+import com.devspace.fairshareapi.groups.domain.GroupStatus
+import com.devspace.fairshareapi.groups.repository.GroupStanding
 import com.devspace.fairshareapi.groups.service.GroupService
 import com.devspace.fairshareapi.notifications.domain.NotificationType
 import com.devspace.fairshareapi.notifications.domain.ResourceType
@@ -260,10 +262,10 @@ class SettlementService(
         groupId: UUID,
         settlementId: UUID,
     ): SettlementDTO {
-        requireActiveMember(groupId)
+        val standing = requireStanding(groupId)
         val settlement =
             settlementRepository.findByIdAndGroupId(settlementId, groupId) ?: throw SettlementNotFoundException(settlementId)
-        return toDetailDTO(settlement)
+        return toDetailDTO(settlement, standing.currency, archived = standing.status == GroupStatus.ARCHIVED)
     }
 
     /**
@@ -276,17 +278,17 @@ class SettlementService(
         filter: SettlementFilterRequest,
         pageable: Pageable,
     ): Page<SettlementDTO> {
-        requireActiveMember(groupId)
+        val standing = requireStanding(groupId)
         val page =
             PageableSanitizer.sanitize(pageable, allowedSorts = SORTABLE, tiebreakerColumn = "id")
         val statuses = filter.status.orEmpty().ifEmpty { SettlementStatus.entries }
         val settlements = settlementRepository.findForList(groupId, statuses, filter.userId, SearchPattern.containing(filter.q), page)
-        return PageImpl(toDTOs(groupId, settlements.content), page, settlements.totalElements)
+        val responses = toDTOs(groupId, settlements.content, standing.currency, archived = standing.status == GroupStatus.ARCHIVED)
+        return PageImpl(responses, page, settlements.totalElements)
     }
 
-    private fun requireActiveMember(groupId: UUID) {
-        if (!groupService.isActiveMember(groupId, userService.getAuthenticatedUserId())) throw noAccess()
-    }
+    private fun requireStanding(groupId: UUID): GroupStanding =
+        groupService.internalGetStanding(groupId, userService.getAuthenticatedUserId()) ?: throw noAccess()
 
     /**
      * Locks the group, then loads the settlement and checks that the caller may take the [step]. If the settlement
@@ -585,27 +587,34 @@ class SettlementService(
     // Built from the stored row, also on a replay, so the photo's link is always freshly signed
     private fun toDTO(settlementId: UUID): SettlementDTO {
         val settlement = settlementRepository.findById(settlementId).orElseThrow { SettlementNotFoundException(settlementId) }
-        return toDetailDTO(settlement)
+        val groupId = settlement.groupId
+        return toDetailDTO(settlement, groupService.internalGetGroupCurrency(groupId), groupService.internalIsArchived(groupId))
     }
 
-    private fun toDetailDTO(settlement: Settlement): SettlementDTO =
-        toDTOs(settlement.groupId, listOf(settlement)) { earlierProofRepository.findAllBySettlementIdOrderBySentAt(it) }.single()
+    private fun toDetailDTO(
+        settlement: Settlement,
+        currency: String,
+        archived: Boolean,
+    ): SettlementDTO =
+        toDTOs(settlement.groupId, listOf(settlement), currency, archived) {
+            earlierProofRepository.findAllBySettlementIdOrderBySentAt(it)
+        }.single()
 
     /**
-     * Responses for [settlements] of one group, with every payer and recipient loaded in one query and
-     * the currency once. Photo links are signed afresh each time, from the stored key. Without
-     * [earlierProofs], which finds those of one payment, the history is left out.
+     * Responses for [settlements] of one group, with every payer and recipient loaded in one query.
+     * Photo links are signed afresh each time, from the stored key. Without [earlierProofs], which finds
+     * those of one payment, the history is left out.
      */
     private fun toDTOs(
         groupId: UUID,
         settlements: List<Settlement>,
+        currency: String,
+        archived: Boolean,
         earlierProofs: ((UUID) -> List<EarlierProof>)? = null,
     ): List<SettlementDTO> {
         if (settlements.isEmpty()) return emptyList()
         val users = userRepository.findAllById(settlements.flatMap { listOf(it.payerId, it.recipientId) }.toSet()).associateBy { it.id }
-        val currency = groupService.internalGetGroupCurrency(groupId)
         val callerId = userService.getAuthenticatedUserId()
-        val archived = groupService.internalIsArchived(groupId)
         val active = groupService.internalGetActiveUserIds(groupId)
         val commentCounts = commentRepository.countOnSettlements(settlements.map { it.id }).associate { it.onId to it.comments }
         return settlements.map {
