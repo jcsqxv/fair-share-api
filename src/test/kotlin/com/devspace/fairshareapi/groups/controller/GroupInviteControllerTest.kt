@@ -199,6 +199,7 @@ class GroupInviteControllerTest {
         currency = "USD",
         status = status,
         endDate = null,
+        members = emptyList(),
         activeMembers = emptyList(),
         createdAt = Instant.now(),
         updatedAt = Instant.now(),

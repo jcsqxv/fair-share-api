@@ -179,7 +179,7 @@ class GroupServiceTest {
         val group = buildGroup()
         val newMember = buildGroupMember(group, MemberRole.ADMIN, owner)
         whenever(
-            groupMemberRepository.findAllWithUserByGroupIdAndStatus(eq(group.id), anyOrNull()),
+            groupMemberRepository.findAllWithUserByGroupIdSorted(group.id),
         ).thenReturn(listOf(newMember))
         whenever(
             groupMemberRepository.findByGroupIdAndUserIdAndStatus(eq(group.id), eq(owner.id), anyOrNull()),
@@ -207,7 +207,7 @@ class GroupServiceTest {
         val group = buildGroup()
         val newMember = buildGroupMember(group, MemberRole.ADMIN, owner)
         whenever(
-            groupMemberRepository.findAllWithUserByGroupIdAndStatus(eq(group.id), anyOrNull()),
+            groupMemberRepository.findAllWithUserByGroupIdSorted(group.id),
         ).thenReturn(listOf(newMember))
         whenever(
             groupMemberRepository.findByGroupIdAndUserIdAndStatus(eq(group.id), eq(owner.id), anyOrNull()),
@@ -225,7 +225,7 @@ class GroupServiceTest {
         val group = buildGroup()
         val newMember = buildGroupMember(group, MemberRole.ADMIN, owner)
         whenever(
-            groupMemberRepository.findAllWithUserByGroupIdAndStatus(eq(group.id), anyOrNull()),
+            groupMemberRepository.findAllWithUserByGroupIdSorted(group.id),
         ).thenReturn(listOf(newMember))
         whenever(
             groupMemberRepository.findByGroupIdAndUserIdAndStatus(eq(group.id), eq(owner.id), anyOrNull()),
@@ -253,7 +253,7 @@ class GroupServiceTest {
         val group = buildGroup()
         val newMember = buildGroupMember(group, MemberRole.MEMBER, owner)
         whenever(
-            groupMemberRepository.findAllWithUserByGroupIdAndStatus(eq(group.id), anyOrNull()),
+            groupMemberRepository.findAllWithUserByGroupIdSorted(group.id),
         ).thenReturn(listOf(newMember))
         whenever(
             groupMemberRepository.findByGroupIdAndUserIdAndStatus(eq(group.id), eq(owner.id), anyOrNull()),
@@ -272,7 +272,7 @@ class GroupServiceTest {
         val group = buildGroup(status = GroupStatus.ARCHIVED)
         val newMember = buildGroupMember(group, MemberRole.ADMIN, owner)
         whenever(
-            groupMemberRepository.findAllWithUserByGroupIdAndStatus(eq(group.id), anyOrNull()),
+            groupMemberRepository.findAllWithUserByGroupIdSorted(group.id),
         ).thenReturn(listOf(newMember))
         whenever(
             groupMemberRepository.findByGroupIdAndUserIdAndStatus(eq(group.id), eq(owner.id), anyOrNull()),

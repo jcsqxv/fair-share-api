@@ -33,11 +33,18 @@ data class GroupDetailDTO(
     val createdAt: Instant,
     val updatedAt: Instant,
     val joinApprovalRequired: Boolean = false,
+    @field:Schema(description = "Everyone in the group, now or before: the same entries as `GET /groups/{groupId}/members`.")
+    val members: List<GroupMemberDTO>,
+    @field:Schema(description = "The most people in a group. Null means no limit.")
+    val memberLimit: Int? = null,
 )
 
+/** [members] is everyone in the group, as the member list orders them. */
 fun Group.toDetailDTO(
-    activeMembers: List<GroupMember>,
+    members: List<GroupMember>,
+    callerId: UUID,
     imageUrls: ImageUrls,
+    memberLimit: Int?,
 ) = GroupDetailDTO(
     id = this.id,
     name = this.name,
@@ -45,11 +52,13 @@ fun Group.toDetailDTO(
     currency = this.currency,
     status = this.status,
     endDate = this.endDate,
-    activeMembers = activeMembers.map { it.toDTO(imageUrls) },
+    activeMembers = members.filter { it.status == MemberStatus.ACTIVE }.map { it.toDTO(imageUrls) },
     createdBy = UserSummaryDTO(this.createdBy, imageUrls.avatar(this.createdBy)),
     createdAt = this.createdAt,
     updatedAt = this.updatedAt,
     joinApprovalRequired = this.joinApprovalRequired,
+    members = members.map { it.toListDTO(imageUrls, callerId) },
+    memberLimit = memberLimit,
 )
 
 /** Filters for the caller's groups; they combine, and one left out doesn't filter. */
@@ -118,14 +127,15 @@ data class GroupMemberDTO(
     val joinedAt: Instant,
     @field:Schema(
         description =
-            "Only in `GET /groups/{groupId}/members`, and only of an active member who shows it to the group. Otherwise null, " +
+            "Only in `GET /groups/{groupId}/members` and a group's `members`, and only of an active member who shows it to the group. " +
+                "Otherwise null, " +
                 "to admins as well, whether the person has a number or not.",
     )
     val phoneNumber: String? = null,
     @field:Schema(
         description =
-            "Only in `GET /groups/{groupId}/members`, and only for the caller's own entry: whether they show their phone " +
-                "number to the group. Null for everyone else.",
+            "Only in `GET /groups/{groupId}/members` and a group's `members`, and only for the caller's own entry: whether they " +
+                "show their phone number to the group. Null for everyone else.",
     )
     val phoneNumberShown: Boolean? = null,
 )
@@ -141,8 +151,8 @@ fun GroupMember.toDTO(imageUrls: ImageUrls) =
     )
 
 /**
- * An entry of the group's member list, the only place where others see a phone number. Everything else uses [toDTO],
- * which never has one.
+ * An entry of the group's member list, also sent as the group's `members`: the only places where others see a phone
+ * number. Everything else uses [toDTO], which never has one.
  */
 fun GroupMember.toListDTO(
     imageUrls: ImageUrls,

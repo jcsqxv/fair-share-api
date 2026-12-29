@@ -32,7 +32,7 @@ import java.time.LocalDate
 import java.time.ZoneOffset
 import java.util.UUID
 
-/** A phone number is seen only by the active members of a group in which its owner shows it, and only in the member list. */
+/** A phone number is seen only by the active members of a group in which its owner shows it, and only in its list of members. */
 @ExtendWith(OutputCaptureExtension::class)
 class PhoneNumberIntegrationTest : ApiSecurityTestBase() {
     @Autowired
@@ -291,7 +291,6 @@ class PhoneNumberIntegrationTest : ApiSecurityTestBase() {
         val base = "/api/v1/groups/${group.id}"
         val answers =
             listOf(
-                base,
                 "/api/v1/groups",
                 "$base/expenses",
                 "$base/expenses/$expense",
@@ -314,6 +313,16 @@ class PhoneNumberIntegrationTest : ApiSecurityTestBase() {
             } + ("the answer to joining" to joining)
         answers.forEach { (path, body) -> assertThat(body).describedAs(path).isNotEmpty().doesNotContain(DIGITS) }
         assertThat(answers.getValue("$base/join-requests")).contains("Esi")
+        // The group itself has it in the list of everyone in it, and nowhere besides
+        val detail =
+            JsonPath.parse(
+                mockMvc
+                    .get(base) { header("Authorization", ama.bearer) }
+                    .andReturn()
+                    .response.contentAsString,
+            )
+        assertThat(detail.read<List<String?>>("$.members[*].phoneNumber")).contains(NUMBER)
+        assertThat(detail.delete("$.members").jsonString()).doesNotContain(DIGITS)
 
         listOf("audit_logs", "notifications", "email_outbox").forEach { table ->
             assertThat(count("SELECT count(*) FROM $table t WHERE t::text LIKE '%$DIGITS%'")).describedAs(table).isZero()

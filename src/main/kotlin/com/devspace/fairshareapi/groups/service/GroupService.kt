@@ -101,7 +101,7 @@ class GroupService(
             )
 
         auditLog(group, AuditAction.GROUP_CREATED, null, group.toSnapshot())
-        return group.toDetailDTO(listOf(member), imageUrls)
+        return group.toDetailDTO(listOf(member), user.id, imageUrls, groupLimits.memberLimit)
     }
 
     @Transactional(readOnly = true)
@@ -146,14 +146,14 @@ class GroupService(
     @Transactional(readOnly = true)
     fun getGroup(groupId: UUID): GroupDetailDTO {
         val userId = userService.getAuthenticatedUserId()
-        val activeMembers = internalGetActiveGroupMembers(groupId)
+        val members = groupMemberRepository.findAllWithUserByGroupIdSorted(groupId)
 
-        if (activeMembers.none { it.user.id == userId }) {
+        if (members.none { it.user.id == userId && it.status == MemberStatus.ACTIVE }) {
             throw UnauthorizedException("You do not have access to view this group.")
         }
 
         val group = groupRepository.findByIdWithCreatedBy(groupId) ?: throw GroupNotFoundException(groupId)
-        return group.toDetailDTO(activeMembers, imageUrls)
+        return group.toDetailDTO(members, userId, imageUrls, groupLimits.memberLimit)
     }
 
     @Transactional
@@ -167,8 +167,8 @@ class GroupService(
             return getGroup(groupId)
         }
 
-        val activeMembers = internalGetActiveGroupMembers(groupId)
-        validateAdminFromMembers(activeMembers, userId)
+        val members = groupMemberRepository.findAllWithUserByGroupIdSorted(groupId)
+        validateAdminFromMembers(members.filter { it.status == MemberStatus.ACTIVE }, userId)
         val group = groupRepository.findByIdWithCreatedBy(groupId) ?: throw GroupNotFoundException(groupId)
         group.requireNotArchived()
 
@@ -182,7 +182,7 @@ class GroupService(
         val updatedGroup = groupRepository.save(group)
         auditLog(group, AuditAction.GROUP_UPDATED, beforeSnapshot, updatedGroup.toSnapshot())
 
-        return updatedGroup.toDetailDTO(activeMembers, imageUrls)
+        return updatedGroup.toDetailDTO(members, userId, imageUrls, groupLimits.memberLimit)
     }
 
     @Transactional
