@@ -34,6 +34,15 @@
   --spacing: clamp(4px, 0.25rem, 5px);
   /* Normal text: a little smaller on a phone. */
   --text-md: 1.0625rem;
+  /* The widest the content of a page gets, the same as in the web app. */
+  --page-width: 90rem;
+}
+/* On a very large screen everything grows together. A percentage, so that the
+   text size chosen in the browser still counts. */
+@media (width >= 2200px) {
+  :root {
+    font-size: 112.5%;
+  }
 }
 @media (width < 48rem) {
   :root {
@@ -79,7 +88,13 @@ p {
   flex: none;
   align-items: center;
   height: calc(var(--spacing) * 16);
-  padding: 0 clamp(var(--spacing) * 5, 4vw, var(--spacing) * 10);
+  /* The line runs across the window, what is in the bar lines up with the
+     page under it. */
+  padding: 0
+    calc(
+      max(0px, (100% - var(--page-width)) / 2) +
+        clamp(var(--spacing) * 5, 4vw, var(--spacing) * 10)
+    );
   border-bottom: 1px solid var(--line);
 }
 .logo {
@@ -98,6 +113,9 @@ p {
   display: flex;
   flex: 1 1 auto;
   flex-direction: column;
+  width: 100%;
+  max-width: var(--page-width);
+  margin-inline: auto;
 }
 .page-form {
   width: 100%;
