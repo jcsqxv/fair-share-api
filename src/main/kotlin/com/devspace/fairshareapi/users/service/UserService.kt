@@ -72,7 +72,7 @@ class UserService(
 
     @Transactional
     fun updateAccount(request: UpdateAccountRequest): UserDetailDTO {
-        val user = if (request.phoneNumber == null) getAuthenticatedUserWithIdentities() else internalLockAuthenticatedUser()
+        val user = internalLockAuthenticatedUser()
 
         val hasUpdates =
             listOf(
