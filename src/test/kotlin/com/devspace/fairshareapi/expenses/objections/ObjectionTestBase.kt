@@ -67,11 +67,13 @@ abstract class ObjectionTestBase : ApiSecurityTestBase() {
         caller: TestUser,
         path: String,
         body: String? = null,
+        key: UUID? = null,
     ): Answer {
         val response =
             mockMvc
                 .request(method, "/api/v1$path") {
                     header("Authorization", caller.bearer)
+                    key?.let { header("Idempotency-Key", it) }
                     contentType = MediaType.APPLICATION_JSON
                     body?.let { content = it }
                 }.andReturn()
@@ -142,13 +144,22 @@ abstract class ObjectionTestBase : ApiSecurityTestBase() {
             person.id,
         )!!
 
+    /** Records a payment that waits for [to] to confirm it. */
+    protected fun Group.sendPayment(
+        from: TestUser,
+        to: TestUser,
+        amount: Long,
+    ): UUID {
+        val payment = """{"recipientId": "${to.id}", "amount": $amount, "proofReference": "MOMO-1"}"""
+        return UUID.fromString(send(HttpMethod.POST, from, "/groups/$id/settlements", payment).ok().json.read("$.id"))
+    }
+
     protected fun Group.pay(
         from: TestUser,
         to: TestUser,
         amount: Long,
     ) {
-        val payment = """{"recipientId": "${to.id}", "amount": $amount, "proofReference": "MOMO-1"}"""
-        val settlement = send(HttpMethod.POST, from, "/groups/$id/settlements", payment).ok().json.read<String>("$.id")
+        val settlement = sendPayment(from, to, amount)
         send(HttpMethod.POST, to, "/groups/$id/settlements/$settlement/confirm").ok()
     }
 
