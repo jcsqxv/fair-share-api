@@ -15,6 +15,12 @@ enum class EmailCategory {
         }
 
     companion object {
-        fun of(type: NotificationType): EmailCategory = if (type == NotificationType.BALANCE_REMINDER) REMINDERS else ACTIVITY
+        /** Null for emails about the security of the account, which can't be turned off. */
+        fun of(type: NotificationType): EmailCategory? =
+            when (type) {
+                NotificationType.PAYMENT_DETAILS_CHANGED, NotificationType.EMAIL_CHANGED -> null
+                NotificationType.BALANCE_REMINDER -> REMINDERS
+                else -> ACTIVITY
+            }
     }
 }

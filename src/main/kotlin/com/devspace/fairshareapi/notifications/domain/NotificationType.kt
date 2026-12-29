@@ -40,4 +40,8 @@ enum class NotificationType(
     JOIN_REQUESTED,
     JOIN_APPROVED(inApp = false),
     JOIN_REJECTED(inApp = false),
+
+    // About the person's own account, in case it wasn't them. Always sent, see EmailCategory
+    PAYMENT_DETAILS_CHANGED(inApp = false),
+    EMAIL_CHANGED(inApp = false),
 }

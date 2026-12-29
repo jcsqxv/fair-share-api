@@ -14,7 +14,7 @@ enum class EmailStatus { PENDING, SENT, FAILED, SKIPPED }
 
 /**
  * One email to send, saved with the change it reports. The address is looked up when it is
- * sent, so a changed address is used.
+ * sent, so a changed address is used, unless there is a [recipient].
  */
 @Entity
 @Table(name = "email_outbox")
@@ -38,6 +38,8 @@ class EmailOutbox(
     val resourceType: ResourceType?,
     @Column(updatable = false)
     val resourceId: UUID?,
+    @Column(updatable = false)
+    val recipient: String? = null,
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)
     var status: EmailStatus = EmailStatus.PENDING,

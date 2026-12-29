@@ -10,6 +10,7 @@ import com.devspace.fairshareapi.shared.storage.ImageUrls
 import com.devspace.fairshareapi.users.domain.User
 import com.devspace.fairshareapi.users.dto.UpdateAccountRequest
 import com.devspace.fairshareapi.users.dto.UserDetailDTO
+import com.devspace.fairshareapi.users.repository.PhoneNumberRepository
 import com.devspace.fairshareapi.users.repository.UserRepository
 import com.devspace.fairshareapi.users.repository.UserSeenRepository
 import org.slf4j.LoggerFactory
@@ -26,6 +27,7 @@ class UserService(
     private val imageUrls: ImageUrls,
     private val imageUploads: ImageUploads,
     private val userSeenRepository: UserSeenRepository,
+    private val phoneNumberRepository: PhoneNumberRepository,
 ) {
     private val logger = LoggerFactory.getLogger(this::class.java)
 
@@ -37,6 +39,13 @@ class UserService(
     fun getAuthenticatedUser(): User {
         val authenticatedUserId = currentUserProvider.getAuthenticatedUserId() ?: throw UnauthorizedException()
         return userRepository.findById(authenticatedUserId).orElseThrow { UnauthorizedException() }
+    }
+
+    /** The caller, whose account stays locked until the transaction ends, so changes to it are made one at a time. */
+    internal fun internalLockAuthenticatedUser(): User {
+        val userId = getAuthenticatedUserId()
+        if (!userSeenRepository.lockAccount(userId)) throw UnauthorizedException()
+        return userRepository.findByIdWithIdentities(userId) ?: throw UnauthorizedException()
     }
 
     fun getAuthenticatedUserId(): UUID = currentUserProvider.getAuthenticatedUserId() ?: throw UnauthorizedException()
@@ -63,13 +72,16 @@ class UserService(
 
     @Transactional
     fun updateAccount(request: UpdateAccountRequest): UserDetailDTO {
-        val user = getAuthenticatedUserWithIdentities()
+        val user = internalLockAuthenticatedUser()
 
         val hasUpdates =
-            listOf(request.displayName, request.defaultCurrency, request.activityEmails, request.reminderEmails).any {
-                it !=
-                    null
-            }
+            listOf(
+                request.displayName,
+                request.defaultCurrency,
+                request.activityEmails,
+                request.reminderEmails,
+                request.phoneNumber,
+            ).any { it != null }
         if (!hasUpdates) return accountDetails(user)
 
         var profileUpdated = false
@@ -85,6 +97,10 @@ class UserService(
             }
             request.activityEmails?.let { activityEmails = it }
             request.reminderEmails?.let { reminderEmails = it }
+            request.phoneNumber?.let {
+                phoneNumber = it.replace(SPACES_AND_HYPHENS, "").ifEmpty { null }
+                if (phoneNumber == null) phoneNumberRepository.hideEverywhere(id)
+            }
         }
 
         if (profileUpdated) {
@@ -126,10 +142,12 @@ class UserService(
             user.externalIdentities.map { it.providerName }.toSet(),
             imageUrls.avatar(user),
             userSeenRepository.findNames(user.id),
+            phoneNumberRepository.findGroupsShownIn(user.id),
         )
 
     private companion object {
         val SEEN_NAME = Regex("[a-z0-9-]{1,40}")
+        val SPACES_AND_HYPHENS = Regex("[ -]")
         const val MAX_SEEN = 50
     }
 }

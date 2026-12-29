@@ -79,6 +79,23 @@ class EmailRendererTest {
     }
 
     @Test
+    fun `an email about the account says what to do if it wasn't the person, and can't be turned off`() {
+        val payment = renderer.render(outbox(NotificationType.PAYMENT_DETAILS_CHANGED, ResourceType.GROUP), ama, null)
+        val address = renderer.render(outbox(NotificationType.EMAIL_CHANGED, ResourceType.GROUP), ama, null)
+
+        assertThat(payment.text).contains("If this wasn't you, change your password now")
+        assertThat(address.text).contains("If this wasn't you, open FairShare where you're still signed in, change your email back")
+        listOf(payment, address).forEach {
+            assertThat(
+                it.text,
+            ).contains("Open your account: https://app.example/account", "because it's about the security of your account")
+            assertThat(it.html).contains("href=\"https://app.example/account\"", "If this wasn&#39;t you")
+            assertThat(it.text + it.html).doesNotContain("unsubscribe", "Turn off", "null")
+            assertThat(it.headers).isEmpty()
+        }
+    }
+
+    @Test
     fun `the footer and headers unsubscribe from that kind of email only`() {
         val activity = renderer.render(outbox(NotificationType.SETTLEMENT_CONFIRMED, ResourceType.SETTLEMENT), ama, "Flat 4")
         val reminder = renderer.render(outbox(NotificationType.BALANCE_REMINDER, ResourceType.GROUP), ama, "Flat 4")

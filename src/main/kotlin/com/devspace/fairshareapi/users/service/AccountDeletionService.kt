@@ -29,7 +29,8 @@ class AccountDeletionService(
 ) {
     @Transactional
     fun deleteAccount() {
-        val user = userService.getAuthenticatedUserWithIdentities()
+        // Locked first, so no change made to the account at the same moment is left behind
+        val user = userService.internalLockAuthenticatedUser()
         val now = Instant.now()
 
         // Throws, changing nothing, while any group blocks leaving
@@ -47,6 +48,8 @@ class AccountDeletionService(
             providerAvatarUrl = null
             activityEmails = false
             reminderEmails = false
+            phoneNumber = null
+            emailFromTokenAt = null
             profileLastUpdatedBy = "ACCOUNT_DELETION"
             deletedAt = now
         }
@@ -68,6 +71,7 @@ class AccountDeletionService(
             "DELETE FROM notifications WHERE user_id = :userId",
             "DELETE FROM email_outbox WHERE user_id = :userId",
             "DELETE FROM idempotency_keys WHERE user_id = :userId",
+            "DELETE FROM payment_details WHERE user_id = :userId",
             "DELETE FROM user_seen WHERE user_id = :userId",
             // Decided requests stay as the group's record of who let whom in
             "DELETE FROM group_join_requests WHERE user_id = :userId AND status = 'PENDING'",

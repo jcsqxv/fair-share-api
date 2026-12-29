@@ -2,10 +2,12 @@ import { Html } from '../../components/Html'
 import { Page } from '../../components/Page'
 import type { PageContext } from '../KcContext'
 import type { I18n } from '../i18n'
+import { isTaken } from '../takenEmail'
 
 type ErrorPageProps = { kcContext: PageContext<'error.ftl'>; i18n: I18n }
 
-export function ErrorPage({ kcContext, i18n: { msgStr } }: ErrorPageProps) {
+export function ErrorPage({ kcContext, i18n }: ErrorPageProps) {
+  const { msgStr } = i18n
   const { client, message, skipLink, url } = kcContext
   const linkRanOut = [
     msgStr('expiredActionTokenNoSessionMessage'),
@@ -21,6 +23,9 @@ export function ErrorPage({ kcContext, i18n: { msgStr } }: ErrorPageProps) {
       lead={
         linkRanOut ? (
           'Links work once, and only for a short time. Sign in and we’ll send a new one.'
+        ) : isTaken(message.summary, i18n) ? (
+          // Someone else took it between the email and opening its link.
+          'Another account uses this email now, so yours hasn’t changed.'
         ) : (
           <Html>{message.summary}</Html>
         )

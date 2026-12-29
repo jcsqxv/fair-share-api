@@ -48,6 +48,18 @@ const { useI18n, ofTypeI18n } = i18nBuilder
       emailVerifiedMessage: 'Your email is confirmed.',
       emailVerifiedAlreadyMessage: 'You’ve already confirmed your email.',
 
+      emailUpdateConfirmationSentTitle: 'Check your email',
+      emailUpdateConfirmationSent:
+        'We sent a link to {0}. Your email changes once you open it, and nothing changes until then.',
+      emailUpdatedTitle: 'Your email is changed',
+      emailUpdated: 'From now on, you sign in with {0}.',
+      // The link was opened before
+      staleEmailVerificationLink:
+        'This link doesn’t work any more. You may have opened it already.',
+      // The person kept their email, or asked for a link to another address
+      emailVerificationCancelled:
+        'This link doesn’t work any more. You kept your email, or asked for a newer link.',
+
       expiredActionTokenNoSessionMessage: 'That link has run out',
       expiredActionTokenSessionExistsMessage:
         'That link has run out. Sign in and we’ll send a new one.',

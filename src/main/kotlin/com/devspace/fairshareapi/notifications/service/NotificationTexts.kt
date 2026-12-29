@@ -220,7 +220,27 @@ object NotificationTexts {
         NotificationMessage("${title.typed()} stopped repeating", "${people.size} people on it aren't in the group any more.")
     }
 
+    /** Emailed to the person themself. [change] is one of the three below; more are added on lines of their own. */
+    fun paymentDetailsChanged(change: String) = NotificationMessage("Your payment details changed", change)
+
+    // Only the service or bank: never a number or a name on an account
+    fun paymentDetailAdded(service: String) = "${service.typed()} was added."
+
+    fun paymentDetailChanged(
+        before: String,
+        after: String,
+    ) = if (before == after) "${after.typed()} was changed." else "${before.typed()} was changed to ${after.typed()}."
+
+    fun paymentDetailRemoved(service: String) = "${service.typed()} was removed."
+
+    const val MORE_CHANGES = "There were more changes after that."
+
+    /** Sent to the old address, so it doesn't say what the new one is. */
+    fun emailChanged() =
+        NotificationMessage("Your FairShare email was changed", "You no longer sign in to FairShare with this address, but with a new one.")
+
     /** What someone typed, unable to stand in for a name. */
+
     private fun String.typed(): String = replace(ACTOR, "")
 
     /** [amount] minor units shown in major units, such as "USD 1,200.00", with the currency's own decimals. */

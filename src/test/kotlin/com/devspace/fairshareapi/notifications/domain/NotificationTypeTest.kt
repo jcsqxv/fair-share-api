@@ -26,6 +26,15 @@ class NotificationTypeTest {
     }
 
     @Test
+    fun `a change to the account is emailed only, and nobody can turn that off`() {
+        listOf(NotificationType.PAYMENT_DETAILS_CHANGED, NotificationType.EMAIL_CHANGED).forEach {
+            assertThat(it.inApp).describedAs(it.name).isFalse()
+            assertThat(it.email).describedAs(it.name).isTrue()
+            assertThat(EmailCategory.of(it)).describedAs(it.name).isNull()
+        }
+    }
+
+    @Test
     fun `changes to expenses are shown in the app only, as they are too common to email about`() {
         expenseChanges.forEach {
             assertThat(it.inApp).describedAs(it.name).isTrue()
@@ -42,6 +51,8 @@ class NotificationTypeTest {
                     NotificationType.MEMBER_JOINED,
                     NotificationType.JOIN_APPROVED,
                     NotificationType.JOIN_REJECTED,
+                    NotificationType.PAYMENT_DETAILS_CHANGED,
+                    NotificationType.EMAIL_CHANGED,
                 ) - expenseChanges
 
         both.forEach {
