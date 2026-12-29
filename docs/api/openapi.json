@@ -1,6 +1,16 @@
 {
   "components" : {
     "schemas" : {
+      "AccountDeletionDTO" : {
+        "properties" : {
+          "signInDeleted" : {
+            "description" : "Whether the email, password and sessions the person signs in with are deleted too. False when Keycloak couldn't be reached or refused: the account is deleted, and the person can delete their sign-in on Keycloak's page.",
+            "type" : "boolean"
+          }
+        },
+        "required" : [ "signInDeleted" ],
+        "type" : "object"
+      },
       "AuditLogDTO" : {
         "properties" : {
           "action" : {
@@ -2043,10 +2053,18 @@
   "paths" : {
     "/api/v1/account" : {
       "delete" : {
+        "description" : "Deletes the account at once, and then what the person signs in with. Needs an access token of someone who has just signed in, by default at most 5 minutes ago by its `auth_time`, which a refreshed token keeps. Otherwise `403 FRESH_SIGN_IN_REQUIRED`, and `400 ACCOUNT_DELETION_BLOCKED` while a group isn't settled, with the groups in `details`. After either, nothing is deleted.",
         "operationId" : "deleteAccount",
         "responses" : {
-          "204" : {
-            "description" : "No Content"
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AccountDeletionDTO"
+                }
+              }
+            },
+            "description" : "OK"
           },
           "400" : {
             "content" : {

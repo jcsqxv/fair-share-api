@@ -3,6 +3,7 @@ package com.devspace.fairshareapi.users.controller
 import com.devspace.fairshareapi.groups.domain.Group
 import com.devspace.fairshareapi.notifications.shown
 import com.devspace.fairshareapi.shared.storage.S3ApiTestBase
+import com.devspace.fairshareapi.users.service.FakeKeycloak
 import org.assertj.core.api.Assertions.assertThat
 import org.hamcrest.Matchers.containsString
 import org.hamcrest.Matchers.everyItem
@@ -30,6 +31,8 @@ import java.time.LocalDate
 import java.time.ZoneOffset
 import java.util.HexFormat
 import java.util.UUID
+import java.util.concurrent.Callable
+import java.util.concurrent.Executors
 
 /** Deleting an account anonymises the person and keeps the group's money history. */
 class AccountDeletionIntegrationTest : S3ApiTestBase() {
@@ -49,6 +52,7 @@ class AccountDeletionIntegrationTest : S3ApiTestBase() {
 
     @BeforeEach
     fun setUp() {
+        keycloak.reset()
         ama = createUser("Ama")
         kofi = createUser("Kofi")
         yaw = createUser("Yaw")
@@ -73,7 +77,7 @@ class AccountDeletionIntegrationTest : S3ApiTestBase() {
             mockMvc.put("/api/v1/account/seen/tour") { header("Authorization", it.bearer) }.andExpect { status { isNoContent() } }
         }
 
-        deleteAccount(kofi).andExpect { status { isNoContent() } }
+        deleteAccount(kofi).andExpect { status { isOk() } }
 
         assertThat(count("SELECT count(*) FROM user_seen WHERE user_id = ?", kofi.id)).isZero()
         assertThat(count("SELECT count(*) FROM user_seen WHERE user_id = ?", yaw.id)).isEqualTo(1)
@@ -130,7 +134,7 @@ class AccountDeletionIntegrationTest : S3ApiTestBase() {
             """{"kind": "MOBILE_MONEY", "service": "MTN MoMo", "number": "0241234567", "accountName": "Kofi Mensah"}""",
         )
 
-        deleteAccount(kofi).andExpect { status { isNoContent() } }
+        deleteAccount(kofi).andExpect { status { isOk() } }
 
         assertThat(count("SELECT count(*) FROM users WHERE id = ? AND phone_number IS NOT NULL", kofi.id)).isZero()
         assertThat(count("SELECT count(*) FROM group_members WHERE user_id = ? AND phone_number_shown", kofi.id)).isZero()
@@ -147,7 +151,7 @@ class AccountDeletionIntegrationTest : S3ApiTestBase() {
 
     @Test
     fun `the others are told in the app, without the person's name`() {
-        deleteAccount(kofi).andExpect { status { isNoContent() } }
+        deleteAccount(kofi).andExpect { status { isOk() } }
 
         assertThat(
             jdbcTemplate.queryForList(
@@ -164,7 +168,7 @@ class AccountDeletionIntegrationTest : S3ApiTestBase() {
         expense(paidBy = kofi, 600, kofi, yaw)
         settlement(from = yaw, to = kofi, 300, "CONFIRMED")
 
-        deleteAccount(kofi).andExpect { status { isNoContent() } }
+        deleteAccount(kofi).andExpect { status { isOk() } }
 
         mockMvc.get("/api/v1/notifications?groupId=${group.id}") { header("Authorization", yaw.bearer) }.andExpect {
             status { isOk() }
@@ -178,7 +182,7 @@ class AccountDeletionIntegrationTest : S3ApiTestBase() {
     @Test
     fun `the deleted person's token stops working, and signing in again starts afresh`() {
         val subject = subjectOf(kofi)
-        deleteAccount(kofi).andExpect { status { isNoContent() } }
+        deleteAccount(kofi).andExpect { status { isOk() } }
 
         mockMvc.get("/api/v1/account") { header("Authorization", kofi.bearer) }.andExpect { status { isUnauthorized() } }
 
@@ -220,13 +224,96 @@ class AccountDeletionIntegrationTest : S3ApiTestBase() {
             jdbcTemplate.queryForObject("SELECT display_name FROM users WHERE id = ?", String::class.java, kofi.id),
         ).isEqualTo("Kofi")
         assertThat(count("SELECT count(*) FROM external_identities WHERE user_id = ?", kofi.id)).isEqualTo(1)
+        assertThat(keycloak.requests).isEmpty()
+    }
+
+    @Test
+    fun `the sign-in is deleted as well, with the person's token, once the account is deleted for good`() {
+        var deletedBefore = 0
+        keycloak.answers =
+            listOf {
+                // Another connection sees only what is committed
+                deletedBefore = count("SELECT count(*) FROM users WHERE id = ? AND deleted_at IS NOT NULL", kofi.id)
+                204
+            }
+
+        deleteAccount(kofi).andExpect {
+            status { isOk() }
+            jsonPath("$.signInDeleted") { value(true) }
+        }
+
+        assertThat(keycloak.requests).containsExactly("DELETE ${kofi.bearer}")
+        assertThat(deletedBefore).isEqualTo(1)
+    }
+
+    @Test
+    fun `when Keycloak refuses or fails, the account stays deleted and the answer says so`() {
+        listOf(kofi to 403, yaw to 500).forEach { (person, status) ->
+            keycloak.answers = listOf(FakeKeycloak.answering(status))
+
+            deleteAccount(person).andExpect {
+                status { isOk() }
+                jsonPath("$.signInDeleted") { value(false) }
+            }
+
+            assertThat(isDeleted(person)).isTrue()
+        }
+    }
+
+    @Test
+    fun `an old sign-in, also with a token refreshed just now, or an unknown one deletes nothing`() {
+        val now = Instant.now()
+        val refused =
+            mapOf(
+                "too old" to now.minusSeconds(5 * 60 + 5).epochSecond,
+                "missing" to null,
+                "not a time" to "now",
+                "in the future" to now.plusSeconds(3600).epochSecond,
+            )
+        refused.forEach { (why, signedInAt) ->
+            mockMvc.delete("/api/v1/account") { header("Authorization", signInAgain(kofi, signedInAt)) }.andExpect {
+                status { isForbidden() }
+                jsonPath("$.error.code") { value("FRESH_SIGN_IN_REQUIRED") }
+            }
+            assertThat(isDeleted(kofi)).describedAs(why).isFalse()
+        }
+        assertThat(memberStatus(kofi)).isEqualTo("ACTIVE")
+        assertThat(keycloak.requests).isEmpty()
+
+        val justInTime = signInAgain(kofi, now.minusSeconds(4 * 60).epochSecond)
+        mockMvc.delete("/api/v1/account") { header("Authorization", justInTime) }.andExpect { status { isOk() } }
+        assertThat(isDeleted(kofi)).isTrue()
+    }
+
+    @Test
+    fun `without a token nobody is asked`() {
+        mockMvc.delete("/api/v1/account").andExpect { status { isUnauthorized() } }
+
+        assertThat(keycloak.requests).isEmpty()
+    }
+
+    @Test
+    fun `asking twice, or twice at once, deletes one account once`() {
+        val statuses =
+            Executors.newFixedThreadPool(2).use { pool ->
+                pool
+                    .invokeAll(List(2) { Callable { deleteAccount(kofi).andReturn().response.status } })
+                    .map { it.get() }
+            }
+
+        assertThat(statuses).containsOnlyOnce(200)
+        // The other came too late for the token, or for the account
+        assertThat(statuses - 200).allMatch { it == 401 || it == 403 }
+        deleteAccount(kofi).andExpect { status { isUnauthorized() } }
+        assertThat(keycloak.requests).hasSize(1)
+        assertThat(isDeleted(ama) || isDeleted(yaw)).isFalse()
     }
 
     @Test
     fun `a group whose only active member is deleting is archived`() {
         val solo = createGroup(yaw)
 
-        deleteAccount(yaw).andExpect { status { isNoContent() } }
+        deleteAccount(yaw).andExpect { status { isOk() } }
 
         assertThat(jdbcTemplate.queryForObject("SELECT status FROM groups WHERE id = ?", String::class.java, solo.id)).isEqualTo("ARCHIVED")
     }
@@ -240,7 +327,7 @@ class AccountDeletionIntegrationTest : S3ApiTestBase() {
             }.andExpect { status { isOk() } }
         assertThat(objectKeys()).hasSize(1)
 
-        deleteAccount(kofi).andExpect { status { isNoContent() } }
+        deleteAccount(kofi).andExpect { status { isOk() } }
 
         assertThat(objectKeys()).isEmpty()
     }
@@ -255,12 +342,34 @@ class AccountDeletionIntegrationTest : S3ApiTestBase() {
             kofi.id,
         )
 
-        deleteAccount(kofi).andExpect { status { isNoContent() } }
+        deleteAccount(kofi).andExpect { status { isOk() } }
 
         assertThat(count("SELECT count(*) FROM group_join_requests WHERE user_id = ? AND status = 'PENDING'", kofi.id)).isZero()
     }
 
     private fun deleteAccount(user: TestUser): ResultActionsDsl = mockMvc.delete("/api/v1/account") { header("Authorization", user.bearer) }
+
+    private fun isDeleted(user: TestUser): Boolean =
+        count("SELECT count(*) FROM users WHERE id = ? AND deleted_at IS NOT NULL", user.id) == 1
+
+    /** A new token of the same person, who signed in at [signedInAt]. */
+    private fun signInAgain(
+        user: TestUser,
+        signedInAt: Any?,
+    ): String {
+        val token = "again-${UUID.randomUUID()}"
+        val claims = jwt(token, subjectOf(user), user.user.email, issuedAt = Instant.now())
+        whenever(jwtDecoder.decode(token)).thenReturn(
+            Jwt
+                .withTokenValue(token)
+                .headers { it += claims.headers }
+                .claims { all ->
+                    all += claims.claims
+                    signedInAt?.let { all["auth_time"] = it }
+                }.build(),
+        )
+        return "Bearer $token"
+    }
 
     private fun expense(
         paidBy: TestUser,

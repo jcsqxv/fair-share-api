@@ -62,6 +62,7 @@ abstract class ApiSecurityTestBase : BaseIntegrationTest() {
                 .claim("email", email)
                 .claim("email_verified", true)
                 .claim("name", name)
+                .claim("auth_time", Instant.now().epochSecond)
                 .issuedAt(Instant.now())
                 .expiresAt(Instant.now().plusSeconds(300))
                 .build()
