@@ -12,6 +12,7 @@ const loginResetCredentialsUrl =
   '/realms/x/login-actions/reset-credentials?client_id=web&tab_id=mine&client_data=abc'
 
 const kcContextExtensionPerPage: KcContextExtensionPerPage = {
+  'login.ftl': {},
   'register.ftl': { client: { baseUrl: 'https://app.example.com/' } },
   'login-update-password.ftl': {},
   'login-verify-email.ftl': { client: {}, url: { loginResetCredentialsUrl } },

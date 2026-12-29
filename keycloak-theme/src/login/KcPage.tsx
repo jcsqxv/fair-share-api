@@ -3,6 +3,7 @@ import type { ClassKey } from 'keycloakify/login'
 
 import type { KcContext } from './KcContext'
 import { useI18n } from './i18n'
+import { Confirm } from './pages/Confirm'
 import { DeleteAccount } from './pages/DeleteAccount'
 import { Info } from './pages/Info'
 import { Login } from './pages/Login'
@@ -26,6 +27,9 @@ export default function KcPage({ kcContext }: { kcContext: KcContext }) {
     case 'login.ftl':
       // Keycloak's page has the passkey script, which this design doesn't.
       if (kcContext.enableWebAuthnConditionalUI) break
+      // Hidden, because Keycloak knows already who it is.
+      if (kcContext.usernameHidden)
+        return <Confirm kcContext={kcContext} i18n={i18n} />
       return <Login kcContext={kcContext} i18n={i18n} />
     case 'register.ftl':
       if (!asksOnlyForNameAndEmail(kcContext)) break

@@ -1,5 +1,6 @@
 package com.devspace.fairshareapi.users.controller
 
+import com.devspace.fairshareapi.users.dto.AccountDeletionDTO
 import com.devspace.fairshareapi.users.dto.UpdateAccountRequest
 import com.devspace.fairshareapi.users.dto.UserDetailDTO
 import com.devspace.fairshareapi.users.service.AccountDeletionService
@@ -8,6 +9,8 @@ import io.swagger.v3.oas.annotations.Operation
 import jakarta.validation.Valid
 import org.springframework.http.HttpStatus
 import org.springframework.http.MediaType
+import org.springframework.security.core.annotation.AuthenticationPrincipal
+import org.springframework.security.oauth2.jwt.Jwt
 import org.springframework.web.bind.annotation.DeleteMapping
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PatchMapping
@@ -31,9 +34,17 @@ class UserController(
      * Deletes the account at once: refused with ACCOUNT_DELETION_BLOCKED while any group
      * would block leaving it; otherwise the person is anonymised and their login's tokens stop working.
      */
+    @Operation(
+        description =
+            "Deletes the account at once, and then what the person signs in with. Needs an access token of someone who has " +
+                "just signed in, by default at most 5 minutes ago by its `auth_time`, which a refreshed token keeps. Otherwise " +
+                "`403 FRESH_SIGN_IN_REQUIRED`, and `400 ACCOUNT_DELETION_BLOCKED` while a group isn't settled, with the groups " +
+                "in `details`. After either, nothing is deleted.",
+    )
     @DeleteMapping
-    @ResponseStatus(HttpStatus.NO_CONTENT)
-    fun deleteAccount() = accountDeletionService.deleteAccount()
+    fun deleteAccount(
+        @AuthenticationPrincipal token: Jwt,
+    ): AccountDeletionDTO = accountDeletionService.deleteAccount(token)
 
     @GetMapping
     fun getAccountDetails(): UserDetailDTO = userService.getAccountDetails()

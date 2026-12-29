@@ -278,6 +278,12 @@ class GlobalExceptionHandler : ResponseEntityExceptionHandler() {
             ErrorResponse(ErrorBody(code = "ACCESS_DENIED", message = ex.message ?: "Access denied")),
         )
 
+    @ExceptionHandler(FreshSignInRequiredException::class)
+    fun handleFreshSignInRequired(ex: FreshSignInRequiredException): ResponseEntity<ErrorResponse> =
+        ResponseEntity.status(HttpStatus.FORBIDDEN).body(
+            ErrorResponse(ErrorBody(code = ex.code, message = ex.message ?: "Sign in again")),
+        )
+
     @ExceptionHandler(UnsupportedFileTypeException::class)
     fun handleUnsupportedFileTypeException(ex: UnsupportedFileTypeException): ResponseEntity<ErrorResponse> =
         ResponseEntity.status(HttpStatus.UNSUPPORTED_MEDIA_TYPE).body(

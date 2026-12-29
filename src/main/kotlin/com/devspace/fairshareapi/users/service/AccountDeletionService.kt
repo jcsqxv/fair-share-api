@@ -5,12 +5,17 @@ import com.devspace.fairshareapi.audit.domain.AuditResourceType
 import com.devspace.fairshareapi.audit.service.AuditLogService
 import com.devspace.fairshareapi.comments.service.CommentService
 import com.devspace.fairshareapi.groups.service.GroupService
+import com.devspace.fairshareapi.shared.exception.FreshSignInRequiredException
 import com.devspace.fairshareapi.shared.storage.ImageUploads
 import com.devspace.fairshareapi.users.domain.DELETED_USER_NAME
+import com.devspace.fairshareapi.users.dto.AccountDeletionDTO
 import com.devspace.fairshareapi.users.repository.UserRepository
+import org.springframework.beans.factory.annotation.Value
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate
+import org.springframework.security.oauth2.jwt.Jwt
 import org.springframework.stereotype.Service
-import org.springframework.transaction.annotation.Transactional
+import org.springframework.transaction.support.TransactionTemplate
+import java.time.Duration
 import java.time.Instant
 
 /**
@@ -28,9 +33,29 @@ class AccountDeletionService(
     private val auditLogService: AuditLogService,
     private val commentService: CommentService,
     private val jdbcTemplate: NamedParameterJdbcTemplate,
+    private val transactionTemplate: TransactionTemplate,
+    private val signInDeletion: SignInDeletion,
+    @param:Value($$"${app.account-deletion.max-sign-in-age}") private val maxSignInAge: Duration,
 ) {
-    @Transactional
-    fun deleteAccount() {
+    /**
+     * Deletes the account of the caller, whose access token is [token], and then what they sign in with. The second
+     * can fail, and the account stays deleted all the same: only what is saved for good is worth deleting a sign-in for.
+     */
+    fun deleteAccount(token: Jwt): AccountDeletionDTO {
+        if (!isFreshSignIn(token)) throw FreshSignInRequiredException()
+        transactionTemplate.executeWithoutResult { deleteAccountData() }
+        return AccountDeletionDTO(signInDeleted = signInDeletion.delete(token.tokenValue))
+    }
+
+    /** By when the person signed in, not when the token was issued, which is later for a refreshed one. */
+    private fun isFreshSignIn(token: Jwt): Boolean {
+        val signedInAt = token.getClaim<Any>("auth_time") as? Number ?: return false
+        val age = Duration.between(Instant.ofEpochSecond(signedInAt.toLong()), Instant.now())
+        // Keycloak's clock may be a little ahead
+        return age <= maxSignInAge && age >= CLOCK_DIFFERENCE.negated()
+    }
+
+    private fun deleteAccountData() {
         // Locked first, so no change made to the account at the same moment is left behind
         val user = userService.internalLockAuthenticatedUser()
         val now = Instant.now()
@@ -81,5 +106,9 @@ class AccountDeletionService(
             "UPDATE audit_logs SET ip_address = NULL WHERE actor_id = :userId AND ip_address IS NOT NULL",
         ).forEach { jdbcTemplate.update(it, params) }
         commentService.internalDeleteAllBy(user.id)
+    }
+
+    private companion object {
+        val CLOCK_DIFFERENCE: Duration = Duration.ofMinutes(1)
     }
 }
