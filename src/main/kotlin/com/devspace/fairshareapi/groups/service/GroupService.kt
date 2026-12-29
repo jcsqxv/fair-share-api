@@ -485,6 +485,14 @@ class GroupService(
         userId: UUID,
     ): Boolean = groupMemberRepository.existsByGroupIdAndUserIdAndStatusIn(groupId, userId, FORMER_OR_ACTIVE)
 
+    /** Records that a payment by [userId] was confirmed just now and left them owing nothing. */
+    internal fun internalRecordSettledUp(
+        groupId: UUID,
+        userId: UUID,
+    ) {
+        groupMemberRepository.recordSettledUp(groupId, userId, Instant.now())
+    }
+
     internal fun isActiveMember(
         groupId: UUID,
         userId: UUID,

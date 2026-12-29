@@ -145,6 +145,10 @@ class SettlementService(
             NotificationType.SETTLEMENT_CONFIRMED,
             settlement.payerId,
         ) { actor, currency -> NotificationTexts.settlementConfirmed(actor, settlement.amount, currency) }
+        // From now on they can't object to the expenses this payment settled
+        if (balanceService.getDerivedBalance(groupId, settlement.payerId) >= 0) {
+            groupService.internalRecordSettledUp(groupId, settlement.payerId)
+        }
         return toDTO(settlement.id)
     }
 
