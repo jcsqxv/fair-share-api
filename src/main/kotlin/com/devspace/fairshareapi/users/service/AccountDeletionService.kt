@@ -49,6 +49,7 @@ class AccountDeletionService(
             activityEmails = false
             reminderEmails = false
             phoneNumber = null
+            emailFromTokenAt = null
             profileLastUpdatedBy = "ACCOUNT_DELETION"
             deletedAt = now
         }

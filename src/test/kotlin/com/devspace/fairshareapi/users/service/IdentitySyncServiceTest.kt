@@ -1,5 +1,6 @@
 package com.devspace.fairshareapi.users.service
 
+import com.devspace.fairshareapi.notifications.service.SecurityEmails
 import com.devspace.fairshareapi.users.domain.ExternalIdentity
 import com.devspace.fairshareapi.users.domain.User
 import com.devspace.fairshareapi.users.repository.ExternalIdentityRepository
@@ -11,6 +12,7 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import org.mockito.kotlin.any
+import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.times
@@ -29,6 +31,7 @@ class IdentitySyncServiceTest {
     private val userRepository: UserRepository = mock()
     private val externalIdentityRepository: ExternalIdentityRepository = mock()
     private val transactionManager: PlatformTransactionManager = mock()
+    private val securityEmails: SecurityEmails = mock()
     private val defaultProviderName = "keycloak"
 
     private lateinit var service: IdentitySyncService
@@ -43,6 +46,7 @@ class IdentitySyncServiceTest {
                 externalIdentityRepository = externalIdentityRepository,
                 deletedIdentities = mock(),
                 transactionTemplate = TransactionTemplate(transactionManager),
+                securityEmails = securityEmails,
             )
     }
 
@@ -352,12 +356,12 @@ class IdentitySyncServiceTest {
 
         whenever(externalIdentityRepository.findByProviderNameAndExternalSubject(defaultProviderName, "sub-123"))
             .thenReturn(identity)
-        whenever(userRepository.save(any<User>())).thenAnswer { it.arguments[0] }
+        whenever(userRepository.replaceEmail(eq(user.id), eq("test@example.com"), eq("changed@example.com"), any())).thenReturn(1)
 
         val result = service.syncUser(jwt)
 
         assertThat(result.email).isEqualTo("changed@example.com")
-        verify(userRepository).save(user)
+        verify(securityEmails).emailChanged(user.id, "test@example.com")
     }
 
     @Test

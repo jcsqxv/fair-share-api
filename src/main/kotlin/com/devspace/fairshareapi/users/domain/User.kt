@@ -43,6 +43,8 @@ class User(
     // "+" and digits. Others only see it in groups where the person shows it (GroupMember.phoneNumberShown)
     @Column(length = 16)
     var phoneNumber: String? = null,
+    // When the token that brought the current email was issued; empty while it never changed
+    var emailFromTokenAt: Instant? = null,
     // Set when the account is deleted and anonymised
     var deletedAt: Instant? = null,
     @OneToMany(mappedBy = "user", cascade = [CascadeType.ALL], orphanRemoval = true)
