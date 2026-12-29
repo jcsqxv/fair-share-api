@@ -173,6 +173,138 @@ describe('sign in', () => {
   })
 })
 
+describe('confirm it’s you', () => {
+  const google = {
+    displayInfo: true,
+    providers: [
+      {
+        loginUrl: '/google',
+        alias: 'google',
+        providerId: 'google',
+        displayName: 'Google',
+      },
+    ],
+  }
+  const confirm = (overrides = {}) =>
+    getKcContextMock({
+      pageId: 'login.ftl',
+      overrides: {
+        usernameHidden: true,
+        registrationDisabled: true,
+        auth: { attemptedUsername: 'ama@example.com' },
+        realm: { rememberMe: true, resetPasswordAllowed: true },
+        message: message('info', 'Please re-authenticate to continue'),
+        ...overrides,
+      },
+    })
+  const lead = () =>
+    screen.getByRole('heading', { level: 1 }).nextElementSibling
+
+  it('asks only for the password, and says whose', async () => {
+    const context = confirm()
+    showPage(context)
+
+    await title('Confirm it’s you')
+    expect(lead()).toHaveTextContent(
+      /^Enter the password for ama@example.com to go on\.$/,
+    )
+    expect(screen.getByLabelText('Password')).toHaveFocus()
+    expect(screen.queryByRole('textbox')).not.toBeInTheDocument()
+    expect(screen.queryByRole('checkbox')).not.toBeInTheDocument()
+    expect(screen.queryByRole('status')).not.toBeInTheDocument()
+    expect(document.body).not.toHaveTextContent('re-authenticate')
+    expect(screen.getByRole('button', { name: 'Continue' })).toBeEnabled()
+    expect(screen.getAllByRole('link')).toHaveLength(1)
+    expect(
+      screen.getByRole('link', { name: 'Forgot your password?' }),
+    ).toHaveAttribute('href', context.url.loginResetCredentialsUrl)
+  })
+
+  it('cancels with a form of its own, which Keycloak answers', async () => {
+    const context = confirm()
+    showPage(context)
+
+    const cancel = await screen.findByRole('button', { name: 'Cancel' })
+    expect(cancel).toHaveAttribute('name', 'cancel')
+    const form = cancel.closest('form')!
+    expect(form).toHaveAttribute('action', context.url.loginAction)
+    expect(form).not.toContainElement(screen.getByLabelText('Password'))
+  })
+
+  it('says that the password is wrong, not the email', async () => {
+    showPage(
+      confirm({
+        message: undefined,
+        messagesPerField: fieldErrors({
+          password: 'That email or password isn’t right.',
+        }),
+      }),
+    )
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      /^That password isn’t right\.After several tries, wait a few minutes\.$/,
+    )
+    expect(screen.getByLabelText('Password')).toBeInvalid()
+  })
+
+  it('says what happened when it took too long', async () => {
+    showPage(
+      confirm({
+        message: message('error', 'That took too long. Sign in again.'),
+      }),
+    )
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'That took too long. Nothing has changed yet.',
+    )
+  })
+
+  it('says that a link for a new password was sent', async () => {
+    showPage(
+      confirm({
+        message: message(
+          'success',
+          'If there’s an account with that address, a link to set a new password is on its way.',
+        ),
+      }),
+    )
+
+    const status = await screen.findByRole('status')
+    expect(status).toHaveTextContent('Check your email')
+    expect(status).toHaveTextContent(
+      'A link to set a new password is on its way.',
+    )
+    expect(status).not.toHaveTextContent('If there’s an account')
+  })
+
+  it('leads someone without a password to Google', async () => {
+    showPage(confirm({ hasNoPassword: true, social: google }))
+
+    await title('Confirm it’s you')
+    expect(lead()).toHaveTextContent(
+      'ama@example.com signs in with Google. Continue there to go on.',
+    )
+    expect(screen.queryByLabelText('Password')).not.toBeInTheDocument()
+    expect(
+      screen.getByRole('link', { name: 'Continue with Google' }),
+    ).toHaveAttribute('href', '/google')
+    expect(screen.getByRole('button', { name: 'Cancel' })).toBeEnabled()
+  })
+
+  it('offers both to someone who has both', async () => {
+    showPage(confirm({ social: google }))
+
+    await title('Confirm it’s you')
+    expect(lead()).toHaveTextContent(
+      'Enter the password for ama@example.com to go on, or continue with Google.',
+    )
+    expect(screen.getByLabelText('Password')).toBeVisible()
+    expect(
+      screen.getByRole('link', { name: 'Continue with Google' }),
+    ).toBeVisible()
+  })
+})
+
 describe('create an account', () => {
   it('asks for one name and the email, and no password', async () => {
     const context = registerContext()

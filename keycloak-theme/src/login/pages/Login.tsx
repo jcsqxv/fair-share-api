@@ -17,20 +17,18 @@ export function Login({ kcContext, i18n }: LoginProps) {
       <LoginMessage kcContext={kcContext} i18n={i18n} error={error} />
       {realm.password && (
         <form action={url.loginAction} method="post">
-          {!kcContext.usernameHidden && (
-            <Field
-              id="username"
-              label="Email"
-              // Not "email": an account made by hand may have another username.
-              type="text"
-              inputMode="email"
-              autoCapitalize="none"
-              autoComplete="username"
-              defaultValue={login.username ?? ''}
-              aria-invalid={invalid}
-              autoFocus={!login.username}
-            />
-          )}
+          <Field
+            id="username"
+            label="Email"
+            // Not "email": an account made by hand may have another username.
+            type="text"
+            inputMode="email"
+            autoCapitalize="none"
+            autoComplete="username"
+            defaultValue={login.username ?? ''}
+            aria-invalid={invalid}
+            autoFocus={!login.username}
+          />
           <Field
             id="password"
             label="Password"
@@ -45,7 +43,7 @@ export function Login({ kcContext, i18n }: LoginProps) {
             value={auth?.selectedCredential ?? ''}
           />
           <div className="options">
-            {realm.rememberMe && !kcContext.usernameHidden && (
+            {realm.rememberMe && (
               <label className="check">
                 <input
                   type="checkbox"

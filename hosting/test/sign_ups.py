@@ -1,11 +1,13 @@
-"""Tries the limits on sign-ups and password links, and deleting a sign-in, in a running Keycloak, as a browser would.
-It uses networks of its own, and expects these limits: 3 sign-ups and 3 password links an hour, 18 sign-ups a day.
+"""Tries the limits on sign-ups and password links, confirming who one is, and deleting a sign-in, in a running Keycloak,
+as a browser would. It uses networks of its own, and expects these limits: 3 sign-ups and 3 password links
+an hour, and 18 sign-ups a day.
 KEYCLOAK_URL is reached as if through the proxy, and DIRECT_URL from an address that isn't the proxy's.
 
     KEYCLOAK_URL=http://127.0.0.1:... DIRECT_URL=http://127.0.0.1:... VISITOR_ADDRESS_HEADER=... REALM=... APP_URL=https://... MAIL_URL=http://127.0.0.1:... ADMIN=... ADMIN_PASSWORD=... \
       python3 hosting/test/sign_ups.py
 """
 
+import base64
 import html
 import http.client
 import itertools
@@ -217,18 +219,53 @@ password = secrets.token_urlsafe(24)
 person = "leaving@example.com"
 account = {"username": person, "email": person, "emailVerified": True, "enabled": True, "firstName": "Esi",
            "credentials": [{"type": "password", "value": password}]}
-admin("POST", "users", account)
-first_id = admin("GET", f"users?email={person}")[0]["id"]
-browser = Browser("198.51.100.5").open()
-browser.send_form(username=person, password=password)
-code = urllib.parse.parse_qs(urllib.parse.urlsplit(browser.left_to).query)["code"][0]
-status, tokens = token(grant_type="authorization_code", code=code, code_verifier=VERIFIER, redirect_uri=f"{APP}/")
-check("signing in works", status == 200)
+
+
+def new_person(email):
+    """A person of their own, made anew, with their id."""
+    admin("POST", "users", account | {"username": email, "email": email})
+    return admin("GET", f"users?email={email}")[0]["id"]
+
+
+def tokens_of(browser):
+    code = urllib.parse.parse_qs(urllib.parse.urlsplit(browser.left_to).query)["code"][0]
+    status, tokens = token(grant_type="authorization_code", code=code, code_verifier=VERIFIER, redirect_uri=f"{APP}/")
+    check("signing in works", status == 200)
+    return tokens
+
+
+def signed_in(email):
+    browser = Browser("198.51.100.5").open()
+    browser.send_form(username=email, password=password)
+    return browser, tokens_of(browser)
+
+
+def refreshed(tokens):
+    """New tokens, or None for someone who is gone."""
+    status, answer = token(grant_type="refresh_token", refresh_token=tokens["refresh_token"])
+    if status == 200:
+        return answer
+    check("an old token is refused", (status, answer["error"]) == (400, "invalid_grant"))
+    return None
+
+
+def signed_in_at(tokens):
+    payload = tokens["access_token"].split(".")[1]
+    return json.loads(base64.urlsafe_b64decode(payload + "=" * (-len(payload) % 4))).get("auth_time")
+
+
+def confirms(browser):
+    """Whether it shows the page for someone who is signed in, which doesn't ask for the email."""
+    return browser.is_on("login") and '"usernameHidden": true' in browser.page
+
+
+first_id = new_person(person)
+browser, tokens = signed_in(person)
 for keeps in (True, False):
     # Within the same second, Keycloak counts someone as having just signed in
     time.sleep(2)
     browser.open(kc_action="delete_account")
-    check("someone who is signed in has to give the password again", browser.is_on("login"))
+    check("someone who is signed in has to give the password again", confirms(browser))
     browser.send_form(username=person, password=password)
     check("then the page for deleting the sign-in shows", browser.is_on("delete-account-confirm"))
     browser.left_to = ""
@@ -239,8 +276,48 @@ for keeps in (True, False):
 check("it says that the sign-in is deleted", browser.is_on("info") and "Your sign-in is deleted" in browser.page)
 check("and leads back to the app", f'"baseUrl": "{APP}/"' in browser.page.replace("\\/", "/"))
 check("nobody has that email any more", admin("GET", f"users?email={person}") == [])
-status, answer = token(grant_type="refresh_token", refresh_token=tokens["refresh_token"])
-check("an old token is refused", (status, answer["error"]) == (400, "invalid_grant"))
-admin("POST", "users", account)
-check("the email is free, for someone new", admin("GET", f"users?email={person}")[0]["id"] != first_id)
+check("no new token for someone who is gone", refreshed(tokens) is None)
+check("the email is free, for someone new", new_person(person) != first_id)
 print("ok: a sign-in is deleted only after its password, its email is free, and its tokens are refused")
+
+browser, tokens = signed_in(person)
+time.sleep(2)
+browser.left_to = ""
+browser.open(prompt="login", state="mine")
+check("the app can ask for the password again", confirms(browser))
+check("the page says whose password", f'"attemptedUsername": "{person}"' in browser.page)
+browser.send_form(password="not the password")
+check("a wrong password leaves one on the page", confirms(browser) and not browser.left_to)
+browser.send_form(cancel="true")
+answer = urllib.parse.parse_qs(urllib.parse.urlsplit(browser.left_to).query)
+check("cancelling answers the app", (answer.get("error"), answer.get("state")) == (["access_denied"], ["mine"]))
+browser.left_to = ""
+browser.open(prompt="none")
+check("cancelling keeps the person signed in", signed_in_at(tokens_of(browser)) == signed_in_at(tokens))
+browser.left_to = ""
+browser.open(prompt="login").send_form(password=password)
+check("confirming makes the sign-in a new one", signed_in_at(tokens_of(browser)) > signed_in_at(tokens))
+browser.left_to = ""
+browser.open(prompt="login")
+sent = emails()
+browser.go(browser.address("loginResetCredentialsUrl"))
+check("a link for a new password is sent to them", emails() == sent + 1 and confirms(browser) and LINK_SENT in browser.page)
+for _ in range(8):
+    browser.send_form(password="not the password")
+check("a locked account stays on the same page", confirms(browser) and not browser.left_to)
+admin("DELETE", "attack-detection/brute-force/users")
+print("ok: someone who is signed in confirms with the password alone, or cancels and stays signed in")
+
+admin("POST", "identity-provider/instances", {"alias": "google", "providerId": "google", "enabled": True,
+                                              "config": {"clientId": "check", "clientSecret": "check"}})
+linked = admin("GET", f"users?email={person}")[0]["id"]
+link = {"identityProvider": "google", "userId": "1", "userName": person}
+admin("POST", f"users/{linked}/federated-identity/google", link)
+browser.open(prompt="login")
+check("someone with both can use both", confirms(browser) and "/broker/google/login" in browser.page.replace("\\/", "/"))
+check("a password is known", '"hasNoPassword": true' not in browser.page)
+for credential in admin("GET", f"users/{linked}/credentials"):
+    admin("DELETE", f"users/{linked}/credentials/{credential['id']}")
+browser.open(prompt="login")
+check("the page knows who has no password", confirms(browser) and '"hasNoPassword": true' in browser.page)
+print("ok: someone who signs in with Google confirms there")

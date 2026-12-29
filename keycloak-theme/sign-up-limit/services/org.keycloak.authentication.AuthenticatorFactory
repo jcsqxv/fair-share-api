@@ -1,1 +1,2 @@
 com.devspace.fairshare.keycloak.LimitedPasswordLink
+com.devspace.fairshare.keycloak.PasswordForm$Factory

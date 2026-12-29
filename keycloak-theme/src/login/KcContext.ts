@@ -9,6 +9,8 @@ export type KcContextExtension = {
 }
 
 export type KcContextExtensionPerPage = {
+  // From sign-up-limit, about someone who has to confirm that it's them.
+  'login.ftl': { hasNoPassword?: boolean }
   // Keycloak sends all of these, but Keycloakify's types leave them out.
   'register.ftl': { client: { baseUrl?: string } }
   'login-verify-email.ftl': {
