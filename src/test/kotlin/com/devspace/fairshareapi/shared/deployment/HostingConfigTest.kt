@@ -36,6 +36,16 @@ class HostingConfigTest {
     }
 
     @Test
+    fun `Keycloak limits sign-ups by the visitor that Fly's proxy names`() {
+        assertThat(keycloak["VISITOR_ADDRESS_HEADER"]).isEqualTo(api["SERVER_TOMCAT_REMOTEIP_REMOTEIPHEADER"]).isEqualTo("Fly-Client-IP")
+        // Without these two, Keycloak would believe that header from anyone
+        assertThat(keycloak["KC_PROXY_HEADERS"]).isEqualTo("xforwarded")
+        assertThat(keycloak["KC_PROXY_TRUSTED_ADDRESSES"]).isEqualTo("172.16.0.0/12")
+        // Mobile networks put many people behind one address
+        assertThat(keycloak.getValue("SIGN_UPS_PER_HOUR").toInt()).isGreaterThanOrEqualTo(20)
+    }
+
+    @Test
     fun `the API and Keycloak agree on their addresses`() {
         assertThat(api["KEYCLOAK_ISSUER_URI"]).isEqualTo("${keycloak["KC_HOSTNAME"]}/realms/fairshare")
         assertThat(api["FRONTEND_URL"]).isEqualTo(keycloak["FRONTEND_URL"])

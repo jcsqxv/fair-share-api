@@ -21,6 +21,13 @@ const { useI18n, ofTypeI18n } = i18nBuilder
       'error-user-attribute-required': 'Fill this in.',
       emailExistsMessage:
         'There’s already an account with this email. Sign in instead.',
+      // These three come from sign-up-limit
+      tooManySignUpsFromNetwork:
+        'Too many accounts were created from your network. Try again in an hour.',
+      tooManySignUpsToday:
+        'We can’t take new accounts right now. Try again tomorrow.',
+      tooManyPasswordLinks:
+        'Too many links were asked for from your network. Try again in an hour.',
 
       updatePasswordMessage: 'Choose a password to finish your account.',
       resetPasswordMessage: 'Choose a new password.',
