@@ -74,12 +74,6 @@ class ExpenseListIntegrationTest : BaseIntegrationTest() {
 
     @BeforeEach
     fun setup() {
-        expenseSplitRepository.deleteAll()
-        expenseRepository.deleteAll()
-        groupMemberRepository.deleteAll()
-        groupRepository.deleteAll()
-        userRepository.deleteAll()
-
         member1 = userRepository.save(User(email = "member1@test.com", displayName = "Member 1"))
         member2 = userRepository.save(User(email = "member2@test.com", displayName = "Member 2"))
         nonMember = userRepository.save(User(email = "nonmember@test.com", displayName = "Non Member"))
