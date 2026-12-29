@@ -24,6 +24,8 @@ data class UserDetailDTO(
     val phoneNumber: String? = null,
     @field:Schema(description = "The groups whose active members see the phone number, by name.")
     val phoneNumberShownIn: List<PhoneNumberGroupDTO> = emptyList(),
+    @field:Schema(description = "The most groups a person can be in. Null means no limit. Archived groups don't count.")
+    val groupLimit: Int? = null,
 ) {
     constructor(
         user: User,
@@ -31,6 +33,7 @@ data class UserDetailDTO(
         avatarUrl: String?,
         seen: List<String>,
         phoneNumberShownIn: List<PhoneNumberGroupDTO>,
+        groupLimit: Int?,
     ) : this(
         id = user.id,
         email = user.email,
@@ -44,6 +47,7 @@ data class UserDetailDTO(
         seen = seen,
         phoneNumber = user.phoneNumber,
         phoneNumberShownIn = phoneNumberShownIn,
+        groupLimit = groupLimit,
     )
 }
 

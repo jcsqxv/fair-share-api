@@ -1984,6 +1984,11 @@
           "email" : {
             "type" : "string"
           },
+          "groupLimit" : {
+            "description" : "The most groups a person can be in. Null means no limit. Archived groups don't count.",
+            "format" : "int32",
+            "type" : [ "integer", "null" ]
+          },
           "id" : {
             "format" : "uuid",
             "type" : "string"
