@@ -26,6 +26,7 @@ enum class IdempotencyScope {
     SETTLEMENT_CREATE,
     SETTLEMENT_PROOF_SEND,
     RECURRING_EXPENSE_CREATE,
+    COMMENT_ADD,
 }
 
 /**

@@ -132,6 +132,10 @@ data class SettlementDTO(
     )
     val canSendProof: Boolean,
     val canCancel: Boolean,
+    @field:Schema(description = "How many comments it has, without deleted ones.")
+    val commentCount: Long,
+    @field:Schema(description = "Whether the caller may comment on it now, whatever its status: not when the group is archived.")
+    val canComment: Boolean,
     @field:Schema(description = "Every proof and every reason, oldest first. Null in lists.")
     val history: List<SettlementHistoryDTO>?,
 )
@@ -143,6 +147,8 @@ fun Settlement.toDTO(
     currency: String,
     imageUrls: ImageUrls,
     may: Set<SettlementStep>,
+    commentCount: Long,
+    canComment: Boolean,
     earlier: List<EarlierProof>?,
 ): SettlementDTO {
     val from = UserSummaryDTO(payer, imageUrls.avatar(payer))
@@ -168,6 +174,8 @@ fun Settlement.toDTO(
         canDispute = SettlementStep.DISPUTE in may,
         canSendProof = SettlementStep.SEND_PROOF in may,
         canCancel = SettlementStep.CANCEL in may,
+        commentCount = commentCount,
+        canComment = canComment,
         history = earlier?.let { history(it, from, to, imageUrls) },
     )
 }

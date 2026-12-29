@@ -3,6 +3,7 @@ package com.devspace.fairshareapi.users.service
 import com.devspace.fairshareapi.audit.domain.AuditAction
 import com.devspace.fairshareapi.audit.domain.AuditResourceType
 import com.devspace.fairshareapi.audit.service.AuditLogService
+import com.devspace.fairshareapi.comments.service.CommentService
 import com.devspace.fairshareapi.groups.service.GroupService
 import com.devspace.fairshareapi.shared.storage.ImageUploads
 import com.devspace.fairshareapi.users.domain.DELETED_USER_NAME
@@ -25,6 +26,7 @@ class AccountDeletionService(
     private val deletedIdentities: DeletedIdentities,
     private val imageUploads: ImageUploads,
     private val auditLogService: AuditLogService,
+    private val commentService: CommentService,
     private val jdbcTemplate: NamedParameterJdbcTemplate,
 ) {
     @Transactional
@@ -78,5 +80,6 @@ class AccountDeletionService(
             // The only change ever made to the audit log: the IP addresses the person acted from
             "UPDATE audit_logs SET ip_address = NULL WHERE actor_id = :userId AND ip_address IS NOT NULL",
         ).forEach { jdbcTemplate.update(it, params) }
+        commentService.internalDeleteAllBy(user.id)
     }
 }

@@ -26,6 +26,10 @@ class ObjectionNotFoundException(
     id: Any,
 ) : EntityNotFoundException("OBJECTION_NOT_FOUND", "Objection with ID $id not found on this expense")
 
+class CommentNotFoundException(
+    id: Any,
+) : EntityNotFoundException("COMMENT_NOT_FOUND", "Comment with ID $id not found here")
+
 class RecurringExpenseNotFoundException(
     id: Any,
 ) : EntityNotFoundException("RECURRING_EXPENSE_NOT_FOUND", "Recurring expense with ID $id not found")
