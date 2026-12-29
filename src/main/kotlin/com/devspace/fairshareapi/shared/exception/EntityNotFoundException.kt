@@ -30,6 +30,10 @@ class RecurringExpenseNotFoundException(
     id: Any,
 ) : EntityNotFoundException("RECURRING_EXPENSE_NOT_FOUND", "Recurring expense with ID $id not found")
 
+class PaymentDetailNotFoundException(
+    id: Any,
+) : EntityNotFoundException("PAYMENT_DETAIL_NOT_FOUND", "Payment detail with ID $id not found")
+
 class SettlementNotFoundException(
     id: Any,
 ) : EntityNotFoundException("SETTLEMENT_NOT_FOUND", "Settlement with ID $id not found")

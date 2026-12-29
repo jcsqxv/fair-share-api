@@ -1272,6 +1272,68 @@
         "required" : [ "content", "page" ],
         "type" : "object"
       },
+      "PaymentDetailDTO" : {
+        "properties" : {
+          "accountName" : {
+            "type" : "string"
+          },
+          "changedAt" : {
+            "description" : "When it was added or last changed. Saving it without a change doesn't count.",
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "changedRecently" : {
+            "description" : "True for 7 days after it was added or changed. Whoever has to pay should then check with the person first, as someone who takes over an account would put in their own number.",
+            "type" : "boolean"
+          },
+          "id" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "kind" : {
+            "enum" : [ "MOBILE_MONEY", "BANK_ACCOUNT" ],
+            "type" : "string"
+          },
+          "number" : {
+            "type" : "string"
+          },
+          "service" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "accountName", "changedAt", "changedRecently", "id", "kind", "number", "service" ],
+        "type" : "object"
+      },
+      "PaymentDetailRequest" : {
+        "properties" : {
+          "accountName" : {
+            "description" : "The name the account is in.",
+            "maxLength" : 80,
+            "minLength" : 0,
+            "type" : "string"
+          },
+          "kind" : {
+            "enum" : [ "MOBILE_MONEY", "BANK_ACCOUNT" ],
+            "type" : "string"
+          },
+          "number" : {
+            "description" : "The phone or account number to pay to. Never a card number.",
+            "maxLength" : 34,
+            "minLength" : 0,
+            "pattern" : "[A-Za-z0-9 +-]*",
+            "type" : "string"
+          },
+          "service" : {
+            "description" : "The mobile money service or the bank.",
+            "example" : "MTN MoMo",
+            "maxLength" : 40,
+            "minLength" : 0,
+            "type" : "string"
+          }
+        },
+        "required" : [ "accountName", "kind", "number", "service" ],
+        "type" : "object"
+      },
       "PhoneNumberGroupDTO" : {
         "properties" : {
           "id" : {
@@ -2458,6 +2520,352 @@
           }
         },
         "tags" : [ "account-join-request-controller" ]
+      }
+    },
+    "/api/v1/account/payment-details" : {
+      "get" : {
+        "description" : "Where the caller gets paid, in the order they were added.",
+        "operationId" : "getOwnPaymentDetails",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "items" : {
+                    "$ref" : "#/components/schemas/PaymentDetailDTO"
+                  },
+                  "type" : "array"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "The request breaks a rule: `VALIDATION_ERROR` lists the fields in `details`; other codes name the rule, such as `ARCHIVED_GROUP`, `UNSETTLED_BALANCE` or `INVALID_STATE_TRANSITION`."
+          },
+          "401" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "No valid access token: `UNAUTHORIZED`."
+          },
+          "403" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "Not allowed for this person, such as a non-member or non-admin: `ACCESS_DENIED`."
+          },
+          "404" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "Not found, or not visible to this person: a `*_NOT_FOUND` code."
+          },
+          "429" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "Too many requests: `RATE_LIMITED`. The `Retry-After` header gives the seconds to wait."
+          },
+          "500" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "An unexpected error: `INTERNAL_SERVER_ERROR`. `reference` finds it in the API's logs."
+          }
+        },
+        "tags" : [ "payment-detail-controller" ]
+      },
+      "post" : {
+        "description" : "Adds a place where the caller gets paid. An account has at most 5 (`PAYMENT_DETAILS_LIMIT_REACHED`). The caller gets an email about it, as for changing and removing one; changes within 5 minutes share an email.",
+        "operationId" : "addPaymentDetail",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/PaymentDetailRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PaymentDetailDTO"
+                }
+              }
+            },
+            "description" : "Created"
+          },
+          "400" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "The request breaks a rule: `VALIDATION_ERROR` lists the fields in `details`; other codes name the rule, such as `ARCHIVED_GROUP`, `UNSETTLED_BALANCE` or `INVALID_STATE_TRANSITION`."
+          },
+          "401" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "No valid access token: `UNAUTHORIZED`."
+          },
+          "403" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "Not allowed for this person, such as a non-member or non-admin: `ACCESS_DENIED`."
+          },
+          "404" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "Not found, or not visible to this person: a `*_NOT_FOUND` code."
+          },
+          "429" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "Too many requests: `RATE_LIMITED`. The `Retry-After` header gives the seconds to wait."
+          },
+          "500" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "An unexpected error: `INTERNAL_SERVER_ERROR`. `reference` finds it in the API's logs."
+          }
+        },
+        "tags" : [ "payment-detail-controller" ]
+      }
+    },
+    "/api/v1/account/payment-details/{paymentDetailId}" : {
+      "delete" : {
+        "description" : "Removes one of the caller's. `PAYMENT_DETAIL_NOT_FOUND` when it isn't the caller's.",
+        "operationId" : "removePaymentDetail",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "paymentDetailId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          },
+          "400" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "The request breaks a rule: `VALIDATION_ERROR` lists the fields in `details`; other codes name the rule, such as `ARCHIVED_GROUP`, `UNSETTLED_BALANCE` or `INVALID_STATE_TRANSITION`."
+          },
+          "401" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "No valid access token: `UNAUTHORIZED`."
+          },
+          "403" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "Not allowed for this person, such as a non-member or non-admin: `ACCESS_DENIED`."
+          },
+          "404" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "Not found, or not visible to this person: a `*_NOT_FOUND` code."
+          },
+          "429" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "Too many requests: `RATE_LIMITED`. The `Retry-After` header gives the seconds to wait."
+          },
+          "500" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "An unexpected error: `INTERNAL_SERVER_ERROR`. `reference` finds it in the API's logs."
+          }
+        },
+        "tags" : [ "payment-detail-controller" ]
+      },
+      "put" : {
+        "description" : "Replaces one of the caller's. Saving it as it is changes nothing, `changedAt` included. `PAYMENT_DETAIL_NOT_FOUND` when it isn't the caller's.",
+        "operationId" : "updatePaymentDetail",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "paymentDetailId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/PaymentDetailRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PaymentDetailDTO"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "The request breaks a rule: `VALIDATION_ERROR` lists the fields in `details`; other codes name the rule, such as `ARCHIVED_GROUP`, `UNSETTLED_BALANCE` or `INVALID_STATE_TRANSITION`."
+          },
+          "401" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "No valid access token: `UNAUTHORIZED`."
+          },
+          "403" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "Not allowed for this person, such as a non-member or non-admin: `ACCESS_DENIED`."
+          },
+          "404" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "Not found, or not visible to this person: a `*_NOT_FOUND` code."
+          },
+          "429" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "Too many requests: `RATE_LIMITED`. The `Retry-After` header gives the seconds to wait."
+          },
+          "500" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "An unexpected error: `INTERNAL_SERVER_ERROR`. `reference` finds it in the API's logs."
+          }
+        },
+        "tags" : [ "payment-detail-controller" ]
       }
     },
     "/api/v1/account/seen/{name}" : {
@@ -6174,6 +6582,105 @@
           }
         },
         "tags" : [ "group-controller" ]
+      }
+    },
+    "/api/v1/groups/{groupId}/members/{userId}/payment-details" : {
+      "get" : {
+        "description" : "Where someone else gets paid, for a caller who can pay them: both are active members, the caller's balance in the group is below zero and the other person's is above zero. A payment that waits for confirmation changes no balance, so it doesn't take this away. In every other case the answer is the same `403 ACCESS_DENIED`, whether the person has payment details or not. An empty list means they haven't added any.",
+        "operationId" : "getMemberPaymentDetails",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "groupId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "in" : "path",
+          "name" : "userId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "items" : {
+                    "$ref" : "#/components/schemas/PaymentDetailDTO"
+                  },
+                  "type" : "array"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "The request breaks a rule: `VALIDATION_ERROR` lists the fields in `details`; other codes name the rule, such as `ARCHIVED_GROUP`, `UNSETTLED_BALANCE` or `INVALID_STATE_TRANSITION`."
+          },
+          "401" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "No valid access token: `UNAUTHORIZED`."
+          },
+          "403" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "Not allowed for this person, such as a non-member or non-admin: `ACCESS_DENIED`."
+          },
+          "404" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "Not found, or not visible to this person: a `*_NOT_FOUND` code."
+          },
+          "429" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "Too many requests: `RATE_LIMITED`. The `Retry-After` header gives the seconds to wait."
+          },
+          "500" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "An unexpected error: `INTERNAL_SERVER_ERROR`. `reference` finds it in the API's logs."
+          }
+        },
+        "tags" : [ "payment-detail-controller" ]
       }
     },
     "/api/v1/groups/{groupId}/reactivate" : {

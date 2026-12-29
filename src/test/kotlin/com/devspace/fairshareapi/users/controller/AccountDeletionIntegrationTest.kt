@@ -11,6 +11,7 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.mockito.kotlin.whenever
 import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.http.HttpMethod
 import org.springframework.http.MediaType
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.mock.web.MockMultipartFile
@@ -21,6 +22,7 @@ import org.springframework.test.web.servlet.get
 import org.springframework.test.web.servlet.multipart
 import org.springframework.test.web.servlet.post
 import org.springframework.test.web.servlet.put
+import org.springframework.test.web.servlet.request
 import org.springframework.transaction.support.TransactionTemplate
 import java.security.MessageDigest
 import java.time.Instant
@@ -106,6 +108,41 @@ class AccountDeletionIntegrationTest : S3ApiTestBase() {
         assertThat(count("SELECT count(*) FROM expense_splits WHERE user_id = ?", kofi.id)).isEqualTo(1)
         assertThat(count("SELECT count(*) FROM settlements WHERE recipient_id = ?", kofi.id)).isEqualTo(1)
         mockMvc.get("/api/v1/groups/${group.id}/balances") { header("Authorization", ama.bearer) }.andExpect { status { isOk() } }
+    }
+
+    @Test
+    fun `the phone number, where it was shown and the payment details go at once`() {
+        fun send(
+            method: HttpMethod,
+            path: String,
+            body: String,
+        ) = mockMvc
+            .request(method, path) {
+                header("Authorization", kofi.bearer)
+                contentType = MediaType.APPLICATION_JSON
+                content = body
+            }.andExpect { status { is2xxSuccessful() } }
+        send(HttpMethod.PATCH, "/api/v1/account", """{"phoneNumber": "+233241234567"}""")
+        send(HttpMethod.PUT, "/api/v1/groups/${group.id}/members/me/phone-number", """{"shown": true}""")
+        send(
+            HttpMethod.POST,
+            "/api/v1/account/payment-details",
+            """{"kind": "MOBILE_MONEY", "service": "MTN MoMo", "number": "0241234567", "accountName": "Kofi Mensah"}""",
+        )
+
+        deleteAccount(kofi).andExpect { status { isNoContent() } }
+
+        assertThat(count("SELECT count(*) FROM users WHERE id = ? AND phone_number IS NOT NULL", kofi.id)).isZero()
+        assertThat(count("SELECT count(*) FROM group_members WHERE user_id = ? AND phone_number_shown", kofi.id)).isZero()
+        assertThat(count("SELECT count(*) FROM payment_details WHERE user_id = ?", kofi.id)).isZero()
+        assertThat(count("SELECT count(*) FROM email_outbox WHERE user_id = ?", kofi.id)).isZero()
+        val members =
+            mockMvc
+                .get("/api/v1/groups/${group.id}/members") { header("Authorization", ama.bearer) }
+                .andExpect { status { isOk() } }
+                .andReturn()
+                .response.contentAsString
+        assertThat(members).contains("Deleted user").doesNotContain("233241234567")
     }
 
     @Test
