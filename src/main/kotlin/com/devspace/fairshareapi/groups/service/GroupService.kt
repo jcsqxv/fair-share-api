@@ -475,6 +475,10 @@ class GroupService(
         userId: UUID,
     ): MemberRole? = groupMemberRepository.findRoleByGroupIdAndUserIdAndStatus(groupId, userId, MemberStatus.ACTIVE)
 
+    /** Only the ids, so no member entity is loaded. */
+    internal fun internalGetActiveUserIds(groupId: UUID): Set<UUID> =
+        groupMemberRepository.findUserIdsByGroupIdAndStatus(groupId, MemberStatus.ACTIVE)
+
     /** Only the status, so no group entity is loaded before [internalLockGroup]; call after the access check. */
     internal fun internalIsArchived(groupId: UUID): Boolean =
         (groupRepository.findStatusById(groupId) ?: throw GroupNotFoundException(groupId)) == GroupStatus.ARCHIVED

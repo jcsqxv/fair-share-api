@@ -4,7 +4,7 @@
       "AuditLogDTO" : {
         "properties" : {
           "action" : {
-            "enum" : [ "EXPENSE_CREATED", "EXPENSE_UPDATED", "EXPENSE_DELETED", "EXPENSE_RESTORED", "EXPENSE_OBJECTED", "EXPENSE_OBJECTION_ANSWERED", "EXPENSE_OBJECTION_INSISTED", "EXPENSE_OBJECTION_ACCEPTED", "EXPENSE_OBJECTION_ENDED", "RECURRING_EXPENSE_CREATED", "RECURRING_EXPENSE_UPDATED", "RECURRING_EXPENSE_PAUSED", "RECURRING_EXPENSE_RESUMED", "RECURRING_EXPENSE_ENDED", "SETTLEMENT_INITIATED", "SETTLEMENT_CONFIRMED", "SETTLEMENT_DISPUTED", "SETTLEMENT_CANCELLED", "MEMBER_JOINED", "MEMBER_LEFT", "MEMBER_REMOVED", "MEMBER_ROLE_CHANGED", "GROUP_CREATED", "GROUP_UPDATED", "GROUP_ARCHIVED", "GROUP_REACTIVATED", "INVITE_CREATED", "INVITE_DEACTIVATED", "INVITE_DELETED", "JOIN_REQUESTED", "JOIN_REQUEST_APPROVED", "JOIN_REQUEST_REJECTED", "JOIN_REQUEST_CANCELLED", "ACCOUNT_DELETED" ],
+            "enum" : [ "EXPENSE_CREATED", "EXPENSE_UPDATED", "EXPENSE_DELETED", "EXPENSE_RESTORED", "EXPENSE_OBJECTED", "EXPENSE_OBJECTION_ANSWERED", "EXPENSE_OBJECTION_INSISTED", "EXPENSE_OBJECTION_ACCEPTED", "EXPENSE_OBJECTION_ENDED", "RECURRING_EXPENSE_CREATED", "RECURRING_EXPENSE_UPDATED", "RECURRING_EXPENSE_PAUSED", "RECURRING_EXPENSE_RESUMED", "RECURRING_EXPENSE_ENDED", "SETTLEMENT_INITIATED", "SETTLEMENT_PROOF_SENT", "SETTLEMENT_CONFIRMED", "SETTLEMENT_DISPUTED", "SETTLEMENT_CANCELLED", "MEMBER_JOINED", "MEMBER_LEFT", "MEMBER_REMOVED", "MEMBER_ROLE_CHANGED", "GROUP_CREATED", "GROUP_UPDATED", "GROUP_ARCHIVED", "GROUP_REACTIVATED", "INVITE_CREATED", "INVITE_DEACTIVATED", "INVITE_DELETED", "JOIN_REQUESTED", "JOIN_REQUEST_APPROVED", "JOIN_REQUEST_REJECTED", "JOIN_REQUEST_CANCELLED", "ACCOUNT_DELETED" ],
             "type" : "string"
           },
           "actor" : {
@@ -1029,6 +1029,25 @@
         "required" : [ "balance", "displayName", "paid", "paidOnHold", "received", "sent", "share", "shareOnHold", "status", "userId" ],
         "type" : "object"
       },
+      "NewProofRequest" : {
+        "properties" : {
+          "note" : {
+            "maxLength" : 500,
+            "minLength" : 0,
+            "type" : [ "string", "null" ]
+          },
+          "proofReference" : {
+            "maxLength" : 200,
+            "minLength" : 0,
+            "type" : [ "string", "null" ]
+          },
+          "settledAt" : {
+            "format" : "date",
+            "type" : [ "string", "null" ]
+          }
+        },
+        "type" : "object"
+      },
       "NotificationActorDTO" : {
         "properties" : {
           "displayName" : {
@@ -1086,7 +1105,7 @@
             "type" : "string"
           },
           "type" : {
-            "enum" : [ "MEMBER_JOINED", "MEMBER_LEFT", "MEMBER_REMOVED", "EXPENSE_ADDED", "EXPENSE_EDITED", "EXPENSE_DELETED", "EXPENSE_RESTORED", "EXPENSE_OBJECTED", "EXPENSE_OBJECTION_ANSWERED", "EXPENSE_OBJECTION_INSISTED", "EXPENSE_OBJECTION_ENDED", "SETTLEMENT_INITIATED", "SETTLEMENT_CONFIRMED", "SETTLEMENT_DISPUTED", "SETTLEMENT_CANCELLED", "BALANCE_REMINDER", "GROUP_ARCHIVED", "GROUP_REACTIVATED", "RECURRING_EXPENSE_PAUSED", "JOIN_REQUESTED", "JOIN_APPROVED", "JOIN_REJECTED" ],
+            "enum" : [ "MEMBER_JOINED", "MEMBER_LEFT", "MEMBER_REMOVED", "EXPENSE_ADDED", "EXPENSE_EDITED", "EXPENSE_DELETED", "EXPENSE_RESTORED", "EXPENSE_OBJECTED", "EXPENSE_OBJECTION_ANSWERED", "EXPENSE_OBJECTION_INSISTED", "EXPENSE_OBJECTION_ENDED", "SETTLEMENT_INITIATED", "SETTLEMENT_PROOF_SENT", "SETTLEMENT_CONFIRMED", "SETTLEMENT_DISPUTED", "SETTLEMENT_CANCELLED", "BALANCE_REMINDER", "GROUP_ARCHIVED", "GROUP_REACTIVATED", "RECURRING_EXPENSE_PAUSED", "JOIN_REQUESTED", "JOIN_APPROVED", "JOIN_REJECTED" ],
             "type" : "string"
           }
         },
@@ -1465,6 +1484,20 @@
             "format" : "int64",
             "type" : "integer"
           },
+          "canCancel" : {
+            "type" : "boolean"
+          },
+          "canConfirm" : {
+            "description" : "Whether the caller may confirm it, also after disputing it.",
+            "type" : "boolean"
+          },
+          "canDispute" : {
+            "type" : "boolean"
+          },
+          "canSendProof" : {
+            "description" : "Whether the caller may send new proof for it. That is still refused with `SETTLEMENT_EXCEEDS_BALANCE` when they owe less than the amount by now.",
+            "type" : "boolean"
+          },
           "createdAt" : {
             "format" : "date-time",
             "type" : "string"
@@ -1473,11 +1506,19 @@
             "type" : "string"
           },
           "disputeReason" : {
+            "description" : "The latest reason, if it was ever disputed. It stays when the payment goes on.",
             "type" : [ "string", "null" ]
           },
           "groupId" : {
             "format" : "uuid",
             "type" : "string"
+          },
+          "history" : {
+            "description" : "Every proof and every reason, oldest first. Null in lists.",
+            "items" : {
+              "$ref" : "#/components/schemas/SettlementHistoryDTO"
+            },
+            "type" : [ "array", "null" ]
           },
           "id" : {
             "format" : "uuid",
@@ -1485,6 +1526,10 @@
           },
           "note" : {
             "type" : [ "string", "null" ]
+          },
+          "open" : {
+            "description" : "Whether it still waits for one of the two people. A disputed payment is closed for good once the payer records another one to the same person or has settled up; it stays `DISPUTED`.",
+            "type" : "boolean"
           },
           "payer" : {
             "$ref" : "#/components/schemas/UserSummaryDTO"
@@ -1515,7 +1560,45 @@
             "type" : "string"
           }
         },
-        "required" : [ "amount", "createdAt", "currency", "groupId", "id", "payer", "proofType", "recipient", "settledAt", "status" ],
+        "required" : [ "amount", "canCancel", "canConfirm", "canDispute", "canSendProof", "createdAt", "currency", "groupId", "id", "open", "payer", "proofType", "recipient", "settledAt", "status" ],
+        "type" : "object"
+      },
+      "SettlementHistoryDTO" : {
+        "description" : "One step of a payment: `PROOF`, sent by its payer, or `DISPUTE`, its recipient's reason. The other's fields are null.",
+        "properties" : {
+          "at" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "disputeReason" : {
+            "type" : [ "string", "null" ]
+          },
+          "note" : {
+            "type" : [ "string", "null" ]
+          },
+          "person" : {
+            "$ref" : "#/components/schemas/UserSummaryDTO"
+          },
+          "proofImageUrl" : {
+            "type" : [ "string", "null" ]
+          },
+          "proofReference" : {
+            "type" : [ "string", "null" ]
+          },
+          "proofType" : {
+            "enum" : [ "IMAGE", "TRANSACTION_REFERENCE", null ],
+            "type" : [ "string", "null" ]
+          },
+          "settledAt" : {
+            "format" : "date",
+            "type" : [ "string", "null" ]
+          },
+          "type" : {
+            "enum" : [ "PROOF", "DISPUTE" ],
+            "type" : "string"
+          }
+        },
+        "required" : [ "at", "person", "type" ],
         "type" : "object"
       },
       "SettlementRequest" : {
@@ -1593,7 +1676,7 @@
             "type" : "string"
           },
           "happenedAt" : {
-            "description" : "When the payment was recorded or disputed, or when the person asked to join.",
+            "description" : "When the payment was recorded, its latest proof was sent or it was disputed, or when the person asked to join.",
             "format" : "date-time",
             "type" : "string"
           },
@@ -7315,6 +7398,134 @@
             "application/json" : {
               "schema" : {
                 "$ref" : "#/components/schemas/DisputeRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/SettlementDTO"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "The request breaks a rule: `VALIDATION_ERROR` lists the fields in `details`; other codes name the rule, such as `ARCHIVED_GROUP`, `UNSETTLED_BALANCE` or `INVALID_STATE_TRANSITION`."
+          },
+          "401" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "No valid access token: `UNAUTHORIZED`."
+          },
+          "403" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "Not allowed for this person, such as a non-member or non-admin: `ACCESS_DENIED`."
+          },
+          "404" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "Not found, or not visible to this person: a `*_NOT_FOUND` code."
+          },
+          "429" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "Too many requests: `RATE_LIMITED`. The `Retry-After` header gives the seconds to wait."
+          },
+          "500" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "An unexpected error: `INTERNAL_SERVER_ERROR`. `reference` finds it in the API's logs."
+          }
+        },
+        "tags" : [ "settlement-controller" ]
+      }
+    },
+    "/api/v1/groups/{groupId}/settlements/{settlementId}/proof" : {
+      "post" : {
+        "operationId" : "sendPhoto",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "groupId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "in" : "path",
+          "name" : "settlementId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "in" : "header",
+          "name" : "Idempotency-Key",
+          "required" : false,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/NewProofRequest"
+              }
+            },
+            "multipart/form-data" : {
+              "schema" : {
+                "properties" : {
+                  "proof" : {
+                    "format" : "binary",
+                    "type" : "string"
+                  },
+                  "settlement" : {
+                    "$ref" : "#/components/schemas/NewProofRequest"
+                  }
+                },
+                "required" : [ "proof", "settlement" ],
+                "type" : "object"
               }
             }
           },

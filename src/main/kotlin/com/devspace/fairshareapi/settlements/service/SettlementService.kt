@@ -10,19 +10,26 @@ import com.devspace.fairshareapi.notifications.domain.ResourceType
 import com.devspace.fairshareapi.notifications.service.NotificationMessage
 import com.devspace.fairshareapi.notifications.service.NotificationService
 import com.devspace.fairshareapi.notifications.service.NotificationTexts
+import com.devspace.fairshareapi.settlements.domain.EarlierProof
 import com.devspace.fairshareapi.settlements.domain.ProofType
 import com.devspace.fairshareapi.settlements.domain.Settlement
 import com.devspace.fairshareapi.settlements.domain.SettlementStatus
+import com.devspace.fairshareapi.settlements.domain.SettlementStep
 import com.devspace.fairshareapi.settlements.dto.DisputeRequest
+import com.devspace.fairshareapi.settlements.dto.NewProofRequest
 import com.devspace.fairshareapi.settlements.dto.SettlementDTO
 import com.devspace.fairshareapi.settlements.dto.SettlementFilterRequest
 import com.devspace.fairshareapi.settlements.dto.SettlementRequest
 import com.devspace.fairshareapi.settlements.dto.toDTO
+import com.devspace.fairshareapi.settlements.repository.EarlierProofRepository
 import com.devspace.fairshareapi.settlements.repository.SettlementRepository
+import com.devspace.fairshareapi.settlements.repository.SettlementState
 import com.devspace.fairshareapi.shared.PageableSanitizer
 import com.devspace.fairshareapi.shared.SearchPattern
 import com.devspace.fairshareapi.shared.exception.ArchivedGroupException
 import com.devspace.fairshareapi.shared.exception.BusinessRuleException
+import com.devspace.fairshareapi.shared.exception.EditConflictException
+import com.devspace.fairshareapi.shared.exception.FormerMemberBalanceException
 import com.devspace.fairshareapi.shared.exception.InvalidStateTransitionException
 import com.devspace.fairshareapi.shared.exception.MemberNotFoundException
 import com.devspace.fairshareapi.shared.exception.PendingSettlementException
@@ -53,11 +60,13 @@ import java.util.UUID
 /**
  * Settlements: the caller says they paid another member, with mandatory proof. It stays
  * PENDING, and out of every balance, until the recipient confirms it or disputes it, or
- * the payer cancels it. Amounts are in minor units of the group's currency.
+ * the payer cancels it. A disputed one goes on with new proof, unless it is closed: the payer has recorded
+ * another one to the same person, or settled up. Amounts are in minor units of the group's currency.
  */
 @Service
 class SettlementService(
     private val settlementRepository: SettlementRepository,
+    private val earlierProofRepository: EarlierProofRepository,
     private val balanceService: BalanceService,
     private val groupService: GroupService,
     private val userService: UserService,
@@ -78,9 +87,7 @@ class SettlementService(
         val callerId = userService.getAuthenticatedUserId()
         val reference = request.proofReference?.trim()
         checkBeforeLock(groupId, callerId, request)
-        if (reference.isNullOrEmpty()) {
-            throw BusinessRuleException("Proof is required: send a payment reference, or a photo of the payment as a multipart request.")
-        }
+        if (reference.isNullOrEmpty()) throw proofRequired()
 
         val result =
             idempotencyService.run(
@@ -110,9 +117,7 @@ class SettlementService(
     ): IdempotentResult<SettlementDTO> {
         val callerId = userService.getAuthenticatedUserId()
         checkBeforeLock(groupId, callerId, request)
-        if (!request.proofReference.isNullOrBlank()) {
-            throw BusinessRuleException("Send either a payment reference or a photo of the payment as proof, not both.")
-        }
+        if (!request.proofReference.isNullOrBlank()) throw onlyOneProof()
         if (groupService.internalIsArchived(groupId)) throw ArchivedGroupException(groupId)
 
         // The photo is part of the request, so a retry with a different photo is a different request
@@ -127,9 +132,55 @@ class SettlementService(
         }
     }
 
+    /** New proof for a disputed payment, backed by a payment reference. See [sendProof]. */
+    @Transactional
+    fun sendReference(
+        groupId: UUID,
+        settlementId: UUID,
+        request: NewProofRequest,
+        idempotencyKey: UUID?,
+    ): IdempotentResult<SettlementDTO> {
+        val callerId = userService.getAuthenticatedUserId()
+        val reference = request.proofReference?.trim()
+        checkBeforeLock(groupId, settlementId, callerId, request)
+        if (reference.isNullOrEmpty()) throw proofRequired()
+
+        val fingerprint = mapOf("groupId" to groupId, "settlementId" to settlementId, "body" to request)
+        val result =
+            idempotencyService.run(callerId, idempotencyKey, IdempotencyScope.SETTLEMENT_PROOF_SEND, fingerprint, UUID::class.java) {
+                sendProof(groupId, settlementId, request, ProofType.TRANSACTION_REFERENCE, proofKey = null, reference = reference)
+            }
+        return IdempotentResult(toDTO(result.body), result.replayed)
+    }
+
+    /** New proof for a disputed payment, backed by a photo, which is stored and cleaned up as in [initiateWithPhoto]. */
+    fun sendPhoto(
+        groupId: UUID,
+        settlementId: UUID,
+        request: NewProofRequest,
+        photo: MultipartFile,
+        idempotencyKey: UUID?,
+    ): IdempotentResult<SettlementDTO> {
+        val callerId = userService.getAuthenticatedUserId()
+        checkBeforeLock(groupId, settlementId, callerId, request)
+        if (!request.proofReference.isNullOrBlank()) throw onlyOneProof()
+        if (groupService.internalIsArchived(groupId)) throw ArchivedGroupException(groupId)
+
+        val fingerprint =
+            mapOf("groupId" to groupId, "settlementId" to settlementId, "body" to request, "photoSha256" to sha256(photo.bytes))
+        return imageUploads.replace(photo, ImageKind.SETTLEMENT_PROOF, groupId) { key ->
+            val result =
+                idempotencyService.run(callerId, idempotencyKey, IdempotencyScope.SETTLEMENT_PROOF_SEND, fingerprint, UUID::class.java) {
+                    sendProof(groupId, settlementId, request, ProofType.IMAGE, proofKey = key, reference = null)
+                }
+            // Never the earlier photo, which stays in the payment's history
+            (if (result.replayed) key else null) to IdempotentResult(toDTO(result.body), result.replayed)
+        }
+    }
+
     /**
-     * The recipient says the money arrived, so the settlement counts in every balance from now on. The
-     * limit is not checked again: the payment has happened, and if the balances moved meanwhile the
+     * The recipient says the money arrived, maybe after disputing it, so the settlement counts in every balance from
+     * now on. The limit is not checked again: the payment has happened, and if the balances moved meanwhile the
      * difference simply becomes a balance the other way.
      */
     @Transactional
@@ -137,7 +188,11 @@ class SettlementService(
         groupId: UUID,
         settlementId: UUID,
     ): SettlementDTO {
-        val settlement = lockPending(groupId, settlementId, Party.RECIPIENT, "confirm")
+        val settlement = lockFor(SettlementStep.CONFIRM, groupId, settlementId)
+        // A pending payment keeps its payer in the group, but a disputed one doesn't
+        if (settlement.status == SettlementStatus.DISPUTED && !groupService.isActiveMember(groupId, settlement.payerId)) {
+            throw FormerMemberBalanceException(listOf(displayName(settlement.payerId)), "This payment can't be confirmed")
+        }
         resolve(
             settlement,
             SettlementStatus.CONFIRMED,
@@ -145,16 +200,17 @@ class SettlementService(
             NotificationType.SETTLEMENT_CONFIRMED,
             settlement.payerId,
         ) { actor, currency -> NotificationTexts.settlementConfirmed(actor, settlement.amount, currency) }
-        // From now on they can't object to the expenses this payment settled
+        // From now on they can't object to the expenses this payment settled, and have no use for their disputed ones
         if (balanceService.getDerivedBalance(groupId, settlement.payerId) >= 0) {
             groupService.internalRecordSettledUp(groupId, settlement.payerId)
+            settlementRepository.closeDisputes(groupId, settlement.payerId, recipientId = null, Instant.now())
         }
         return toDTO(settlement.id)
     }
 
     /**
      * The recipient says the payment did not arrive as described. The settlement never counts in a
-     * balance, and the payer, told why, can start a new one.
+     * balance, and the payer, told why, can send new proof.
      */
     @Transactional
     fun dispute(
@@ -163,7 +219,7 @@ class SettlementService(
         request: DisputeRequest,
     ): SettlementDTO {
         val reason = request.reason!!.trim()
-        val settlement = lockPending(groupId, settlementId, Party.RECIPIENT, "dispute")
+        val settlement = lockFor(SettlementStep.DISPUTE, groupId, settlementId)
         settlement.disputeReason = reason
         resolve(
             settlement,
@@ -177,15 +233,15 @@ class SettlementService(
     }
 
     /**
-     * The payer withdraws a settlement the recipient has not answered, for example to send it again with
-     * the right amount or proof. It never counted in a balance; the row and any photo stay as a record.
+     * The payer withdraws a settlement the recipient has not answered or has disputed, for example to record it
+     * again with the right amount. It never counted in a balance; the row and any photo stay as a record.
      */
     @Transactional
     fun cancel(
         groupId: UUID,
         settlementId: UUID,
     ): SettlementDTO {
-        val settlement = lockPending(groupId, settlementId, Party.PAYER, "cancel")
+        val settlement = lockFor(SettlementStep.CANCEL, groupId, settlementId)
         resolve(
             settlement,
             SettlementStatus.CANCELLED,
@@ -205,7 +261,7 @@ class SettlementService(
         requireActiveMember(groupId)
         val settlement =
             settlementRepository.findByIdAndGroupId(settlementId, groupId) ?: throw SettlementNotFoundException(settlementId)
-        return toDTOs(groupId, listOf(settlement)).single()
+        return toDetailDTO(settlement)
     }
 
     /**
@@ -230,40 +286,70 @@ class SettlementService(
         if (!groupService.isActiveMember(groupId, userService.getAuthenticatedUserId())) throw noAccess()
     }
 
-    /** Who may move a pending settlement on: the recipient confirms or disputes it, the payer cancels it. */
-    private enum class Party { PAYER, RECIPIENT }
-
     /**
-     * Locks the group, then loads the settlement and checks the caller is its [party] and it is still
-     * PENDING. Locking before the read stops confirm, dispute and cancel racing on one settlement.
+     * Locks the group, then loads the settlement and checks that the caller may take the [step]. If the settlement
+     * changed while this waited for the lock, the caller hasn't seen what they would be answering, so it is refused.
      */
-    private fun lockPending(
+    private fun lockFor(
+        step: SettlementStep,
         groupId: UUID,
         settlementId: UUID,
-        party: Party,
-        verb: String,
     ): Settlement {
         val callerId = userService.getAuthenticatedUserId()
         groupService.internalGetActiveRole(groupId, callerId) ?: throw noAccess()
+        val seen = settlementRepository.findState(settlementId, groupId)
 
         val group = groupService.internalLockGroup(groupId)
         if (!groupService.isActiveMember(groupId, callerId)) throw noAccess()
         group.requireNotArchived()
         val settlement =
             settlementRepository.findByIdAndGroupId(settlementId, groupId) ?: throw SettlementNotFoundException(settlementId)
-        val partyId = if (party == Party.RECIPIENT) settlement.recipientId else settlement.payerId
-        if (partyId != callerId) {
-            val who = if (party == Party.RECIPIENT) "received" else "made"
-            throw UnauthorizedException("Only the person who $who the payment can $verb it.")
-        }
-        if (settlement.status != SettlementStatus.PENDING) {
-            throw InvalidStateTransitionException("This settlement is ${settlement.status.name.lowercase()}, so it is no longer pending.")
-        }
+        if (!step.isFor(settlement, callerId)) throw notTheirs(step)
+        if (!step.isPossible(settlement)) throw notPossible(settlement)
+        if (settlement.state() != seen) throw EditConflictException("payment", step.saying())
         return settlement
     }
 
+    private fun Settlement.state() = SettlementState(payerId, status, proofSentAt, resolvedAt, closedAt)
+
+    private fun SettlementStep.saying() =
+        when (this) {
+            SettlementStep.CONFIRM -> "confirming"
+            SettlementStep.DISPUTE -> "disputing"
+            SettlementStep.SEND_PROOF -> "sending new proof for"
+            SettlementStep.CANCEL -> "cancelling"
+        }
+
+    private fun notTheirs(step: SettlementStep): UnauthorizedException {
+        val action =
+            when (step) {
+                SettlementStep.CONFIRM -> "confirm it"
+                SettlementStep.DISPUTE -> "dispute it"
+                SettlementStep.SEND_PROOF -> "send new proof for it"
+                SettlementStep.CANCEL -> "cancel it"
+            }
+        return UnauthorizedException("Only the person who ${if (step.byPayer) "made" else "received"} the payment can $action.")
+    }
+
+    private fun notPossible(settlement: Settlement) =
+        InvalidStateTransitionException(
+            when {
+                settlement.status == SettlementStatus.PENDING -> {
+                    "This payment hasn't been answered yet, so it needs no new proof."
+                }
+
+                settlement.closedAt != null -> {
+                    "This disputed payment is closed: the payer has recorded another one or settled up since."
+                }
+
+                else -> {
+                    "This settlement is ${settlement.status.name.lowercase()}, so it is no longer pending."
+                }
+            },
+        )
+
     /**
-     * Moves a locked, pending [settlement] to [status], audits it, and tells [notify], the other person,
+     * Moves a locked, open [settlement] to [status], audits it, and tells [notify], the other person,
      * with the [message] made from whoever acted and the group's currency.
      */
     private fun resolve(
@@ -275,8 +361,8 @@ class SettlementService(
         details: Map<String, Any?> = emptyMap(),
         message: (actor: UUID, currency: String) -> NotificationMessage,
     ) {
-        settlement.status = status
-        settlement.resolvedAt = Instant.now()
+        val before = settlement.status
+        settlement.resolve(status, Instant.now())
         settlementRepository.saveAndFlush(settlement)
 
         auditLogService.log(
@@ -284,7 +370,7 @@ class SettlementService(
             action = action,
             resourceType = AuditResourceType.SETTLEMENT,
             resourceId = settlement.id,
-            beforeState = mapOf("status" to SettlementStatus.PENDING.name),
+            beforeState = mapOf("status" to before.name),
             afterState = mapOf("status" to status.name, "resolvedAt" to settlement.resolvedAt.toString()) + details,
         )
         val actorId = if (notify == settlement.payerId) settlement.recipientId else settlement.payerId
@@ -309,7 +395,24 @@ class SettlementService(
         groupService.internalGetActiveRole(groupId, callerId) ?: throw noAccess()
         if (request.recipientId == callerId) throw BusinessRuleException("You can't settle up with yourself.")
         if (!groupService.internalHasBeenMember(groupId, request.recipientId)) throw MemberNotFoundException(request.recipientId)
-        if (request.settledAt?.isAfter(LocalDate.now(ZoneOffset.UTC).plusDays(1)) == true) {
+        checkDate(request.settledAt)
+    }
+
+    /** The same for new proof. Its status is left to the lock, as a retry finds the payment pending already. */
+    private fun checkBeforeLock(
+        groupId: UUID,
+        settlementId: UUID,
+        callerId: UUID,
+        request: NewProofRequest,
+    ) {
+        groupService.internalGetActiveRole(groupId, callerId) ?: throw noAccess()
+        val state = settlementRepository.findState(settlementId, groupId) ?: throw SettlementNotFoundException(settlementId)
+        if (state.payerId != callerId) throw notTheirs(SettlementStep.SEND_PROOF)
+        checkDate(request.settledAt)
+    }
+
+    private fun checkDate(settledAt: LocalDate?) {
+        if (settledAt?.isAfter(LocalDate.now(ZoneOffset.UTC).plusDays(1)) == true) {
             throw BusinessRuleException("The payment date cannot be more than 1 day in the future.")
         }
     }
@@ -322,22 +425,21 @@ class SettlementService(
         proofKey: String?,
         reference: String?,
     ): UUID {
+        val recipientId = request.recipientId
+        val disputed = settlementRepository.findOpenDisputes(groupId, callerId, recipientId)
         // Lock before reading anything checked below, so two settlements can't both use the same balance
         val group = groupService.internalLockGroup(groupId)
         if (!groupService.isActiveMember(groupId, callerId)) throw noAccess()
         group.requireNotArchived()
-        val recipientId = request.recipientId
         if (!groupService.internalHasBeenMember(groupId, recipientId)) throw MemberNotFoundException(recipientId)
 
-        if (settlementRepository.existsByGroupIdAndPayerIdAndRecipientIdAndStatus(
-                groupId,
-                callerId,
-                recipientId,
-                SettlementStatus.PENDING,
+        // Confirmed while this one waited for the lock: it may well be the same payment, sent again
+        if (disputed.isNotEmpty() && settlementRepository.existsByIdInAndStatus(disputed, SettlementStatus.CONFIRMED)) {
+            throw InvalidStateTransitionException(
+                "${displayName(recipientId)} has just confirmed your earlier payment. If this is another one, record it again.",
             )
-        ) {
-            throw PendingSettlementException(displayName(recipientId))
         }
+        requireNoPending(groupId, callerId, recipientId)
         val maximum = maximumSettlement(groupId, callerId, recipientId)
         if (request.amount > maximum) throw SettlementExceedsBalanceException(maximum)
 
@@ -355,6 +457,8 @@ class SettlementService(
                     settledAt = request.settledAt ?: LocalDate.now(ZoneOffset.UTC),
                 ),
             )
+
+        settlementRepository.closeDisputes(groupId, callerId, recipientId, Instant.now())
 
         auditLogService.log(
             groupId = groupId,
@@ -384,6 +488,84 @@ class SettlementService(
         return settlement.id
     }
 
+    /**
+     * New proof for a disputed payment, which then waits for the recipient again. The amount and the people stay, so
+     * it has to fit what is owed by now, like a new payment. The disputed proof is kept as history.
+     */
+    private fun sendProof(
+        groupId: UUID,
+        settlementId: UUID,
+        request: NewProofRequest,
+        proofType: ProofType,
+        proofKey: String?,
+        reference: String?,
+    ): UUID {
+        val settlement = lockFor(SettlementStep.SEND_PROOF, groupId, settlementId)
+        requireNoPending(groupId, settlement.payerId, settlement.recipientId)
+        val maximum = maximumSettlement(groupId, settlement.payerId, settlement.recipientId)
+        if (settlement.amount > maximum) {
+            throw SettlementExceedsBalanceException(
+                maximum,
+                "This payment is more than you owe or they are owed by now: the most you can settle is $maximum. " +
+                    "You can cancel it and record a new one.",
+            )
+        }
+
+        val earlier =
+            settlement.sendProof(
+                type = proofType,
+                key = proofKey,
+                reference = reference,
+                note = request.note?.trim()?.ifEmpty { null },
+                settledAt = request.settledAt ?: LocalDate.now(ZoneOffset.UTC),
+                at = Instant.now(),
+            )
+        earlierProofRepository.save(earlier)
+        settlementRepository.saveAndFlush(settlement)
+
+        auditLogService.log(
+            groupId = groupId,
+            action = AuditAction.SETTLEMENT_PROOF_SENT,
+            resourceType = AuditResourceType.SETTLEMENT,
+            resourceId = settlement.id,
+            beforeState = mapOf("status" to SettlementStatus.DISPUTED.name),
+            afterState =
+                mapOf(
+                    "status" to settlement.status.name,
+                    "proofType" to proofType.name,
+                    "proofKey" to proofKey,
+                    "proofReference" to reference,
+                    "settledAt" to settlement.settledAt.toString(),
+                ),
+        )
+        val currency = groupService.internalGetGroupCurrency(groupId)
+        notificationService.notify(
+            userIds = listOf(settlement.recipientId),
+            type = NotificationType.SETTLEMENT_PROOF_SENT,
+            message = NotificationTexts.settlementProofSent(settlement.payerId, settlement.amount, currency, reference),
+            groupId = groupId,
+            resourceType = ResourceType.SETTLEMENT,
+            resourceId = settlement.id,
+        )
+        return settlement.id
+    }
+
+    private fun requireNoPending(
+        groupId: UUID,
+        payerId: UUID,
+        recipientId: UUID,
+    ) {
+        if (settlementRepository.existsByGroupIdAndPayerIdAndRecipientIdAndStatus(
+                groupId,
+                payerId,
+                recipientId,
+                SettlementStatus.PENDING,
+            )
+        ) {
+            throw PendingSettlementException(displayName(recipientId))
+        }
+    }
+
     private fun maximumSettlement(
         groupId: UUID,
         payerId: UUID,
@@ -401,31 +583,56 @@ class SettlementService(
     // Built from the stored row, also on a replay, so the photo's link is always freshly signed
     private fun toDTO(settlementId: UUID): SettlementDTO {
         val settlement = settlementRepository.findById(settlementId).orElseThrow { SettlementNotFoundException(settlementId) }
-        return toDTOs(settlement.groupId, listOf(settlement)).single()
+        return toDetailDTO(settlement)
     }
+
+    private fun toDetailDTO(settlement: Settlement): SettlementDTO =
+        toDTOs(settlement.groupId, listOf(settlement)) { earlierProofRepository.findAllBySettlementIdOrderBySentAt(it) }.single()
 
     /**
      * Responses for [settlements] of one group, with every payer and recipient loaded in one query and
-     * the currency once. Photo links are signed afresh each time, from the stored key.
+     * the currency once. Photo links are signed afresh each time, from the stored key. Without
+     * [earlierProofs], which finds those of one payment, the history is left out.
      */
     private fun toDTOs(
         groupId: UUID,
         settlements: List<Settlement>,
+        earlierProofs: ((UUID) -> List<EarlierProof>)? = null,
     ): List<SettlementDTO> {
         if (settlements.isEmpty()) return emptyList()
         val users = userRepository.findAllById(settlements.flatMap { listOf(it.payerId, it.recipientId) }.toSet()).associateBy { it.id }
         val currency = groupService.internalGetGroupCurrency(groupId)
+        val callerId = userService.getAuthenticatedUserId()
+        val archived = groupService.internalIsArchived(groupId)
+        val active = groupService.internalGetActiveUserIds(groupId)
         return settlements.map {
             it.toDTO(
                 payer = users.getValue(it.payerId),
                 recipient = users.getValue(it.recipientId),
                 currency = currency,
                 imageUrls = imageUrls,
+                may = if (archived) emptySet() else possibleSteps(it, callerId, active),
+                earlier = earlierProofs?.invoke(it.id),
             )
         }
     }
 
+    private fun possibleSteps(
+        settlement: Settlement,
+        callerId: UUID,
+        active: Set<UUID>,
+    ): Set<SettlementStep> =
+        SettlementStep.entries
+            .filter { it.isFor(settlement, callerId) && it.isPossible(settlement) }
+            .filter { it != SettlementStep.CONFIRM || settlement.payerId in active }
+            .toSet()
+
     private fun sha256(bytes: ByteArray): String = HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(bytes))
+
+    private fun proofRequired() =
+        BusinessRuleException("Proof is required: send a payment reference, or a photo of the payment as a multipart request.")
+
+    private fun onlyOneProof() = BusinessRuleException("Send either a payment reference or a photo of the payment as proof, not both.")
 
     private fun noAccess() = UnauthorizedException("You do not have access to this group.")
 }

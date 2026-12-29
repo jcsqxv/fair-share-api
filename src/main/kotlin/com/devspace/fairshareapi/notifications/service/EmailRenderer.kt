@@ -143,7 +143,7 @@ class EmailRenderer(
         val openGroup = Action("Open the group", group ?: frontendUrl)
 
         return when (email.notificationType) {
-            NotificationType.SETTLEMENT_INITIATED -> {
+            NotificationType.SETTLEMENT_INITIATED, NotificationType.SETTLEMENT_PROOF_SENT -> {
                 Action(
                     "Check the payment",
                     resource ?: frontendUrl,
