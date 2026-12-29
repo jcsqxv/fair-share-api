@@ -3,7 +3,9 @@ package com.devspace.fairshareapi.expenses.balances.service
 import com.devspace.fairshareapi.expenses.balances.dto.BalanceSummaryDTO
 import com.devspace.fairshareapi.expenses.balances.dto.BalanceTotalsDTO
 import com.devspace.fairshareapi.expenses.balances.dto.BilateralBalanceDTO
+import com.devspace.fairshareapi.expenses.balances.dto.ExpenseOnHoldDTO
 import com.devspace.fairshareapi.expenses.balances.dto.MemberTotalsDTO
+import com.devspace.fairshareapi.expenses.balances.dto.ObjectorDTO
 import com.devspace.fairshareapi.expenses.balances.dto.RawBalanceDTO
 import com.devspace.fairshareapi.expenses.balances.dto.SimplifiedPaymentDTO
 import com.devspace.fairshareapi.groups.domain.MemberStatus
@@ -36,9 +38,14 @@ class GroupBalanceService(
         val currency = groupService.internalGetGroupCurrency(groupId)
         val (balances, debts) = balanceService.deriveGroupBalances(groupId)
         val payments = DebtSimplification.simplify(balances)
+        val onHold = balanceService.findOnHold(groupId, callerId)
 
         val names =
-            displayNames(debts.flatMap { listOf(it.debtorId, it.creditorId) } + payments.flatMap { listOf(it.payerId, it.recipientId) })
+            displayNames(
+                debts.flatMap { listOf(it.debtorId, it.creditorId) } +
+                    payments.flatMap { listOf(it.payerId, it.recipientId) } +
+                    onHold.flatMap { it.objectors },
+            )
         val callerBalance = balances[callerId] ?: 0L
         return BalanceSummaryDTO(
             groupId = groupId,
@@ -58,6 +65,18 @@ class GroupBalanceService(
             simplified =
                 payments.map {
                     SimplifiedPaymentDTO(it.payerId, names.getValue(it.payerId), it.recipientId, names.getValue(it.recipientId), it.amount)
+                },
+            onHold =
+                onHold.map { expense ->
+                    ExpenseOnHoldDTO(
+                        expenseId = expense.id,
+                        title = expense.title,
+                        expenseDate = expense.expenseDate,
+                        amount = expense.amount,
+                        yourPaid = expense.yourPaid,
+                        yourShare = expense.yourShare,
+                        objectedBy = expense.objectors.map { ObjectorDTO(it, names.getValue(it)) },
+                    )
                 },
         )
     }
@@ -84,6 +103,8 @@ class GroupBalanceService(
                         sent = figures.sent,
                         received = figures.received,
                         balance = figures.balance,
+                        paidOnHold = figures.paidOnHold,
+                        shareOnHold = figures.shareOnHold,
                     )
                 },
         )

@@ -84,6 +84,40 @@ object NotificationTexts {
         currency: String,
     ) = NotificationMessage("$ACTOR restored ${title.typed()}", "It's ${money(amount, currency)}", actor)
 
+    // What people wrote goes in the body only: the title is an email's subject
+    fun expenseObjected(
+        person: UUID,
+        title: String,
+        reason: String,
+    ) = NotificationMessage("$ACTOR objected to ${title.typed()}", reason.typed(), person)
+
+    fun objectionAnswered(
+        actor: UUID,
+        title: String,
+        answer: String,
+    ) = NotificationMessage("$ACTOR answered your objection to ${title.typed()}", answer.typed(), actor)
+
+    fun objectionAccepted(
+        person: UUID,
+        title: String,
+    ) = NotificationMessage("$ACTOR says ${title.typed()} is right after all", "Their objection has ended.", person)
+
+    /** To whoever objected; [editor] changed the expense for them. */
+    fun ownObjectionEnded(
+        editor: UUID,
+        title: String,
+    ) = NotificationMessage(
+        "Your objection to ${title.typed()} has ended",
+        "$ACTOR changed the expense. Check that it's right now.",
+        editor,
+    )
+
+    /** To whoever added the expense and its payers. */
+    fun objectionEnded(
+        editor: UUID,
+        title: String,
+    ) = NotificationMessage("An objection to ${title.typed()} has ended", "$ACTOR changed the expense.", editor)
+
     /** With the proof: the transaction [reference], or a photo when there is none. */
     fun settlementInitiated(
         payer: UUID,

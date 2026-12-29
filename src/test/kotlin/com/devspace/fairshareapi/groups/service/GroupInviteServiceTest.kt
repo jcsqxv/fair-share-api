@@ -85,6 +85,7 @@ class GroupInviteServiceTest {
                 mock(),
                 mock(),
                 groupService,
+                mock(),
                 frontendUrl,
             )
 

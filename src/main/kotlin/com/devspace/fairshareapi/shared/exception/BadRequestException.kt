@@ -78,12 +78,17 @@ class PhotoLimitReachedException(
         "An expense can have at most $maximum photos. Remove one to add another.",
     )
 
-/** Restoring an expense would give people a balance they can no longer settle, as they have left. [names] is who. */
+/** Someone who has settled up since an expense was added, or last changed for them, can't object to it. */
+class AlreadySettledUpException :
+    BadRequestException("ALREADY_SETTLED_UP", "You have settled up since this expense was added or last changed for you.")
+
+/** Restoring or objecting to an expense would give people a balance they can no longer settle, as they have left. [names] is who. */
 class FormerMemberBalanceException(
     val names: List<String>,
+    refused: String = "This expense can't be restored",
 ) : BadRequestException(
         "FORMER_MEMBER_BALANCE",
-        "This expense can't be restored because it would change the balance of ${names.joinToString(", ")}, " +
+        "$refused because it would change the balance of ${names.joinToString(", ")}, " +
             "who ${if (names.size == 1) "is" else "are"} no longer in the group.",
     )
 

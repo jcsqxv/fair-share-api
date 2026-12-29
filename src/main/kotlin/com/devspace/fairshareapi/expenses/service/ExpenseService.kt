@@ -13,8 +13,12 @@ import com.devspace.fairshareapi.expenses.dto.ExpenseRequest
 import com.devspace.fairshareapi.expenses.dto.ExpenseSummaryDTO
 import com.devspace.fairshareapi.expenses.dto.toDetailDTO
 import com.devspace.fairshareapi.expenses.dto.toSummaryDTO
+import com.devspace.fairshareapi.expenses.objections.service.ExpenseDetails
+import com.devspace.fairshareapi.expenses.objections.service.ExpenseHoldService
+import com.devspace.fairshareapi.expenses.objections.service.HeldAmounts
+import com.devspace.fairshareapi.expenses.objections.service.HeldPart
+import com.devspace.fairshareapi.expenses.objections.service.ObjectionService
 import com.devspace.fairshareapi.expenses.repository.ExpensePayerRepository
-import com.devspace.fairshareapi.expenses.repository.ExpensePhotoRepository
 import com.devspace.fairshareapi.expenses.repository.ExpenseRateKey
 import com.devspace.fairshareapi.expenses.repository.ExpenseRepository
 import com.devspace.fairshareapi.expenses.repository.ExpenseSplitRepository
@@ -56,7 +60,9 @@ class ExpenseService(
     private val expenseRepository: ExpenseRepository,
     private val expenseSplitRepository: ExpenseSplitRepository,
     private val expensePayerRepository: ExpensePayerRepository,
-    private val expensePhotoRepository: ExpensePhotoRepository,
+    private val expenseDetails: ExpenseDetails,
+    private val expenseHoldService: ExpenseHoldService,
+    private val objectionService: ObjectionService,
     private val groupService: GroupService,
     private val userService: UserService,
     private val userRepository: UserRepository,
@@ -198,7 +204,7 @@ class ExpenseService(
         val version = expenseRepository.countUp(expenseId, request.version)
         if (version == null) {
             if (!expense.hasContentOf(request, requestCurrency, oldPayers, oldSplits)) throw EditConflictException("expense")
-            return expense.toDetailDTO(oldPayers, oldSplits, expensePhotoRepository.findAllWithUserByExpenseId(expenseId), imageUrls)
+            return expenseDetails.of(expense, oldPayers, oldSplits, userId)
         }
         expense.version = version
 
@@ -226,10 +232,6 @@ class ExpenseService(
         val payers = originalPaid.map { usersById.getValue(it.first) }
         val converted = convert(request, originalPaid.map { it.second }, originalShares, conversion, groupCurrency)
 
-        val before = netPositions(oldPayers.map { it.user.id to it.amount }, oldSplits.map { it.user.id to it.amount })
-        val after = netPositions(payers.map { it.id }.zip(converted.paid), participants.map { it.id }.zip(converted.shares))
-        requireNoFormerMemberAffected(before, after, activeUserIds, usersById, "edited")
-
         val beforeState = expense.auditSnapshot(oldPayers, oldSplits)
         val moneyUnchanged =
             expense.amount == converted.total &&
@@ -243,6 +245,49 @@ class ExpenseService(
                 payers.indices.associate { payers[it].id to (originalPaid[it].second to converted.paid[it]) } &&
                 oldSplits.associate { it.user.id to (it.originalAmount to it.amount) } ==
                 participants.indices.associate { participants[it].id to (originalShares[it] to converted.shares[it]) }
+
+        // What each person had and gets: their payment and their share, each as entered and in the group's currency
+        val oldParts =
+            parts(
+                oldPayers.map {
+                    Triple(it.user.id, it.originalAmount, it.amount)
+                },
+                oldSplits.map { Triple(it.user.id, it.originalAmount, it.amount) },
+            )
+        val newParts =
+            parts(
+                payers.indices.map { Triple(payers[it].id, originalPaid[it].second, converted.paid[it]) },
+                participants.indices.map { Triple(participants[it].id, originalShares[it], converted.shares[it]) },
+            )
+        val samePayers = oldPayers.map { it.user.id }.toSet() == payers.map { it.id }.toSet()
+        val changedFor = (oldParts.keys + newParts.keys).filterTo(mutableSetOf()) { !samePayers || oldParts[it] != newParts[it] }
+
+        // An edit that changes the expense for someone who objected ends their objection; any other keeps it
+        val (ended, kept) = objectionService.findOpen(expenseId).partition { it.user.id in changedFor }
+        val onHold =
+            HeldAmounts.workOut(
+                paid = payers.indices.map { HeldPart(payers[it].id, converted.paid[it], oldPayers.onHoldOf(payers[it].id)) },
+                shares =
+                    participants.indices.map { i ->
+                        val id = participants[i].id
+                        HeldPart(id, converted.shares[i], oldSplits.find { it.user.id == id }?.onHold ?: 0L)
+                    },
+                objectors = kept.map { it.user.id }.toSet(),
+                // Someone who left keeps what is on hold for them only while their part stays as it is
+                gone = newParts.keys.filterTo(mutableSetOf()) { it !in activeUserIds && oldParts[it] == newParts[it] },
+            )
+
+        val before = countedPositions(oldPayers, oldSplits)
+        val after =
+            if (moneyUnchanged) {
+                before
+            } else {
+                netPositions(
+                    payers.indices.map { payers[it].id to converted.paid[it] - onHold.paid.getValue(payers[it].id) },
+                    participants.indices.map { participants[it].id to converted.shares[it] - onHold.shares.getValue(participants[it].id) },
+                )
+            }
+        requireNoFormerMemberAffected(before, after, activeUserIds, usersById, "edited")
 
         expense.title = request.title.trim()
         expense.category = request.category?.trim()?.ifEmpty { null }
@@ -262,8 +307,13 @@ class ExpenseService(
             } else {
                 expensePayerRepository.deleteAllByExpenseId(expenseId)
                 expenseSplitRepository.deleteAllByExpenseId(expenseId)
-                savePayers(expense, payers, originalPaid.map { it.second }, converted.paid) to
-                    saveSplits(expense, participants, originalShares, converted.shares)
+                val now = Instant.now()
+                val changedAt =
+                    (oldPayers.associate { it.user.id to it.changedAt } + oldSplits.associate { it.user.id to it.changedAt }) +
+                        changedFor.associateWith { now }
+                objectionService.endAfterEdit(ended, expense, oldPayers.map { it.user.id } + expense.createdBy.id, caller.user, now)
+                savePayers(expense, payers, originalPaid.map { it.second }, converted.paid, onHold.paid, changedAt) to
+                    saveSplits(expense, participants, originalShares, converted.shares, onHold.shares, changedAt)
             }
 
         auditLogService.log(
@@ -287,7 +337,7 @@ class ExpenseService(
             )
         }
 
-        return expense.toDetailDTO(savedPayers, splits, expensePhotoRepository.findAllWithUserByExpenseId(expenseId), imageUrls)
+        return expenseDetails.of(expense, savedPayers, splits, userId)
     }
 
     /** Whether saving [request], in [currency], would leave the expense as it is. */
@@ -436,6 +486,8 @@ class ExpenseService(
         payers: List<User>,
         originalPaid: List<Long>,
         groupPaid: List<Long>,
+        onHold: Map<UUID, Long> = emptyMap(),
+        changedAt: Map<UUID, Instant?> = emptyMap(),
     ): List<ExpensePayer> =
         expensePayerRepository.saveAll(
             payers.mapIndexed { index, payer ->
@@ -444,6 +496,8 @@ class ExpenseService(
                     user = payer,
                     amount = groupPaid[index],
                     originalAmount = originalPaid[index],
+                    onHold = onHold[payer.id] ?: 0L,
+                    changedAt = changedAt[payer.id],
                 )
             },
         )
@@ -453,6 +507,8 @@ class ExpenseService(
         participants: List<User>,
         originalShares: List<Long>,
         groupShares: List<Long>,
+        onHold: Map<UUID, Long> = emptyMap(),
+        changedAt: Map<UUID, Instant?> = emptyMap(),
     ): List<ExpenseSplit> {
         val ownCurrencyRates = resolveOwnCurrencyRates(expense, participants)
 
@@ -465,6 +521,8 @@ class ExpenseService(
                     targetCurrency = participant.defaultCurrency,
                     exchangeRate = ownCurrencyRates[participant.defaultCurrency] ?: BigDecimal.ONE,
                     originalAmount = originalShares[index],
+                    onHold = onHold[participant.id] ?: 0L,
+                    changedAt = changedAt[participant.id],
                 )
             }
         return expenseSplitRepository.saveAll(splits)
@@ -539,11 +597,11 @@ class ExpenseService(
             expenseRepository.findByIdAndGroupIdIncludingDeleted(expenseId, groupId)
                 ?: throw ExpenseNotFoundException(expenseId)
 
-        return expense.toDetailDTO(
+        return expenseDetails.of(
+            expense,
             expensePayerRepository.findAllWithUserByExpenseId(expenseId),
             expenseSplitRepository.findAllWithUserByExpenseId(expenseId),
-            expensePhotoRepository.findAllWithUserByExpenseId(expenseId),
-            imageUrls,
+            userId,
         )
     }
 
@@ -580,7 +638,7 @@ class ExpenseService(
         val activeMembers = groupService.internalGetActiveGroupMembers(groupId)
         val activeUserIds = activeMembers.map { it.user.id }.toSet()
         val usersById = (splits.map { it.user } + payers.map { it.user }).associateBy { it.id }
-        val before = netPositions(payers.map { it.user.id to it.amount }, splits.map { it.user.id to it.amount })
+        val before = countedPositions(payers, splits)
         requireNoFormerMemberAffected(before, emptyMap(), activeUserIds, usersById, "deleted")
 
         expense.version = checkNotNull(expenseRepository.countUp(expenseId))
@@ -642,14 +700,15 @@ class ExpenseService(
 
         val payers = expensePayerRepository.findAllWithUserByExpenseId(expenseId)
         val splits = expenseSplitRepository.findAllWithUserByExpenseId(expenseId)
-        val photos = expensePhotoRepository.findAllWithUserByExpenseId(expenseId)
-        val deletedAt = expense.deletedAt ?: return expense.toDetailDTO(payers, splits, photos, imageUrls)
+        val deletedAt = expense.deletedAt ?: return expenseDetails.of(expense, payers, splits, userId)
 
         group.requireNotArchived()
 
         val activeUserIds = groupService.internalGetActiveGroupMembers(groupId).map { it.user.id }.toSet()
         val usersById = (splits.map { it.user } + payers.map { it.user }).associateBy { it.id }
-        val after = netPositions(payers.map { it.user.id to it.amount }, splits.map { it.user.id to it.amount })
+        val objectors = objectionService.findOpen(expenseId).map { it.user.id }.toSet()
+        expenseHoldService.workOutAgain(groupId, payers, splits, objectors)
+        val after = countedPositions(payers, splits)
         val affected = formerMembersAffected(emptyMap(), after, activeUserIds, usersById)
         if (affected.isNotEmpty()) throw FormerMemberBalanceException(affected)
 
@@ -679,8 +738,26 @@ class ExpenseService(
             )
         }
 
-        return expense.toDetailDTO(payers, splits, photos, imageUrls)
+        return expenseDetails.of(expense, payers, splits, userId)
     }
+
+    /** Each person's payment and share, as entered and in the group's currency; null for one they don't have. */
+    private fun parts(
+        paid: List<Triple<UUID, Long, Long>>,
+        shares: List<Triple<UUID, Long, Long>>,
+    ): Map<UUID, Pair<Pair<Long, Long>?, Pair<Long, Long>?>> {
+        val paidBy = paid.associate { (id, original, group) -> id to (original to group) }
+        val shareOf = shares.associate { (id, original, group) -> id to (original to group) }
+        return (paidBy.keys + shareOf.keys).associateWith { paidBy[it] to shareOf[it] }
+    }
+
+    private fun List<ExpensePayer>.onHoldOf(userId: UUID): Long = find { it.user.id == userId }?.onHold ?: 0L
+
+    /** [netPositions] of a saved expense, without what is on hold, as in the balances. */
+    private fun countedPositions(
+        payers: List<ExpensePayer>,
+        splits: List<ExpenseSplit>,
+    ) = netPositions(payers.map { it.user.id to it.amount - it.onHold }, splits.map { it.user.id to it.amount - it.onHold })
 
     /** What each person paid minus their share: their contribution to the group's balances. */
     private fun netPositions(

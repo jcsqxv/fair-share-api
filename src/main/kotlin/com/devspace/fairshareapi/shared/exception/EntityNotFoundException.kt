@@ -22,6 +22,10 @@ class PhotoNotFoundException(
     id: Any,
 ) : EntityNotFoundException("PHOTO_NOT_FOUND", "Photo with ID $id not found on this expense")
 
+class ObjectionNotFoundException(
+    id: Any,
+) : EntityNotFoundException("OBJECTION_NOT_FOUND", "Objection with ID $id not found on this expense")
+
 class RecurringExpenseNotFoundException(
     id: Any,
 ) : EntityNotFoundException("RECURRING_EXPENSE_NOT_FOUND", "Recurring expense with ID $id not found")

@@ -60,6 +60,8 @@ class EmailRendererTest {
             .contains("Check the payment: https://app.example/groups/$groupId/settlements/$resourceId")
         assertThat(linkOf(NotificationType.RECURRING_EXPENSE_PAUSED, ResourceType.RECURRING_EXPENSE))
             .contains("https://app.example/groups/$groupId/recurring-expenses/$resourceId")
+        assertThat(linkOf(NotificationType.EXPENSE_OBJECTED, ResourceType.EXPENSE))
+            .contains("https://app.example/groups/$groupId/expenses/$resourceId")
         assertThat(linkOf(NotificationType.MEMBER_LEFT, ResourceType.MEMBER)).contains("https://app.example/groups/$groupId\n")
         // Someone removed can no longer open the group
         assertThat(linkOf(NotificationType.MEMBER_REMOVED, ResourceType.MEMBER))

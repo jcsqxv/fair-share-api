@@ -154,6 +154,11 @@ class EmailRenderer(
 
             NotificationType.BALANCE_REMINDER -> Action("See your balances", group?.let { "$it/balances" } ?: frontendUrl)
 
+            NotificationType.EXPENSE_OBJECTED,
+            NotificationType.EXPENSE_OBJECTION_ANSWERED,
+            NotificationType.EXPENSE_OBJECTION_ENDED,
+            -> Action("View the expense", group?.let { "$it/expenses/${email.resourceId}" } ?: frontendUrl)
+
             NotificationType.EXPENSE_ADDED,
             NotificationType.EXPENSE_EDITED,
             NotificationType.EXPENSE_DELETED,

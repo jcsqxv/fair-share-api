@@ -70,6 +70,8 @@ class ExpenseServiceTest {
                 expenseSplitRepository,
                 expensePayerRepository,
                 mock(),
+                mock(),
+                mock(),
                 groupService,
                 userService,
                 mock(),
