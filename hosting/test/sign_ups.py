@@ -1,6 +1,6 @@
 """Tries the limits on sign-ups and password links, confirming who one is, and deleting a sign-in, in a running Keycloak,
-as a browser would. It uses networks of its own, and expects these limits: 3 sign-ups and 3 password links
-an hour, and 18 sign-ups a day.
+as a browser and the API would. It uses networks of its own, and expects these limits: 3 sign-ups and 3 password links
+an hour, 18 sign-ups a day, and 15 seconds from signing in to deleting the sign-in.
 KEYCLOAK_URL is reached as if through the proxy, and DIRECT_URL from an address that isn't the proxy's.
 
     KEYCLOAK_URL=http://127.0.0.1:... DIRECT_URL=http://127.0.0.1:... VISITOR_ADDRESS_HEADER=... REALM=... APP_URL=https://... MAIL_URL=http://127.0.0.1:... ADMIN=... ADMIN_PASSWORD=... \
@@ -26,7 +26,7 @@ HEADER = os.environ["VISITOR_ADDRESS_HEADER"]
 REALM = os.environ["REALM"]
 APP = os.environ["APP_URL"].rstrip("/")
 MAIL = os.environ["MAIL_URL"]
-PER_HOUR, PER_DAY = 3, 18
+PER_HOUR, PER_DAY, DELETION_MAX_AGE = 3, 18, 15
 made_up = itertools.count(1)
 OPENID = f"/realms/{REALM}/protocol/openid-connect"
 # The example in RFC 7636
@@ -227,6 +227,10 @@ def new_person(email):
     return admin("GET", f"users?email={email}")[0]["id"]
 
 
+def exists(user_id):
+    return any(user["id"] == user_id for user in admin("GET", "users?max=1000"))
+
+
 def tokens_of(browser):
     code = urllib.parse.parse_qs(urllib.parse.urlsplit(browser.left_to).query)["code"][0]
     status, tokens = token(grant_type="authorization_code", code=code, code_verifier=VERIFIER, redirect_uri=f"{APP}/")
@@ -247,6 +251,14 @@ def refreshed(tokens):
         return answer
     check("an old token is refused", (status, answer["error"]) == (400, "invalid_grant"))
     return None
+
+
+def delete_sign_in(access_token=None):
+    """As the API does, once it has deleted the account."""
+    headers = [("X-Forwarded-Proto", "https")]
+    if access_token:
+        headers.append(("Authorization", f"Bearer {access_token}"))
+    return send(KEYCLOAK, "DELETE", f"/realms/{REALM}/fairshare-sign-in", headers)[0].status
 
 
 def signed_in_at(tokens):
@@ -321,3 +333,44 @@ for credential in admin("GET", f"users/{linked}/credentials"):
 browser.open(prompt="login")
 check("the page knows who has no password", confirms(browser) and '"hasNoPassword": true' in browser.page)
 print("ok: someone who signs in with Google confirms there")
+
+admin("POST", "clients", {"clientId": "other", "publicClient": True, "directAccessGrantsEnabled": True, "protocolMappers": [
+    {"name": "audience", "protocol": "openid-connect", "protocolMapper": "oidc-audience-mapper",
+     "config": {"included.client.audience": "fairshare-api", "access.token.claim": "true"}}]})
+leaving, staying = new_person("one@example.com"), new_person("two@example.com")
+_, others = signed_in("two@example.com")
+browser, tokens = signed_in("one@example.com")
+old = signed_in_at(tokens)
+check("the access token says when the person signed in", abs(time.time() - old) < DELETION_MAX_AGE)
+check("without a token", delete_sign_in() == 401)
+check("a made-up token", delete_sign_in("a.b.c") == 401)
+check("a changed token", delete_sign_in(tokens["access_token"][:-8] + "AAAAAAAA") == 401)
+check("an ID token", delete_sign_in(tokens["id_token"]) == 401)
+check("a refresh token", delete_sign_in(tokens["refresh_token"]) == 401)
+_, foreign = token(client_id="other", grant_type="password", username="one@example.com", password=password, scope="openid")
+check("a token for another client", delete_sign_in(foreign["access_token"]) == 403)
+time.sleep(DELETION_MAX_AGE + 1)
+check("a sign-in that is too old", delete_sign_in(tokens["access_token"]) == 403)
+tokens = refreshed(tokens)
+check("a refreshed token keeps the time of the sign-in", signed_in_at(tokens) == old)
+check("so it is too old as well", delete_sign_in(tokens["access_token"]) == 403)
+check("all of them deleted nobody", exists(leaving) and exists(staying))
+print("ok: a sign-in is deleted only with the person's own access token, for the app, and soon after signing in")
+
+admin("POST", f"users/{leaving}/federated-identity/google", link | {"userId": "2"})
+browser.left_to = ""
+browser.open(prompt="login").send_form(password=password)
+again = tokens_of(browser)
+with ThreadPoolExecutor(5) as pool:
+    answers = list(pool.map(delete_sign_in, [again["access_token"]] * 5))
+check(f"5 requests at once answer {answers}", answers == [204] * 5)
+check("only that person is gone", not exists(leaving) and exists(staying))
+check("asking again is fine", delete_sign_in(again["access_token"]) == 204)
+check("no new token for someone who is gone", refreshed(again) is None and refreshed(tokens) is None)
+check("their session is gone", Browser.is_on(browser.open(), "login") and not confirms(browser))
+back = new_person("one@example.com")
+check("the email is free, for someone new", back != leaving)
+check("the link to Google is gone", admin("GET", f"users/{back}/federated-identity") == [])
+check("an old token doesn't delete the new person", delete_sign_in(again["access_token"]) == 204 and exists(back))
+check("the other one still gets tokens", signed_in_at(refreshed(others)))
+print("ok: it goes with its sessions and its link to Google, once, however often it is asked")
