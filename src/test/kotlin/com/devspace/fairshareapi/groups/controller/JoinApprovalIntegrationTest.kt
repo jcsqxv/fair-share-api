@@ -195,7 +195,7 @@ class JoinApprovalIntegrationTest : ApiSecurityTestBase() {
             mapOf<String, Pair<Long, (String) -> ResultActionsDsl>>(
                 "rejected" to (10L to { decide(ama, it, "reject") }),
                 "withdrawn" to (8L to { withdraw(yaw, it) }),
-                "approved" to (20L to { decide(ama, it, "approve") }),
+                "approved" to (19L to { decide(ama, it, "approve") }),
             )
         decisions.forEach { (name, decision) ->
             val (queries, act) = decision
