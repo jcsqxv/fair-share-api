@@ -9275,6 +9275,7 @@
     },
     "/api/v1/notifications/read-all" : {
       "patch" : {
+        "description" : "Marks the caller's unread notifications read: all of them, or only one group's. Within a group, `resourceId` (such as an expense or a payment, its comments included) and `type`, which can be repeated, narrow it down together; without `groupId` they are refused with `GROUP_ID_REQUIRED`.",
         "operationId" : "markAllRead",
         "parameters" : [ {
           "in" : "query",
@@ -9283,6 +9284,25 @@
           "schema" : {
             "format" : "uuid",
             "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "resourceId",
+          "required" : false,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "type",
+          "required" : false,
+          "schema" : {
+            "items" : {
+              "enum" : [ "MEMBER_JOINED", "MEMBER_LEFT", "MEMBER_REMOVED", "EXPENSE_ADDED", "EXPENSE_EDITED", "EXPENSE_DELETED", "EXPENSE_RESTORED", "EXPENSE_OBJECTED", "EXPENSE_OBJECTION_ANSWERED", "EXPENSE_OBJECTION_INSISTED", "EXPENSE_OBJECTION_ENDED", "COMMENT_ADDED", "SETTLEMENT_INITIATED", "SETTLEMENT_PROOF_SENT", "SETTLEMENT_CONFIRMED", "SETTLEMENT_DISPUTED", "SETTLEMENT_CANCELLED", "BALANCE_REMINDER", "GROUP_ARCHIVED", "GROUP_REACTIVATED", "RECURRING_EXPENSE_PAUSED", "JOIN_REQUESTED", "JOIN_APPROVED", "JOIN_REJECTED", "PAYMENT_DETAILS_CHANGED", "EMAIL_CHANGED" ],
+              "type" : "string"
+            },
+            "type" : "array"
           }
         } ],
         "responses" : {
