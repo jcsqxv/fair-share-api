@@ -38,6 +38,21 @@ interface ExpensePayerRepository : JpaRepository<ExpensePayer, UUID> {
         @Param("userId") userId: UUID,
     ): Boolean
 
+    /** The group's expenses, leaving out deleted ones, in which something this person paid or shares is on hold. */
+    @Query(
+        value = """
+            SELECT e.id FROM expenses e
+            WHERE e.group_id = :groupId AND e.deleted_at IS NULL
+              AND (EXISTS (SELECT 1 FROM expense_payers p WHERE p.expense_id = e.id AND p.user_id = :userId AND p.on_hold > 0)
+                OR EXISTS (SELECT 1 FROM expense_splits s WHERE s.expense_id = e.id AND s.user_id = :userId AND s.on_hold > 0))
+        """,
+        nativeQuery = true,
+    )
+    fun findExpenseIdsOnHoldFor(
+        @Param("groupId") groupId: UUID,
+        @Param("userId") userId: UUID,
+    ): List<UUID>
+
     // An edit replaces every payer; the audit entry keeps the old ones
     @Modifying(flushAutomatically = true, clearAutomatically = false)
     @Query("DELETE FROM ExpensePayer p WHERE fk(p.expense) = :expenseId")

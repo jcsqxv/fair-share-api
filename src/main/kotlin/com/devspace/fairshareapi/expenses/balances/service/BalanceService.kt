@@ -5,7 +5,22 @@ import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Isolation
 import org.springframework.transaction.annotation.Transactional
+import java.time.LocalDate
 import java.util.UUID
+
+/**
+ * An expense in which something is on hold: [amount] of it, of which the caller paid [yourPaid] and shares [yourShare].
+ * [objectors] have an open objection; there can be none, once what stays on hold is only that of people who left.
+ */
+data class ExpenseOnHold(
+    val id: UUID,
+    val title: String,
+    val expenseDate: LocalDate,
+    val amount: Long,
+    val yourPaid: Long,
+    val yourShare: Long,
+    val objectors: List<UUID>,
+)
 
 /** A group's balances and pairwise debts, read from one snapshot. */
 data class GroupBalances(
@@ -15,13 +30,16 @@ data class GroupBalances(
 
 /**
  * How a person's balance in a group came about, none of it negative: what they [paid] towards expenses, their
- * [share] of them, and what they [sent] and [received] in confirmed settlements.
+ * [share] of them, and what they [sent] and [received] in confirmed settlements. What is on hold is in none of
+ * those, but in [paidOnHold] and [shareOnHold], which don't count in the balance.
  */
 data class PersonTotals(
     val paid: Long,
     val share: Long,
     val sent: Long,
     val received: Long,
+    val paidOnHold: Long = 0,
+    val shareOnHold: Long = 0,
 ) {
     val balance: Long get() = paid - share + sent - received
 }
@@ -30,7 +48,8 @@ data class PersonTotals(
  * Balances are never stored: they are derived from the group's expenses and confirmed settlements.
  * A positive balance means the person is owed money; a negative one means they owe it.
  * Amounts are minor units of the group's currency. Deleted expenses and shares, and settlements that
- * are not CONFIRMED, never count.
+ * are not CONFIRMED, never count. What is on hold because of an objection doesn't count either: it is kept next to
+ * each share and each payer's amount (`on_hold`, by ExpenseHoldService), and every query here subtracts it.
  */
 @Service
 class BalanceService(
@@ -47,8 +66,8 @@ class BalanceService(
         val query =
             """
             SELECT
-                COALESCE((SELECT SUM(p.amount) FROM expense_payers p JOIN expenses e ON p.expense_id = e.id WHERE e.group_id = :groupId AND p.user_id = :userId AND e.deleted_at IS NULL), 0) -
-                COALESCE((SELECT SUM(es.amount) FROM expense_splits es JOIN expenses e ON es.expense_id = e.id WHERE e.group_id = :groupId AND es.user_id = :userId AND e.deleted_at IS NULL AND es.deleted_at IS NULL), 0) +
+                COALESCE((SELECT SUM(p.amount - p.on_hold) FROM expense_payers p JOIN expenses e ON p.expense_id = e.id WHERE e.group_id = :groupId AND p.user_id = :userId AND e.deleted_at IS NULL), 0) -
+                COALESCE((SELECT SUM(es.amount - es.on_hold) FROM expense_splits es JOIN expenses e ON es.expense_id = e.id WHERE e.group_id = :groupId AND es.user_id = :userId AND e.deleted_at IS NULL AND es.deleted_at IS NULL), 0) +
                 COALESCE((SELECT SUM(amount) FROM settlements WHERE group_id = :groupId AND payer_id = :userId AND status = 'CONFIRMED'), 0) -
                 COALESCE((SELECT SUM(amount) FROM settlements WHERE group_id = :groupId AND recipient_id = :userId AND status = 'CONFIRMED'), 0)
             AS balance
@@ -104,7 +123,14 @@ class BalanceService(
         val totals = mutableMapOf<UUID, MutableMap<UUID, PersonTotals>>()
         jdbcTemplate.query(TOTALS_SQL, mapOf("groupIds" to groupIds)) { rs ->
             totals.getOrPut(rs.getObject("group_id", UUID::class.java)) { mutableMapOf() }[rs.getObject("user_id", UUID::class.java)] =
-                PersonTotals(rs.getLong("paid"), rs.getLong("share"), rs.getLong("sent"), rs.getLong("received"))
+                PersonTotals(
+                    paid = rs.getLong("paid"),
+                    share = rs.getLong("share"),
+                    sent = rs.getLong("sent"),
+                    received = rs.getLong("received"),
+                    paidOnHold = rs.getLong("paid_on_hold"),
+                    shareOnHold = rs.getLong("share_on_hold"),
+                )
         }
         return totals
     }
@@ -145,22 +171,59 @@ class BalanceService(
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     fun deriveGroupBalances(groupId: UUID): GroupBalances = GroupBalances(deriveBalances(groupId), deriveRawBilateralBalances(groupId))
 
+    /** What the balances leave out: the group's expenses with something on hold, latest first. */
+    @Transactional(readOnly = true)
+    fun findOnHold(
+        groupId: UUID,
+        callerId: UUID,
+    ): List<ExpenseOnHold> =
+        jdbcTemplate.query(ON_HOLD_SQL, mapOf("groupId" to groupId, "callerId" to callerId)) { rs, _ ->
+            ExpenseOnHold(
+                id = rs.getObject("id", UUID::class.java),
+                title = rs.getString("title"),
+                expenseDate = rs.getObject("expense_date", LocalDate::class.java),
+                amount = rs.getLong("amount"),
+                yourPaid = rs.getLong("your_paid"),
+                yourShare = rs.getLong("your_share"),
+                objectors = (rs.getArray("objectors").array as Array<*>).map { it as UUID },
+            )
+        }
+
     private companion object {
+        val ON_HOLD_SQL =
+            """
+            SELECT e.id, e.title, e.expense_date, held.amount, held.your_paid,
+                   COALESCE((SELECT es.on_hold FROM expense_splits es
+                             WHERE es.expense_id = e.id AND es.user_id = :callerId AND es.deleted_at IS NULL), 0) AS your_share,
+                   ARRAY(SELECT o.user_id FROM expense_objections o
+                         WHERE o.expense_id = e.id AND o.ended_at IS NULL ORDER BY o.created_at, o.id) AS objectors
+            FROM expenses e
+            JOIN (SELECT p.expense_id, SUM(p.on_hold) AS amount,
+                         COALESCE(SUM(p.on_hold) FILTER (WHERE p.user_id = :callerId), 0) AS your_paid
+                  FROM expense_payers p JOIN expenses pe ON pe.id = p.expense_id
+                  WHERE pe.group_id = :groupId AND p.on_hold > 0
+                  GROUP BY p.expense_id) held ON held.expense_id = e.id
+            WHERE e.group_id = :groupId AND e.deleted_at IS NULL
+            ORDER BY e.expense_date DESC, e.id DESC
+            """.trimIndent()
+
         val TOTALS_SQL =
             """
-            SELECT group_id, user_id, SUM(paid) AS paid, SUM(share) AS share, SUM(sent) AS sent, SUM(received) AS received
+            SELECT group_id, user_id, SUM(paid) AS paid, SUM(share) AS share, SUM(sent) AS sent, SUM(received) AS received,
+                   SUM(paid_on_hold) AS paid_on_hold, SUM(share_on_hold) AS share_on_hold
             FROM (
-                SELECT e.group_id, p.user_id, p.amount AS paid, 0 AS share, 0 AS sent, 0 AS received
+                SELECT e.group_id, p.user_id, p.amount - p.on_hold AS paid, 0 AS share, 0 AS sent, 0 AS received,
+                       p.on_hold AS paid_on_hold, 0 AS share_on_hold
                 FROM expense_payers p JOIN expenses e ON e.id = p.expense_id
                 WHERE e.group_id IN (:groupIds) AND e.deleted_at IS NULL
                 UNION ALL
-                SELECT e.group_id, es.user_id, 0, es.amount, 0, 0
+                SELECT e.group_id, es.user_id, 0, es.amount - es.on_hold, 0, 0, 0, es.on_hold
                 FROM expense_splits es JOIN expenses e ON e.id = es.expense_id
                 WHERE e.group_id IN (:groupIds) AND e.deleted_at IS NULL AND es.deleted_at IS NULL
                 UNION ALL
-                SELECT group_id, payer_id, 0, 0, amount, 0 FROM settlements WHERE group_id IN (:groupIds) AND status = 'CONFIRMED'
+                SELECT group_id, payer_id, 0, 0, amount, 0, 0, 0 FROM settlements WHERE group_id IN (:groupIds) AND status = 'CONFIRMED'
                 UNION ALL
-                SELECT group_id, recipient_id, 0, 0, 0, amount FROM settlements WHERE group_id IN (:groupIds) AND status = 'CONFIRMED'
+                SELECT group_id, recipient_id, 0, 0, 0, amount, 0, 0 FROM settlements WHERE group_id IN (:groupIds) AND status = 'CONFIRMED'
             ) movements
             GROUP BY group_id, user_id
             """.trimIndent()
@@ -169,11 +232,11 @@ class BalanceService(
             """
             SELECT group_id, SUM(delta) AS balance
             FROM (
-                SELECT e.group_id, p.amount AS delta
+                SELECT e.group_id, p.amount - p.on_hold AS delta
                 FROM expense_payers p JOIN expenses e ON e.id = p.expense_id
                 WHERE p.user_id = :userId AND e.group_id IN (:groupIds) AND e.deleted_at IS NULL
                 UNION ALL
-                SELECT e.group_id, -es.amount
+                SELECT e.group_id, es.on_hold - es.amount
                 FROM expense_splits es JOIN expenses e ON e.id = es.expense_id
                 WHERE es.user_id = :userId AND e.group_id IN (:groupIds) AND e.deleted_at IS NULL AND es.deleted_at IS NULL
                 UNION ALL
@@ -191,11 +254,11 @@ class BalanceService(
             """
             SELECT expense_id, user_id, SUM(net) AS net
             FROM (
-                SELECT p.expense_id, p.user_id, p.amount AS net
+                SELECT p.expense_id, p.user_id, p.amount - p.on_hold AS net
                 FROM expense_payers p JOIN expenses e ON e.id = p.expense_id
                 WHERE e.group_id = :groupId AND e.deleted_at IS NULL
                 UNION ALL
-                SELECT es.expense_id, es.user_id, -es.amount
+                SELECT es.expense_id, es.user_id, es.on_hold - es.amount
                 FROM expense_splits es JOIN expenses e ON e.id = es.expense_id
                 WHERE e.group_id = :groupId AND e.deleted_at IS NULL AND es.deleted_at IS NULL
             ) parts

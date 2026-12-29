@@ -41,6 +41,20 @@ class NotificationTextsTest {
     }
 
     @Test
+    fun `objection messages keep what people wrote out of the title`() {
+        assertThat(shown("Yaw") { NotificationTexts.expenseObjected(it, "Rent", "I had moved out") })
+            .isEqualTo(NotificationMessage("Yaw objected to Rent", "I had moved out"))
+        assertThat(shown("Ama") { NotificationTexts.objectionAnswered(it, "Rent", "Not until May") })
+            .isEqualTo(NotificationMessage("Ama answered your objection to Rent", "Not until May"))
+        assertThat(shown("Yaw") { NotificationTexts.objectionAccepted(it, "Rent") })
+            .isEqualTo(NotificationMessage("Yaw says Rent is right after all", "Their objection has ended."))
+        assertThat(shown("Ama") { NotificationTexts.ownObjectionEnded(it, "Rent") })
+            .isEqualTo(NotificationMessage("Your objection to Rent has ended", "Ama changed the expense. Check that it's right now."))
+        assertThat(shown("Ama") { NotificationTexts.objectionEnded(it, "Rent") })
+            .isEqualTo(NotificationMessage("An objection to Rent has ended", "Ama changed the expense."))
+    }
+
+    @Test
     fun `settlement messages say who paid or answered, and a dispute gives its reason`() {
         assertThat(shown("Kofi") { NotificationTexts.settlementInitiated(it, 3000, "USD", reference = "MOMO-123") })
             .isEqualTo(

@@ -378,6 +378,8 @@ class BalanceEndpointIntegrationTest : ApiSecurityTestBase() {
             "sent" to sent,
             "received" to received,
             "balance" to balance,
+            "paidOnHold" to 0,
+            "shareOnHold" to 0,
         )
 
     private fun queriesForTotals(of: Group): Long = entityManagerFactory.countQueries { totals(ama, of).andExpect { status { isOk() } } }

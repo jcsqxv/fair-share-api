@@ -4,8 +4,10 @@ import com.devspace.fairshareapi.groups.domain.GroupMember
 import com.devspace.fairshareapi.groups.domain.MemberRole
 import com.devspace.fairshareapi.groups.domain.MemberStatus
 import org.springframework.data.jpa.repository.JpaRepository
+import org.springframework.data.jpa.repository.Modifying
 import org.springframework.data.jpa.repository.Query
 import org.springframework.data.repository.query.Param
+import java.time.Instant
 import java.util.UUID
 
 interface GroupMemberRepository : JpaRepository<GroupMember, UUID> {
@@ -62,6 +64,29 @@ interface GroupMemberRepository : JpaRepository<GroupMember, UUID> {
         userId: UUID,
         statuses: Collection<MemberStatus>,
     ): Boolean
+
+    @Query("SELECT m.user.id FROM GroupMember m WHERE m.group.id = :groupId AND m.status = :status")
+    fun findUserIdsByGroupIdAndStatus(
+        @Param("groupId") groupId: UUID,
+        @Param("status") status: MemberStatus,
+    ): Set<UUID>
+
+    // settled_up_at is written only here, by SQL: it is not mapped on GroupMember, so saving a member loaded
+    // earlier can never put back an older time
+    @Modifying
+    @Query("UPDATE group_members SET settled_up_at = :at WHERE group_id = :groupId AND user_id = :userId", nativeQuery = true)
+    fun recordSettledUp(
+        @Param("groupId") groupId: UUID,
+        @Param("userId") userId: UUID,
+        @Param("at") at: Instant,
+    ): Int
+
+    /** When a payment of theirs was last confirmed that left them owing nothing, if ever. */
+    @Query("SELECT settled_up_at FROM group_members WHERE group_id = :groupId AND user_id = :userId", nativeQuery = true)
+    fun findSettledUpAt(
+        @Param("groupId") groupId: UUID,
+        @Param("userId") userId: UUID,
+    ): Instant?
 
     /** The groups the person is an active member of, in id order, so their locks are always taken in the same order. */
     @Query("SELECT m.group.id FROM GroupMember m WHERE m.user.id = :userId AND m.status = :status ORDER BY m.group.id")
