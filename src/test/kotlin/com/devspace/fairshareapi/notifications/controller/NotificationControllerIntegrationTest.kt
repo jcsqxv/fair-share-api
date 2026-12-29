@@ -1,7 +1,9 @@
 package com.devspace.fairshareapi.notifications.controller
 
 import com.devspace.fairshareapi.groups.domain.Group
+import com.devspace.fairshareapi.shared.countQueries
 import com.devspace.fairshareapi.shared.security.ApiSecurityTestBase
+import jakarta.persistence.EntityManagerFactory
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -19,6 +21,9 @@ import java.util.UUID
 class NotificationControllerIntegrationTest : ApiSecurityTestBase() {
     @Autowired
     private lateinit var jdbcTemplate: JdbcTemplate
+
+    @Autowired
+    private lateinit var entityManagerFactory: EntityManagerFactory
 
     private lateinit var ama: TestUser
     private lateinit var kofi: TestUser
@@ -186,6 +191,85 @@ class NotificationControllerIntegrationTest : ApiSecurityTestBase() {
     }
 
     @Test
+    fun `marking read can be limited to what one thing in a group is about`() {
+        val expense = UUID.randomUUID()
+        val about = notification(ama, flat, "One", minutesAgo = 4, resourceId = expense)
+        val others =
+            listOf(
+                notification(ama, flat, "Another expense", minutesAgo = 3),
+                notification(ama, trip, "Another group", minutesAgo = 2, resourceId = expense),
+                notification(kofi, flat, "Another person", minutesAgo = 1, resourceId = expense),
+            )
+
+        markAllRead(ama, "?groupId=${flat.id}&resourceId=$expense").andExpect {
+            status { isOk() }
+            jsonPath("$.updated") { value(1) }
+        }
+
+        assertThat(readAt(about)).isNotNull()
+        assertThat(others.map { readAt(it) }).containsOnlyNulls()
+    }
+
+    @Test
+    fun `marking read can be limited to some types, and to both a type and a thing`() {
+        val payment = UUID.randomUUID()
+        val sent = notification(ama, flat, "Sent", minutesAgo = 5, resourceId = payment)
+        val confirmed = notification(ama, flat, "Confirmed", minutesAgo = 4, type = "SETTLEMENT_CONFIRMED", resourceId = payment)
+        val otherSent = notification(ama, flat, "Other sent", minutesAgo = 3)
+        val joined = notification(ama, flat, "Joined", minutesAgo = 2, type = "MEMBER_JOINED")
+        val left = notification(ama, flat, "Left", minutesAgo = 1, type = "MEMBER_LEFT")
+        val inTrip = notification(ama, trip, "Joined", minutesAgo = 1, type = "MEMBER_JOINED")
+
+        markAllRead(ama, "?groupId=${flat.id}&resourceId=$payment&type=SETTLEMENT_INITIATED").andExpect {
+            jsonPath("$.updated") { value(1) }
+        }
+        assertThat(readAt(sent)).isNotNull()
+        assertThat(listOf(confirmed, otherSent, joined, left, inTrip).map { readAt(it) }).containsOnlyNulls()
+
+        markAllRead(ama, "?groupId=${flat.id}&type=MEMBER_JOINED&type=MEMBER_LEFT").andExpect { jsonPath("$.updated") { value(2) } }
+        assertThat(listOf(joined, left).map { readAt(it) }).doesNotContainNull()
+        assertThat(listOf(confirmed, otherSent, inTrip).map { readAt(it) }).containsOnlyNulls()
+    }
+
+    @Test
+    fun `a thing or a type needs its group, and a type has to exist`() {
+        val id = notification(ama, flat, "One", minutesAgo = 1)
+
+        listOf("?resourceId=${UUID.randomUUID()}", "?type=SETTLEMENT_INITIATED").forEach {
+            markAllRead(ama, it).andExpect {
+                status { isBadRequest() }
+                jsonPath("$.error.code") { value("GROUP_ID_REQUIRED") }
+            }
+        }
+        markAllRead(ama, "?groupId=${flat.id}&type=NONE").andExpect { status { isBadRequest() } }
+        assertThat(readAt(id)).isNull()
+    }
+
+    @Test
+    fun `marking read in a group that does not exist, or isn't the person's, marks nothing and doesn't say so`() {
+        val kofis = createGroup(kofi)
+
+        listOf(kofis.id, UUID.randomUUID()).forEach {
+            markAllRead(ama, "?groupId=$it&resourceId=${UUID.randomUUID()}").andExpect {
+                status { isOk() }
+                jsonPath("$.updated") { value(0) }
+            }
+        }
+    }
+
+    @Test
+    fun `marking read takes one query besides signing in, whatever it is limited to`() {
+        // A person's first request also updates their profile
+        unreadCount(ama)
+
+        fun queries(query: String) = entityManagerFactory.countQueries { markAllRead(ama, query).andExpect { status { isOk() } } }
+        val counting = entityManagerFactory.countQueries { unreadCount(ama) }
+
+        assertThat(queries("")).isEqualTo(counting)
+        assertThat(queries("?groupId=${flat.id}&resourceId=${UUID.randomUUID()}&type=MEMBER_JOINED&type=MEMBER_LEFT")).isEqualTo(counting)
+    }
+
+    @Test
     fun `someone else's notification, or one that does not exist, is not found`() {
         val kofis = notification(kofi, flat, "Kofi's", minutesAgo = 1)
 
@@ -217,19 +301,22 @@ class NotificationControllerIntegrationTest : ApiSecurityTestBase() {
         title: String,
         minutesAgo: Long,
         read: Boolean = false,
+        type: String = "SETTLEMENT_INITIATED",
+        resourceId: UUID = UUID.randomUUID(),
     ): UUID {
         val id = UUID.randomUUID()
         val createdAt = Instant.now().truncatedTo(ChronoUnit.MILLIS).minus(minutesAgo, ChronoUnit.MINUTES)
         jdbcTemplate.update(
             """
             INSERT INTO notifications (id, user_id, group_id, type, title, body, resource_type, resource_id, read, created_at, read_at)
-            VALUES (?, ?, ?, 'SETTLEMENT_INITIATED', ?, 'Details', 'SETTLEMENT', ?, ?, ?, ?)
+            VALUES (?, ?, ?, ?, ?, 'Details', 'SETTLEMENT', ?, ?, ?, ?)
             """.trimIndent(),
             id,
             owner.id,
             group.id,
+            type,
             title,
-            UUID.randomUUID(),
+            resourceId,
             read,
             Timestamp.from(createdAt),
             if (read) Timestamp.from(createdAt.plusSeconds(30)) else null,

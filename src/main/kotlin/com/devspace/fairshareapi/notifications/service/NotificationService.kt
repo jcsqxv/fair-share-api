@@ -133,10 +133,23 @@ class NotificationService(
         return notification.toDTO(actorNames(listOf(notification)))
     }
 
-    /** Marks all the caller's unread notifications read, or only one group's, in one update. */
+    /**
+     * Marks all the caller's unread notifications read, or only one group's, in one update; within the group, also only
+     * those about [resourceId] or of one of [types]. Whether the group exists isn't checked, nor told.
+     */
     @Transactional
-    fun markAllRead(groupId: UUID?): MarkAllReadDTO =
-        MarkAllReadDTO(notificationRepository.markAllRead(userService.getAuthenticatedUserId(), groupId, Instant.now()))
+    fun markAllRead(
+        groupId: UUID?,
+        resourceId: UUID?,
+        types: Collection<NotificationType>?,
+    ): MarkAllReadDTO {
+        val userId = userService.getAuthenticatedUserId()
+        if (groupId == null && (resourceId != null || types != null)) {
+            throw BadRequestException("GROUP_ID_REQUIRED", "resourceId and type can only be used together with groupId.")
+        }
+        val typeNames = types?.map { it.name }?.toTypedArray()
+        return MarkAllReadDTO(notificationRepository.markAllRead(userId, groupId, resourceId, typeNames, Instant.now()))
+    }
 
     /** The current names of the people [notifications] name, in one query. */
     private fun actorNames(notifications: List<Notification>): Map<UUID, String> {

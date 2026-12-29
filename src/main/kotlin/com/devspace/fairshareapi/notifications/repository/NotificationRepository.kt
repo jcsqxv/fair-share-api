@@ -64,8 +64,8 @@ interface NotificationRepository : JpaRepository<Notification, UUID> {
     ): Int
 
     /**
-     * Marks the person's unread notifications read at [now], in one group when [groupId] is given. As in [markRead],
-     * one that another comment changes at the same moment stays unread: when this has to wait for that change, the
+     * Marks the person's unread notifications read at [now]; a null [groupId], [resourceId] or [types] (their names)
+     * does not filter. As in [markRead], one that another comment changes at the same moment stays unread: when this has to wait for that change, the
      * database looks at the changed row again, but compares it with the time read here before.
      */
     @Modifying
@@ -74,7 +74,9 @@ interface NotificationRepository : JpaRepository<Notification, UUID> {
         UPDATE notifications n SET read = true, read_at = :now
         FROM (SELECT id, created_at FROM notifications
               WHERE user_id = :userId AND NOT read
-                AND (CAST(:groupId AS uuid) IS NULL OR group_id = :groupId)) seen
+                AND (CAST(:groupId AS uuid) IS NULL OR group_id = :groupId)
+                AND (CAST(:resourceId AS uuid) IS NULL OR resource_id = :resourceId)
+                AND (CAST(:types AS text[]) IS NULL OR type = ANY(CAST(:types AS text[])))) seen
         WHERE n.id = seen.id AND NOT n.read AND n.created_at = seen.created_at
         """,
         nativeQuery = true,
@@ -82,6 +84,8 @@ interface NotificationRepository : JpaRepository<Notification, UUID> {
     fun markAllRead(
         @Param("userId") userId: UUID,
         @Param("groupId") groupId: UUID?,
+        @Param("resourceId") resourceId: UUID?,
+        @Param("types") types: Array<String>?,
         @Param("now") now: Instant,
     ): Int
 }
