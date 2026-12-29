@@ -214,6 +214,36 @@ describe('create an account', () => {
     expect(email).toHaveFocus()
   })
 
+  it('links to the terms and the privacy policy of the app, in a new tab', async () => {
+    showPage(registerContext())
+
+    await title('Create your account')
+    const terms = screen.getByRole('link', { name: 'terms' })
+    expect(terms.closest('p')).toHaveTextContent(
+      'By creating an account, you agree to the terms. The privacy policy says what we do with your data.',
+    )
+    const privacy = screen.getByRole('link', { name: 'privacy policy' })
+    expect(terms).toHaveAttribute('href', 'https://app.example.com/terms')
+    expect(privacy).toHaveAttribute('href', 'https://app.example.com/privacy')
+    for (const link of [terms, privacy])
+      expect(link).toHaveAttribute('target', '_blank')
+  })
+
+  it('keeps what was typed when there were too many sign-ups', async () => {
+    const context = registerContext({
+      firstName: 'Ama Owusu',
+      email: 'ama@example.com',
+    })
+    const error =
+      'Too many accounts were created from your network. Try again in an hour.'
+    Object.assign(context.messagesPerField, fieldErrors({ global: error }))
+    showPage(context)
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(error)
+    expect(screen.getByLabelText('Your name')).toHaveValue('Ama Owusu')
+    expect(screen.getByLabelText('Email')).toHaveValue('ama@example.com')
+  })
+
   it('still asks for everything a realm set up differently wants', async () => {
     showPage(getKcContextMock({ pageId: 'register.ftl' }))
 
