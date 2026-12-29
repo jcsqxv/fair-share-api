@@ -33,6 +33,16 @@ it('waits 5 seconds before it mentions the connection', () => {
   expect(html).toMatch(/animation: opening-late 200ms 5s backwards/)
 })
 
+it('is as wide as the page, and grows with it on large screens', () => {
+  const width = /--page-width: (\w+);/.exec(css)![1]
+  expect(html).toContain(`max-width: ${width};`)
+  expect(html).toContain(`(100% - ${width}) / 2`)
+
+  const larger = /@media \(width >= \d+px\) \{\s*:root \{\s*font-size: [\d.]+%;/
+  const collapsed = (text: string) => larger.exec(text)![0].replace(/\s+/g, ' ')
+  expect(collapsed(html)).toBe(collapsed(css))
+})
+
 it('pulses only for people who don’t mind movement', () => {
   const [before, after] = html.split(
     '@media (prefers-reduced-motion: no-preference)',

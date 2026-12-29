@@ -52,6 +52,11 @@
         color-scheme: light dark;
         background: light-dark(#ffffff, #18181c);
       }
+      @media (width >= 2200px) {
+        :root {
+          font-size: 112.5%;
+        }
+      }
       body {
         margin: 0;
       }
@@ -74,7 +79,11 @@
         flex: none;
         align-items: center;
         height: calc(var(--spacing) * 16);
-        padding: 0 clamp(var(--spacing) * 5, 4vw, var(--spacing) * 10);
+        padding: 0
+          calc(
+            max(0px, (100% - 90rem) / 2) +
+              clamp(var(--spacing) * 5, 4vw, var(--spacing) * 10)
+          );
         border-bottom: 1px solid light-dark(#dadae0, #3b3b44);
       }
       #opening svg {
@@ -93,6 +102,9 @@
         display: flex;
         flex: 1 1 auto;
         flex-direction: column;
+        width: 100%;
+        max-width: 90rem;
+        margin-inline: auto;
       }
       #opening i {
         display: block;
