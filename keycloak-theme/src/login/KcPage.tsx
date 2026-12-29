@@ -3,6 +3,7 @@ import type { ClassKey } from 'keycloakify/login'
 
 import type { KcContext } from './KcContext'
 import { useI18n } from './i18n'
+import { DeleteAccount } from './pages/DeleteAccount'
 import { Info } from './pages/Info'
 import { Login } from './pages/Login'
 import { ErrorPage, PageExpired } from './pages/Problem'
@@ -37,6 +38,8 @@ export default function KcPage({ kcContext }: { kcContext: KcContext }) {
       return <UpdatePassword kcContext={kcContext} i18n={i18n} />
     case 'update-email.ftl':
       return <UpdateEmail kcContext={kcContext} i18n={i18n} />
+    case 'delete-account-confirm.ftl':
+      return <DeleteAccount kcContext={kcContext} />
     case 'error.ftl':
       return <ErrorPage kcContext={kcContext} i18n={i18n} />
     case 'info.ftl':

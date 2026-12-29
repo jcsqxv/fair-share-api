@@ -70,6 +70,10 @@ const { useI18n, ofTypeI18n } = i18nBuilder
       cookieNotFoundMessage:
         'This page is no longer in use. Sign in again. If that doesn’t help, allow cookies for this site.',
 
+      userDeletedSuccessfully: 'Your sign-in is deleted',
+      errorDeletingAccount: 'We couldn’t delete your sign-in. Try again.',
+      deletingAccountForbidden: 'Your sign-in can’t be deleted here.',
+
       accountUpdatedTitle: 'You’re all set',
       accountUpdatedMessage: 'Your account is ready. You can sign in now.',
     },

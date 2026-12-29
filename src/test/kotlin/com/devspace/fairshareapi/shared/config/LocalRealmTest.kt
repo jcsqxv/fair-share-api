@@ -180,6 +180,18 @@ class LocalRealmTest {
     }
 
     @Test
+    fun `everyone may delete their sign-in, and nobody is asked to without choosing it`() {
+        val action = realm.path("requiredActions").single { it.path("alias").asString() == "delete_account" }
+        assertThat(action.path("enabled").asBoolean(false)).isTrue()
+        assertThat(action.path("defaultAction").asBoolean(true)).isFalse()
+
+        val defaultRole = realm.path("defaultRole").path("name").asString()
+        val everyone = realm.path("roles").path("realm").single { it.path("name").asString() == defaultRole }
+        val accountRoles = everyone.path("composites").path("client").path("account")
+        assertThat(accountRoles.toList().map { it.asString() }).containsExactly("delete-account")
+    }
+
+    @Test
     fun `registering asks for one name, and a last name an account already has is kept`() {
         assertThat(attributes.keys).containsExactlyInAnyOrder("username", "email", "firstName", "lastName")
         assertThat(attributes.getValue("firstName").path("displayName").asString()).isEqualTo("Your name")

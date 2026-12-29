@@ -357,6 +357,41 @@ describe('forgot your password', () => {
   })
 })
 
+describe('delete the sign-in', () => {
+  const confirm = (overrides = {}) =>
+    getKcContextMock({
+      pageId: 'delete-account-confirm.ftl',
+      overrides: { triggered_from_aia: true, ...overrides },
+    })
+
+  it('says what goes, and offers to keep it', async () => {
+    const context = confirm()
+    showPage(context)
+
+    await title('Delete your sign-in')
+    expect(
+      screen.getByText(
+        'Your FairShare account is deleted. This removes your email and password as well. It can’t be undone.',
+      ),
+    ).toBeVisible()
+    const remove = screen.getByRole('button', { name: 'Delete my sign-in' })
+    expect(remove).not.toHaveAttribute('name')
+    expect(remove.closest('form')).toHaveAttribute(
+      'action',
+      context.url.loginAction,
+    )
+    const keep = screen.getByRole('button', { name: 'Keep it' })
+    expect(keep).toHaveAttribute('name', 'cancel-aia')
+  })
+
+  it('says when it didn’t work', async () => {
+    const error = 'We couldn’t delete your sign-in. Try again.'
+    showPage(confirm({ message: message('error', error) }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(error)
+  })
+})
+
 describe('choose a password', () => {
   const first = 'Choose a password to finish your account.'
   const reset = 'Choose a new password.'
