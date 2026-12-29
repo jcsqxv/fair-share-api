@@ -34,6 +34,7 @@ import java.util.UUID
 class GroupController(
     private val groupService: GroupService,
 ) {
+    @Operation(description = "`409 GROUP_LIMIT_REACHED` when the caller is already in as many groups as a person can be.")
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     fun createGroup(

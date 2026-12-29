@@ -68,13 +68,16 @@ class GroupService(
     private val groupListQueries: GroupListQueries,
     private val settlementRepository: SettlementRepository,
     private val phoneNumberRepository: PhoneNumberRepository,
+    private val groupLimits: GroupLimits,
 ) {
     @Transactional
     fun createGroup(request: CreateGroupRequest): GroupDetailDTO {
         val normalizedCurrency = request.currency.trim().uppercase()
         exchangeRateService.validateCurrencyCode(normalizedCurrency)
 
-        val user = userService.getAuthenticatedUser()
+        // Locked until the group is made, so two made at once can't both pass the limit
+        val user = userService.internalLockAuthenticatedUser()
+        groupLimits.requireAnotherGroup(user.id)
 
         val group =
             groupRepository.save(

@@ -3400,6 +3400,7 @@
         "tags" : [ "group-controller" ]
       },
       "post" : {
+        "description" : "`409 GROUP_LIMIT_REACHED` when the caller is already in as many groups as a person can be.",
         "operationId" : "createGroup",
         "requestBody" : {
           "content" : {
@@ -3488,6 +3489,7 @@
     },
     "/api/v1/groups/join" : {
       "post" : {
+        "description" : "`409 GROUP_FULL` when the group has no room, and `409 GROUP_LIMIT_REACHED` when the caller is already in as many groups as a person can be. Both also for asking to join; a request that already waits is answered as before.",
         "operationId" : "joinGroup",
         "requestBody" : {
           "content" : {
@@ -6357,6 +6359,7 @@
     },
     "/api/v1/groups/{groupId}/join-requests/{requestId}/approve" : {
       "post" : {
+        "description" : "`409 APPROVAL_GROUP_FULL` when the group has no room, and `409 MEMBER_GROUP_LIMIT_REACHED` when the person is already in as many groups as a person can be. The request then stays as it is.",
         "operationId" : "approve",
         "parameters" : [ {
           "in" : "path",
