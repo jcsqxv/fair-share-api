@@ -151,6 +151,18 @@ class NotificationService(
         return MarkAllReadDTO(notificationRepository.markAllRead(userId, groupId, resourceId, typeNames, Instant.now()))
     }
 
+    /**
+     * Marks everyone's notifications of this [type] about [resourceId] read, once there is nothing left to do about it,
+     * in the transaction that settles it.
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    fun markReadForEveryone(
+        type: NotificationType,
+        resourceId: UUID,
+    ) {
+        notificationRepository.markReadForEveryone(type, resourceId, Instant.now())
+    }
+
     /** The current names of the people [notifications] name, in one query. */
     private fun actorNames(notifications: List<Notification>): Map<UUID, String> {
         val ids = notifications.flatMap { listOfNotNull(it.actorId, it.otherActorId) }.toSet()

@@ -5,8 +5,10 @@ import com.devspace.fairshareapi.groups.domain.GroupInvite
 import com.devspace.fairshareapi.groups.domain.InviteCodeDuration
 import com.devspace.fairshareapi.groups.repository.GroupInviteRepository
 import com.devspace.fairshareapi.notifications.shown
+import com.devspace.fairshareapi.shared.countQueries
 import com.devspace.fairshareapi.shared.security.ApiSecurityTestBase
 import com.jayway.jsonpath.JsonPath
+import jakarta.persistence.EntityManagerFactory
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -30,6 +32,9 @@ class JoinApprovalIntegrationTest : ApiSecurityTestBase() {
 
     @Autowired
     private lateinit var jdbcTemplate: JdbcTemplate
+
+    @Autowired
+    private lateinit var entityManagerFactory: EntityManagerFactory
 
     // Ama and Abena are admins; Kofi is a member; Yaw wants to join
     private lateinit var ama: TestUser
@@ -181,6 +186,33 @@ class JoinApprovalIntegrationTest : ApiSecurityTestBase() {
     }
 
     @Test
+    fun `a request that is approved, rejected or withdrawn is read for every admin, and nothing else is`() {
+        setApproval(ama, true).andExpect { status { isOk() } }
+        val esis = join(createUser("Esi")).idOf()
+
+        // How many queries each takes, with one of them for the notifications
+        val decisions =
+            mapOf<String, Pair<Long, (String) -> ResultActionsDsl>>(
+                "rejected" to (10L to { decide(ama, it, "reject") }),
+                "withdrawn" to (8L to { withdraw(yaw, it) }),
+                "approved" to (20L to { decide(ama, it, "approve") }),
+            )
+        decisions.forEach { (name, decision) ->
+            val (queries, act) = decision
+            val request = join(yaw).idOf()
+            assertThat(unreadAbout(request)).`as`(name).containsExactlyInAnyOrder(ama.id, abena.id)
+
+            val count = entityManagerFactory.countQueries { act(request).andExpect { status { isOk() } } }
+
+            assertThat(count).`as`("queries when $name").isEqualTo(queries)
+            assertThat(unreadAbout(request)).`as`(name).isEmpty()
+        }
+
+        assertThat(unreadAbout(esis)).containsExactlyInAnyOrder(ama.id, abena.id)
+        assertThat(unread(abena)).containsExactlyInAnyOrder("JOIN_REQUESTED", "MEMBER_JOINED")
+    }
+
+    @Test
     fun `a decided request can't be decided again, and only admins of its group decide`() {
         setApproval(ama, true).andExpect { status { isOk() } }
         val request = join(yaw).idOf()
@@ -279,6 +311,21 @@ class JoinApprovalIntegrationTest : ApiSecurityTestBase() {
         decision: String,
     ): ResultActionsDsl =
         mockMvc.post("/api/v1/groups/${group.id}/join-requests/$requestId/$decision") { header("Authorization", caller.bearer) }
+
+    private fun withdraw(
+        caller: TestUser,
+        requestId: String,
+    ): ResultActionsDsl = mockMvc.post("/api/v1/account/join-requests/$requestId/cancel") { header("Authorization", caller.bearer) }
+
+    private fun unreadAbout(requestId: String): List<UUID?> =
+        jdbcTemplate.queryForList(
+            "SELECT user_id FROM notifications WHERE resource_id = ? AND NOT read AND read_at IS NULL",
+            UUID::class.java,
+            UUID.fromString(requestId),
+        )
+
+    private fun unread(user: TestUser): List<String?> =
+        jdbcTemplate.queryForList("SELECT type FROM notifications WHERE user_id = ? AND NOT read", String::class.java, user.id)
 
     private fun status(user: TestUser): String? =
         jdbcTemplate

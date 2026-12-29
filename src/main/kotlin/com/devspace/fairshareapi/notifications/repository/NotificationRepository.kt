@@ -1,6 +1,7 @@
 package com.devspace.fairshareapi.notifications.repository
 
 import com.devspace.fairshareapi.notifications.domain.Notification
+import com.devspace.fairshareapi.notifications.domain.NotificationType
 import org.springframework.data.domain.Page
 import org.springframework.data.domain.Pageable
 import org.springframework.data.jpa.repository.JpaRepository
@@ -86,6 +87,20 @@ interface NotificationRepository : JpaRepository<Notification, UUID> {
         @Param("groupId") groupId: UUID?,
         @Param("resourceId") resourceId: UUID?,
         @Param("types") types: Array<String>?,
+        @Param("now") now: Instant,
+    ): Int
+
+    /** Marks everyone's unread notifications of this [type] about [resourceId] read at [now]. */
+    @Modifying
+    @Query(
+        """
+        UPDATE Notification n SET n.read = true, n.readAt = :now
+        WHERE n.resourceId = :resourceId AND n.type = :type AND n.read = false
+        """,
+    )
+    fun markReadForEveryone(
+        @Param("type") type: NotificationType,
+        @Param("resourceId") resourceId: UUID,
         @Param("now") now: Instant,
     ): Int
 }
