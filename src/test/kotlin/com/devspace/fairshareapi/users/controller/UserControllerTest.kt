@@ -3,6 +3,7 @@ package com.devspace.fairshareapi.users.controller
 import com.devspace.fairshareapi.shared.exception.BusinessRuleException
 import com.devspace.fairshareapi.shared.exception.GlobalExceptionHandler
 import com.devspace.fairshareapi.users.dto.UserDetailDTO
+import com.devspace.fairshareapi.users.security.KnownTokens
 import com.devspace.fairshareapi.users.service.AccountDeletionService
 import com.devspace.fairshareapi.users.service.IdentitySyncService
 import com.devspace.fairshareapi.users.service.UserService
@@ -28,7 +29,7 @@ import java.util.UUID
 
 @WebMvcTest(controllers = [UserController::class])
 @AutoConfigureMockMvc(addFilters = false)
-@Import(GlobalExceptionHandler::class, UserControllerTest.TestSecurityConfig::class)
+@Import(GlobalExceptionHandler::class, KnownTokens::class, UserControllerTest.TestSecurityConfig::class)
 class UserControllerTest {
     @Autowired
     lateinit var mockMvc: MockMvc

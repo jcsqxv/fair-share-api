@@ -193,9 +193,9 @@ class JoinApprovalIntegrationTest : ApiSecurityTestBase() {
         // How many queries each takes, with one of them for the notifications
         val decisions =
             mapOf<String, Pair<Long, (String) -> ResultActionsDsl>>(
-                "rejected" to (10L to { decide(ama, it, "reject") }),
-                "withdrawn" to (8L to { withdraw(yaw, it) }),
-                "approved" to (19L to { decide(ama, it, "approve") }),
+                "rejected" to (9L to { decide(ama, it, "reject") }),
+                "withdrawn" to (7L to { withdraw(yaw, it) }),
+                "approved" to (18L to { decide(ama, it, "approve") }),
             )
         decisions.forEach { (name, decision) ->
             val (queries, act) = decision
