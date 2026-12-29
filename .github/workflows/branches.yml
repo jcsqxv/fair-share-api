@@ -1,0 +1,54 @@
+# The branch rules can't say from which branch a pull request may come, so this check does
+name: Branches
+on:
+  # "edited" is what arrives when the target branch is changed. No filter on paths: the check is required,
+  # and one that never runs blocks the pull request.
+  pull_request:
+    types: [opened, reopened, synchronize, edited]
+    branches:
+      - main
+      - develop
+
+permissions: {}
+
+concurrency:
+  group: branch-names-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  names:
+    name: Branch names
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Check the source and the target
+        # Branch names are a stranger's text: they reach the script only as variables
+        env:
+          BASE_BRANCH: ${{ github.base_ref }}
+          HEAD_BRANCH: ${{ github.head_ref }}
+          BASE_REPOSITORY: ${{ github.repository }}
+          HEAD_REPOSITORY: ${{ github.event.pull_request.head.repo.full_name }}
+        run: |
+          from="$HEAD_BRANCH"
+          if [[ "$HEAD_REPOSITORY" != "$BASE_REPOSITORY" ]]; then
+            from="$HEAD_BRANCH of another repository"
+          fi
+
+          case "$BASE_BRANCH" in
+            main)
+              allowed="develop of this repository"
+              [[ "$from" == develop ]] && exit 0
+              ;;
+            develop)
+              allowed="a branch that starts with feature/, bugfix/, chore/, docs/, build/, test/, refactor/ or dependabot/"
+              [[ "$HEAD_BRANCH" =~ ^(feature|bugfix|chore|docs|build|test|refactor|dependabot)/. ]] && exit 0
+              ;;
+            *)
+              allowed="nothing"
+              ;;
+          esac
+
+          message="A pull request into $BASE_BRANCH may only come from $allowed, but this one comes from $from."
+          # A percent sign would otherwise be read as an escape in the annotation
+          echo "::error::${message//%/%25}"
+          exit 1
