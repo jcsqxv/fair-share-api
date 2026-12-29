@@ -385,10 +385,29 @@ input[type='radio'] {
   gap: 0 0.3em;
 }
 .options a,
-.row a {
+.row a,
+.link {
   display: inline-flex;
   align-items: center;
   min-height: calc(var(--spacing) * 11);
+}
+/* A button that reads as a link, for what Keycloak only takes from a form. */
+.link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+/* Its height is for fingers, so it would seem far from the button above it. */
+form > .button + .row {
+  margin-top: calc(var(--spacing) * -3);
+}
+.link:hover {
+  text-decoration-thickness: 2px;
 }
 
 /* Lists on Keycloak's own pages, such as the ways to sign in. */

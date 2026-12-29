@@ -161,9 +161,22 @@ class LocalRealmTest {
         val lifetimes = realm.path("attributes")
 
         assertThat(lifetimes.path("actionTokenGeneratedByUserLifespan.verify-email").asString()).isEqualTo("86400")
+        // Confirming a new email is no different from confirming the first one
+        assertThat(lifetimes.path("actionTokenGeneratedByUserLifespan.update-email").asString()).isEqualTo("86400")
         assertThat(lifetimes.path("actionTokenGeneratedByUserLifespan.reset-credentials").asString()).isEqualTo("3600")
         // Unset, so every other kind of link keeps Keycloak's short default
         assertThat(realm.has("actionTokenGeneratedByUserLifespan")).isFalse()
+    }
+
+    @Test
+    fun `a signed-in person can change their email and password`() {
+        val actions = realm.path("requiredActions").toList().associateBy { it.path("alias").asString() }
+
+        listOf("UPDATE_EMAIL", "UPDATE_PASSWORD").forEach {
+            assertThat(actions.getValue(it).path("enabled").asBoolean(false)).describedAs(it).isTrue()
+        }
+        // On, a new email has to be confirmed before it takes the old one's place
+        assertThat(realm.path("verifyEmail").asBoolean(false)).isTrue()
     }
 
     @Test

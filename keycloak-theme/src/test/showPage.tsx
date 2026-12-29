@@ -15,6 +15,7 @@ const kcContextExtensionPerPage: KcContextExtensionPerPage = {
   'login-update-password.ftl': {},
   'login-verify-email.ftl': { client: {}, url: { loginResetCredentialsUrl } },
   'info.ftl': { url: { loginResetCredentialsUrl } },
+  'update-email.ftl': {},
 }
 
 export const { getKcContextMock } = createGetKcContextMock({
