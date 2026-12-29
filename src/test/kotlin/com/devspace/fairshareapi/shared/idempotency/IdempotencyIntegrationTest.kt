@@ -259,6 +259,46 @@ class IdempotencyIntegrationTest : ApiSecurityTestBase() {
     }
 
     @Test
+    fun `two requests with an expired key at the same moment save once more`() {
+        val key = UUID.randomUUID()
+        addExpense(ama, key)
+        jdbcTemplate.update("UPDATE idempotency_keys SET created_at = now() - interval '25 hours' WHERE idempotency_key = ?", key)
+        val connection = lockGroup()
+        try {
+            val first = executor.submit<ResultActionsDsl> { addExpense(ama, key, title = "Lunch") }
+            Thread.sleep(500)
+            val second = executor.submit<ResultActionsDsl> { addExpense(ama, key, title = "Lunch") }
+            Thread.sleep(500)
+            assertFalse(first.isDone || second.isDone, "Both requests should be waiting")
+
+            connection.rollback()
+            connection.close()
+
+            val firstBody =
+                first
+                    .get(10, TimeUnit.SECONDS)
+                    .andExpect {
+                        status { isCreated() }
+                        header { doesNotExist("Idempotent-Replayed") }
+                    }.body()
+            val secondBody =
+                second
+                    .get(10, TimeUnit.SECONDS)
+                    .andExpect {
+                        status { isCreated() }
+                        header { string("Idempotent-Replayed", "true") }
+                    }.body()
+            assertThat(secondBody).isEqualTo(firstBody)
+        } finally {
+            if (!connection.isClosed) {
+                connection.rollback()
+                connection.close()
+            }
+        }
+        assertThat(expenseCount()).isEqualTo(2)
+    }
+
+    @Test
     fun `an expired key is treated as new`() {
         val key = UUID.randomUUID()
         addExpense(ama, key)
