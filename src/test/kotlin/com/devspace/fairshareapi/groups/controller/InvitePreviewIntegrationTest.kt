@@ -54,8 +54,9 @@ class InvitePreviewIntegrationTest : ApiSecurityTestBase() {
             jsonPath("$.groupName") { value(group.name) }
             jsonPath("$.memberCount") { value(2) }
             jsonPath("$.approvalRequired") { value(false) }
+            jsonPath("$.groupFull") { value(false) }
             jsonPath("$", hasEntry(equalTo("groupId"), nullValue()))
-            jsonPath("$.length()") { value(4) }
+            jsonPath("$.length()") { value(5) }
         }
     }
 

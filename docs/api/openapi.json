@@ -971,6 +971,9 @@
           "approvalRequired" : {
             "type" : "boolean"
           },
+          "groupFull" : {
+            "type" : "boolean"
+          },
           "groupId" : {
             "format" : "uuid",
             "type" : [ "string", "null" ]
@@ -983,7 +986,7 @@
             "type" : "integer"
           }
         },
-        "required" : [ "approvalRequired", "groupName", "memberCount" ],
+        "required" : [ "approvalRequired", "groupFull", "groupName", "memberCount" ],
         "type" : "object"
       },
       "JoinGroupRequest" : {

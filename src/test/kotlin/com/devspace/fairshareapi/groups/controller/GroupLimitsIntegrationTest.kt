@@ -45,13 +45,15 @@ class GroupLimitsIntegrationTest : ApiSecurityTestBase() {
     }
 
     @Test
-    fun `a full group refuses a newcomer`() {
+    fun `a full group refuses a newcomer, and its link says so`() {
         val admin = createUser("Ama")
         val group = groupWithMembers(admin, 29)
         val code = invite(group, admin)
         val yaw = createUser("Yaw")
 
+        preview(yaw, code).andExpect { jsonPath("$.groupFull") { value(false) } }
         join(yaw, code).andExpect { status { isOk() } }
+        preview(createUser("Esi"), code).andExpect { jsonPath("$.groupFull") { value(true) } }
 
         join(createUser("Esi"), code).andExpectRefused("GROUP_FULL", "This group is full. A group can have up to 30 people.")
     }
@@ -327,6 +329,11 @@ class GroupLimitsIntegrationTest : ApiSecurityTestBase() {
                     createdBy = admin.user,
                 ),
             ).code
+
+    private fun preview(
+        user: TestUser,
+        code: String,
+    ): ResultActionsDsl = mockMvc.get("/api/v1/invites/$code") { header("Authorization", user.bearer) }
 
     private fun join(
         user: TestUser,

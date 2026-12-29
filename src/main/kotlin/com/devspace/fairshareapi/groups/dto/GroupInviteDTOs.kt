@@ -23,13 +23,14 @@ data class GroupInviteEntryDTO(
 )
 
 /**
- * What an invite link shows before joining. [approvalRequired] is whether an admin must let the caller in, and
- * [groupId] is only there when they are already a member.
+ * What an invite link shows before joining. [approvalRequired] is whether an admin must let the caller in,
+ * [groupFull] whether the group has no room for anyone new, and [groupId] is only there when they are already a member.
  */
 data class InvitePreviewDTO(
     val groupName: String,
     val memberCount: Int,
     val approvalRequired: Boolean,
+    val groupFull: Boolean,
     val groupId: UUID?,
 )
 

@@ -143,6 +143,7 @@ class GroupInviteService(
             groupName = group.name,
             memberCount = groupMemberRepository.countByGroupIdAndStatus(group.id, MemberStatus.ACTIVE),
             approvalRequired = needsApproval(group, membership),
+            groupFull = groupLimits.isFull(group.id),
             groupId = group.id.takeIf { membership?.status == MemberStatus.ACTIVE },
         )
     }
