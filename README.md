@@ -6,9 +6,15 @@
 ![Spring Boot 4.2](https://img.shields.io/badge/Spring%20Boot-4.2-6DB33F?logo=springboot&logoColor=white)
 ![Java 25](https://img.shields.io/badge/Java-25-ED8B00)
 
-> Kotlin / Spring Boot backend for sharing expenses in small groups: multi-currency expenses, balances, debt simplification, settlements with proof, and notifications by app and email.
+FairShare keeps track of what a group spends together, in a shared flat or on a trip, and works out who owes whom. This is the API, in Kotlin and Spring Boot, together with the sign-in pages for Keycloak. The app runs at <https://fairshare.palmcircuit.com>, where it is being tested; its code is in [fair-share-web](https://github.com/jcsqxv/fair-share-web).
 
-**Status:** the API is complete for a first client and has not been released yet. The `develop` branch holds the current work.
+Worth a look:
+
+- [`DebtSimplification.kt`](src/main/kotlin/com/devspace/fairshareapi/expenses/balances/service/DebtSimplification.kt): the fewest payments that settle a group, near enough, as finding the true minimum is NP-hard.
+- [`HeldAmounts.kt`](src/main/kotlin/com/devspace/fairshareapi/expenses/objections/service/HeldAmounts.kt): what is on hold while someone objects to an expense, [tested with random groups](src/test/kotlin/com/devspace/fairshareapi/expenses/objections/ObjectionBalancesIntegrationTest.kt).
+- [`IdempotencyService.kt`](src/main/kotlin/com/devspace/fairshareapi/shared/idempotency/IdempotencyService.kt): a request sent twice, even at the same moment, is saved once.
+- [`keycloak-theme/sign-up-limit`](keycloak-theme/sign-up-limit): a Keycloak provider that limits sign-ups and deletes a sign-in together with its account.
+- [`hosting/deploy.sh`](hosting/deploy.sh) and [`hosting/backup.sh`](hosting/backup.sh): a deploy that goes back if it doesn't work, and encrypted backups. CI runs both, and restores a backup.
 
 ## Table of contents
 
@@ -29,21 +35,24 @@
 
 ## Overview
 
-**FairShare API** is for small, trusted groups (households, trips, dinner circles) to split expenses, track who owes whom, and confirm when debts are paid. The money itself changes hands outside the app; the API keeps the balances, suggests the fewest payments to settle a group, and keeps an audit trail.
+**FairShare API** is for small, trusted groups (households, trips, dinner circles) to share expenses, track who owes whom, and confirm when debts are paid. The money itself changes hands outside the app; the API keeps the balances, suggests the fewest payments to settle a group, and keeps an audit trail.
 
 ## Features
 
-- **Sign-in through Keycloak**: OIDC tokens; the local account is created or linked by verified email on the first call.
-- **Groups**: `ADMIN` and `MEMBER` roles, archive and reactivate, invite links with four expiry presets, and optional admin approval of joins. The list of groups can be searched, filtered and sorted.
-- **Expenses**: `EQUAL` and `EXACT` splits, one or several payers (or "everyone paid their own share"), any supported currency converted at the expense date's market rate, up to 5 optional photos, and safe retries with `Idempotency-Key`. A deleted expense stays readable, says who deleted it, and can be restored.
+- **Sign-in through Keycloak**: OIDC tokens; the local account is created or linked by verified email on the first call. The sign-in pages and emails are FairShare's own.
+- **Groups**: `ADMIN` and `MEMBER` roles, archive and reactivate, invite links with four expiry presets, and optional admin approval of joins. A group has at most 30 people, and a person is in at most 50 groups that aren't archived. The list of groups can be searched, filtered and sorted.
+- **Expenses**: `EQUAL` and `EXACT` splits, one or several payers (or "everyone paid their own share"), any supported currency converted at the expense date's market rate, up to 5 optional photos, and safe retries with `Idempotency-Key`. A deleted expense stays readable, says who deleted it, and can be restored. An edit made on an outdated expense can be refused.
+- **Objections**: someone named in an expense can say that it isn't right. Their part is on hold, and in no balance, until it is sorted out.
+- **Comments**: on expenses and payments. They never change the money.
 - **Recurring expenses**: weekly or monthly; a daily job adds each one when due, and pauses it with a reason if a person in it leaves, naming them by their current name.
 - **Balances & debt simplification**: pairwise balances, how each person's balance came about, and a payment plan of at most n − 1 payments.
-- **Settlements**: a payer records a payment with proof (a payment reference or a photo, required); the recipient confirms or disputes it, and the payer can cancel it while it's pending.
-- **Notifications**: stored in-app notifications with read state, and emails (SES or SMTP) with one-click unsubscribe, sent through an outbox with retries. The person a notification names is shown by their current name, filled in when it is listed or the email sent. A weekly reminder tells people with a balance what they owe or are owed.
+- **Settlements**: a payer records a payment with proof (a payment reference or a photo, required); the recipient confirms or disputes it, and the payer can cancel it while it's pending. A disputed payment goes on with new proof, and keeps every proof and reason as its history.
+- **Paying each other**: people can say where they get paid, which only someone who owes them in a group can see, and show their phone number to the groups they choose.
+- **Notifications**: stored in-app notifications with read state, and emails (SES or SMTP) with one-click unsubscribe, sent through an outbox with retries. What happens often, such as a new expense or comment, is told in the app only. Notifications can be marked read together, by what they are about. The person a notification names is shown by their current name, filled in when it is listed or the email sent. A weekly reminder tells people with a balance what they owe or are owed.
 - **Search**: expenses, settlements, notifications and the activity, by title, name, note or reference.
 - **To do**: the payments to check, disputed payments and join requests waiting for a person, across their groups.
-- **Audit log**: every change to a group is recorded; admins can read the group's log.
-- **Account deletion**: once the person has settled up everywhere, the account is anonymised and its old tokens stop working. Expenses, settlements and the notifications others received then show them as "Deleted user".
+- **Audit log**: every change to a group is recorded, and its members can read it. Invite links and requests to join are for admins only. IP addresses are removed after 90 days.
+- **Account deletion**: once the person has settled up everywhere, the account is anonymised, its old tokens stop working, and its sign-in at Keycloak is deleted with it. This needs a sign-in of the last 5 minutes. Expenses, settlements and the notifications others received then show them as "Deleted user".
 - **Protection**: per-address and per-user rate limits, CORS for the web client, upload checks, and an OpenAPI description in development.
 
 ## Getting started
@@ -77,7 +86,7 @@ SPRING_PROFILES_ACTIVE=dev S3_ENDPOINT=http://localhost:4566 EMAIL_PROVIDER=smtp
 docker compose --profile app up -d --build --wait
 ```
 
-The API is then on <http://localhost:8186/api/v1>. [Running FairShare with Docker](docs/DEPLOYMENT.md) covers the image, its settings and production use.
+The API is then on <http://localhost:8186/api/v1>. [Running FairShare with Docker](docs/DEPLOYMENT.md) covers the image, its settings and production use. [Hosting](docs/HOSTING.md) covers the API and Keycloak that are online: the setup, releases, backups and going back to an older version.
 
 ### Test users
 
@@ -94,16 +103,18 @@ All paths start with `/api/v1`. Money is always an integer in the currency's min
 
 | Module | Endpoints | What they do |
 | --- | --- | --- |
-| **Account** | `GET`, `PATCH`, `DELETE /account`; `POST`, `DELETE /account/avatar`; `GET /account/to-do`; `GET /account/join-requests`; `POST /account/join-requests/{requestId}/cancel` | Read and change the signed-in user's name, default currency and email preferences (`activityEmails`, `reminderEmails`). Upload or remove a profile picture (JPEG, PNG or WebP, up to 5 MB); without one, the sign-in provider's picture is shown. `/account/to-do` lists what is waiting for you across your active groups, newest first: payments to check, your disputed payments, and join requests to groups you are an admin of. List your own requests to join groups, of every status, and withdraw one still pending. `DELETE` deletes the account (`204`), or answers `400 ACCOUNT_DELETION_BLOCKED` listing each group where money is still owed, a settlement is pending, or the person is the only admin. |
-| **Groups** | `GET`, `POST /groups`; `GET`, `PATCH /groups/{id}`; `POST /groups/{id}/archive`, `/reactivate`, `/leave`; `GET /groups/{id}/members`; `PATCH /groups/{id}/members/{userId}/role`; `DELETE /groups/{id}/members/{userId}` | Create groups, list your groups with your balance in each and who created it (search with `q`, filter by `balance` and `status`, sort by `lastActivityAt` or `name`), rename them or turn join approval on, archive and reactivate them, change roles and remove members (admins), and leave. The member list also has the people who left or were removed, each with a `status`, so old expenses can show their names. Leaving or being removed is refused while the person has a balance (`UNSETTLED_BALANCE`) or a pending settlement (`PENDING_SETTLEMENTS`). |
-| **Invites & joining** | `GET /groups/{id}/invites`; `POST /groups/{id}/invites/activate`, `/deactivate`; `GET /invites/{code}`; `POST /groups/join`; `GET /groups/{id}/join-requests`; `POST /groups/{id}/join-requests/{requestId}/approve`, `/reject` | See [Invite links](#8-invite-links). Joining answers `200` with the group, or `202` with a pending request. |
-| **Expenses** | `GET`, `POST /groups/{id}/expenses`; `GET /groups/{id}/expenses/categories`; `GET`, `PUT`, `DELETE /groups/{id}/expenses/{expenseId}`; `POST …/{expenseId}/restore`; `POST …/{expenseId}/photos`; `DELETE …/{expenseId}/photos/{photoId}` | Add, list (search with `q`, filter by category, payer and date), view, replace, delete and restore expenses. A deleted one has `deletedAt` and `deletedBy`; restoring it brings back the same balances, with the rate it had. A category is free text; the filter matches it in any case, and `/categories` lists the ones the group uses. Each needs `payers` (amounts must add up) or `eachPaidOwnShare: true`. An expense in another currency is converted once at the market rate for its date, and both amounts are kept. The list gives the caller's share in the group's currency (`yourGroupShare`) and in their own (`yourShare`); `yourShareCurrency` is null when they aren't part of the expense. `createdBy` is the person who added it, with their name and avatar. `POST` accepts an `Idempotency-Key` header (UUID): a retry returns the first `201` with `Idempotent-Replayed: true`; the same key with another body gets `422 IDEMPOTENCY_KEY_REUSED`. An expense can have up to 5 photos, sent one at a time as the multipart part `file`; a sixth gets `400 PHOTO_LIMIT_REACHED`, and a file that is already on the expense `409 PHOTO_ALREADY_ADDED`. Whoever added the expense, anyone who paid it or an admin can add one, and whoever added a photo or an admin can remove it. Adding one accepts an `Idempotency-Key` too, and answers with the expense as it is now. `photos`, in the detail but not the list, says who added each and when. Editing or deleting is refused if it would change the balance of someone who has left; so is restoring (`400 FORMER_MEMBER_BALANCE`). Limits: 10^12 minor units per amount, notes up to 1,000 characters, dates from 5 years ago to tomorrow (UTC). |
-| **Recurring expenses** | `GET`, `POST /groups/{id}/recurring-expenses`; `GET`, `PUT …/{recurringId}`; `POST …/{recurringId}/pause`, `/resume`, `/end` | `WEEKLY` (on the start date's weekday) or `MONTHLY` (day 1–28). Its creator or an admin manages it. A daily job adds each due expense as the creator, at that date's rate. |
-| **Balances** | `GET /groups/{id}/balances`; `GET /groups/{id}/balances/totals`; `GET /groups/{id}/balances/{userId}` | The group summary: your totals owed and owing, the raw pairwise balances, and the simplified payment plan. `/totals` shows how each member's balance came about: what they paid, their share, and what they sent and received in confirmed settlements. The last gives the balance between you and one other person: positive means you owe them. |
-| **Settlements** | `GET`, `POST /groups/{id}/settlements`; `GET …/{settlementId}`; `POST …/{settlementId}/confirm`, `/dispute`, `/cancel` | Record a payment as JSON with a `proofReference`, or as multipart with a `settlement` JSON part and a `proof` photo. Proof is required. The amount can't exceed what the payer owes or the recipient is owed (`400 SETTLEMENT_EXCEEDS_BALANCE` gives the maximum), and two people can have only one pending settlement at a time (`409 PENDING_SETTLEMENT`). The recipient confirms or disputes it (with a reason); the payer can cancel it. Only confirmed settlements change balances. The list filters by status and person, and `q` searches both people's names, the note and the reference. |
-| **Notifications** | `GET /notifications`; `GET /notifications/unread-count`; `PATCH /notifications/{id}/read`; `PATCH /notifications/read-all` | Your notifications, newest first, filtered by read state or group, and searched with `q`. Nobody is told about their own action. Each type goes in-app, by email, or both. |
+| **Account** | `GET`, `PATCH`, `DELETE /account`; `POST`, `DELETE /account/avatar`; `GET /account/to-do`; `GET /account/join-requests`; `POST /account/join-requests/{requestId}/cancel`; `GET`, `POST /account/payment-details`; `PUT`, `DELETE /account/payment-details/{paymentDetailId}`; `PUT /account/seen/{name}` | Read and change the signed-in user's name, default currency, phone number and email preferences (`activityEmails`, `reminderEmails`). `phoneNumberShownIn` lists the groups that see the number, `groupLimit` is the most groups a person can be in, and `seen` lists the tour and hints they have been shown, marked with `/account/seen/{name}`. Upload or remove a profile picture (JPEG, PNG or WebP, up to 5 MB); without one, the sign-in provider's picture is shown. `/account/to-do` lists what is waiting for you across your active groups, newest first: payments to check, your disputed payments, and join requests to groups you are an admin of. List your own requests to join groups, of every status, and withdraw one still pending. Payment details are up to 5 mobile money or bank accounts; the owner gets an email when they change. `DELETE` deletes the account and then the sign-in at Keycloak, and answers `200` with `signInDeleted`, which is false when only the account could be deleted. It answers `403 FRESH_SIGN_IN_REQUIRED` unless the person signed in within the last 5 minutes, or `400 ACCOUNT_DELETION_BLOCKED` listing each group where money is still owed, a settlement is pending, or the person is the only admin. |
+| **Groups** | `GET`, `POST /groups`; `GET`, `PATCH /groups/{id}`; `POST /groups/{id}/archive`, `/reactivate`, `/leave`; `GET /groups/{id}/members`; `PATCH /groups/{id}/members/{userId}/role`; `PUT /groups/{id}/members/me/phone-number`; `GET /groups/{id}/members/{userId}/payment-details`; `DELETE /groups/{id}/members/{userId}` | Create groups, list your groups with your balance in each and who created it (search with `q`, filter by `balance` and `status`, sort by `lastActivityAt` or `name`), rename them or turn join approval on, archive and reactivate them, change roles and remove members (admins), and leave. The member list also has the people who left or were removed, each with a `status`, so old expenses can show their names; a group's own answer has the same list as `members`, and the most people it can have as `memberLimit`. It shows a phone number only of an active member who shows theirs to the group. Where someone gets paid is only for a caller who owes money in the group while that person is owed; anyone else gets `403 ACCESS_DENIED`. Creating a group beyond the limit gets `409 GROUP_LIMIT_REACHED`. Leaving or being removed is refused while the person has a balance (`UNSETTLED_BALANCE`) or a pending settlement (`PENDING_SETTLEMENTS`). |
+| **Invites & joining** | `GET /groups/{id}/invites`; `POST /groups/{id}/invites/activate`, `/deactivate`; `GET /invites/{code}`; `POST /groups/join`; `GET /groups/{id}/join-requests`; `POST /groups/{id}/join-requests/{requestId}/approve`, `/reject` | See [Invite links](#8-invite-links). Joining answers `200` with the group, or `202` with a pending request. A full group answers `409 GROUP_FULL`, and someone in too many groups `409 GROUP_LIMIT_REACHED`; approving a request then gets `409 APPROVAL_GROUP_FULL` or `409 MEMBER_GROUP_LIMIT_REACHED`, and the request stays pending. |
+| **Expenses** | `GET`, `POST /groups/{id}/expenses`; `GET /groups/{id}/expenses/categories`; `GET`, `PUT`, `DELETE /groups/{id}/expenses/{expenseId}`; `POST …/{expenseId}/restore`; `POST …/{expenseId}/photos`; `DELETE …/{expenseId}/photos/{photoId}` | Add, list (search with `q`, filter by category, payer and date), view, replace, delete and restore expenses. A deleted one has `deletedAt` and `deletedBy`; restoring it brings back the same balances, with the rate it had. A category is free text; the filter matches it in any case, and `/categories` lists the ones the group uses. Each needs `payers` (amounts must add up) or `eachPaidOwnShare: true`. An expense in another currency is converted once at the market rate for its date, and both amounts are kept. The list gives the caller's share in the group's currency (`yourGroupShare`) and in their own (`yourShare`); `yourShareCurrency` is null when they aren't part of the expense. `createdBy` is the person who added it, with their name and avatar. `POST` accepts an `Idempotency-Key` header (UUID): a retry returns the first `201` with `Idempotent-Replayed: true`; the same key with another body gets `422 IDEMPOTENCY_KEY_REUSED`. An expense can have up to 5 photos, sent one at a time as the multipart part `file`; a sixth gets `400 PHOTO_LIMIT_REACHED`, and a file that is already on the expense `409 PHOTO_ALREADY_ADDED`. Whoever added the expense, anyone who paid it or an admin can add one, and whoever added a photo or an admin can remove it. Adding one accepts an `Idempotency-Key` too, and answers with the expense as it is now. `photos`, in the detail but not the list, says who added each and when. Editing or deleting is refused if it would change the balance of someone who has left; so is restoring (`400 FORMER_MEMBER_BALANCE`). An edit can send the `version` it was made on; if the expense has changed since, it gets `409 EDIT_CONFLICT`. Limits: 10^12 minor units per amount, notes up to 1,000 characters, dates from 5 years ago to tomorrow (UTC). |
+| **Objections** | `POST /groups/{id}/expenses/{expenseId}/objections`; `POST …/objections/{objectionId}/answer`, `/insist`, `/accept` | Someone who shares in an expense or paid it, but didn't add it, objects with a reason. Their share is then on hold, and what the payers are owed for it; when they are a payer, the whole expense is. Whoever added or paid it can answer once. The person who objected insists, or accepts, which ends it; so does an edit that changes the expense for them. Each answer is the expense, whose `canObject`, `canAnswer`, `canInsist` and `canAccept` say what the caller may do. |
+| **Comments** | `GET`, `POST /groups/{id}/expenses/{expenseId}/comments`; `DELETE …/comments/{commentId}`; the same under `/settlements/{settlementId}` | For every active member, up to 500 characters, newest first. The author or an admin can delete one: its text is gone for good, and a trace stays. Adding one accepts an `Idempotency-Key`. |
+| **Recurring expenses** | `GET`, `POST /groups/{id}/recurring-expenses`; `GET`, `PUT …/{recurringId}`; `POST …/{recurringId}/pause`, `/resume`, `/end` | `WEEKLY` (on the start date's weekday) or `MONTHLY` (day 1–28). Its creator or an admin manages it, and an edit can send the `version`, as for expenses. A daily job adds each due expense as the creator, at that date's rate. |
+| **Balances** | `GET /groups/{id}/balances`; `GET /groups/{id}/balances/totals`; `GET /groups/{id}/balances/{userId}` | The group summary: your totals owed and owing, the raw pairwise balances, and the simplified payment plan. `onHold` lists the expenses with an objection, which count in none of these. `/totals` shows how each member's balance came about: what they paid, their share, and what they sent and received in confirmed settlements. The last gives the balance between you and one other person: positive means you owe them. |
+| **Settlements** | `GET`, `POST /groups/{id}/settlements`; `GET …/{settlementId}`; `POST …/{settlementId}/confirm`, `/dispute`, `/proof`, `/cancel` | Record a payment as JSON with a `proofReference`, or as multipart with a `settlement` JSON part and a `proof` photo. Proof is required. The amount can't exceed what the payer owes or the recipient is owed (`400 SETTLEMENT_EXCEEDS_BALANCE` gives the maximum), and two people can have only one pending settlement at a time (`409 PENDING_SETTLEMENT`). The recipient confirms or disputes it (with a reason); the payer can cancel it. After a dispute the payer can send new proof to `/proof`, which makes it pending again, or the recipient can still confirm it; it is closed for good once the payer records another payment to the same person or has settled up. `open`, `canConfirm`, `canDispute`, `canSendProof` and `canCancel` say what is possible, and `history`, in the detail but not the list, has every proof and reason. Only confirmed settlements change balances. The list filters by status and person, and `q` searches both people's names, the note and the reference. |
+| **Notifications** | `GET /notifications`; `GET /notifications/unread-count`; `PATCH /notifications/{id}/read`; `PATCH /notifications/read-all` | Your notifications, newest first, filtered by read state or group, and searched with `q`. `read-all` marks all of them, one group's (`groupId`), or within a group those about one thing (`resourceId`) or of some kinds (`type`). Nobody is told about their own action. Each type goes in-app, by email, or both. |
 | **Email** | `POST /email/unsubscribe?token=…` | The one-click unsubscribe link in each email (RFC 8058), signed with HMAC. No token needed. |
-| **Audit** | `GET /groups/{id}/audit-logs` | The group's change history for its admins, filtered by resource type or by who did it (`actorId`), and searched with `q` by name or expense title. IP addresses are never returned. |
+| **Audit** | `GET /groups/{id}/audit-logs` | The group's change history for its active members, filtered by resource type or by who did it (`actorId`), and searched with `q` by name or expense title. Only admins see invite links and requests to join. IP addresses are never returned. |
 | **Currencies** | `GET /currencies/supported` | The currencies an expense or group can use, each with the number of `decimals` its amounts are counted in. Use that figure rather than a browser's: they differ for some currencies, such as HUF and IQD. |
 
 More ways in:
@@ -148,6 +159,13 @@ Settings come from environment variables or `application.properties`. The `prod`
 | `EXCHANGE_RATE_CACHE_TTL_MIN` | `app.exchange-rates.cache-ttl-minutes` | `60` | How long today's and recent rates are kept (minutes); rates for older dates are kept 30 days |
 | `EXCHANGE_RATE_WARM_UP` | `app.exchange-rates.warm-up` | `true` | Load the supported-currency list in the background at startup |
 | `IDEMPOTENCY_TTL` | `app.idempotency.ttl` | `PT24H` | How long an `Idempotency-Key` is remembered (ISO-8601 duration) |
+| `MAX_GROUP_MEMBERS` | `app.limits.members-per-group` | `30` | The most active members of a group; `0` for no limit |
+| `MAX_GROUPS_PER_PERSON` | `app.limits.groups-per-person` | `50` | The most groups, not archived, a person can be in; `0` for no limit |
+| `ACCOUNT_DELETION_MAX_SIGN_IN_AGE` | `app.account-deletion.max-sign-in-age` | `PT5M` | How long ago the person may have signed in when they delete their account |
+| `KEYCLOAK_SIGN_IN_URL` | `app.account-deletion.sign-in-url` | the issuer, then `/fairshare-sign-in` | Where FairShare's Keycloak deletes a sign-in |
+| `KEYCLOAK_SIGN_IN_TIMEOUT` | `app.account-deletion.sign-in-timeout` | `PT4S` | How long the API waits for that; it tries twice at most |
+| `AUDIT_IP_ADDRESS_DAYS` | `app.audit.ip-address-days` | `90` | After how many days the audit log's entries lose their IP address |
+| `AUDIT_IP_ADDRESSES_CRON` | `app.scheduler.audit-ip-addresses.cron` | `0 30 3 * * *` | Removes those addresses (daily, 03:30 UTC) |
 | `RECURRING_EXPENSES_CRON` | `app.scheduler.recurring-expenses.cron` | `0 0 2 * * *` | Adds due recurring expenses (daily, 02:00 UTC) |
 | `EMAIL_OUTBOX_CRON` | `app.scheduler.email-outbox.cron` | `0 * * * * *` | Sends queued emails (every minute) |
 | `BALANCE_REMINDER_CRON` | `app.scheduler.balance-reminder.cron` | `0 0 0 * * 0` | Weekly balance reminders (Sunday, 00:00 UTC) |
@@ -187,40 +205,61 @@ users (see [Testing by hand](docs/MANUAL_TESTING.md)).
   last name. The local realm asks people for the first name only, labelled
   "Your name", and hides the last name from them. An account that has a last
   name keeps it.
-- For the Google identity provider, Keycloak uses Google's own
-  `email_verified` claim. **Trust Email** only sets the default when that
-  claim is missing, and it applies on later logins only with sync mode
-  `FORCE`. Brokered Google accounts with a verified Gmail or Workspace
-  address arrive verified without extra settings.
+- For the Google identity provider, turn on **Trust Email**: Keycloak then takes
+  over Google's own `email_verified` claim. With it off, everyone who comes with
+  Google has to confirm their email first. Set **Prompt** to `select_account`,
+  as Google refuses what the app asks of Keycloak, such as `login`
+  ([steps](docs/HOSTING.md#signing-in-with-google)).
+- Give the client a **User Session Note** mapper from the note
+  `identity_provider` to a claim of the same name, in the access token. It says
+  who signed in with Google; without it, `linkedProviders` never has `google`.
+  The imported realm already has it.
 - Keep **Direct access grants** off on a real realm's client. The local
   realm turns it on so test tokens can be fetched with `curl`.
-- Deleting a FairShare account leaves the Keycloak account in place; the API
-  refuses that identity's older tokens and creates a fresh, empty account if
-  the person signs in again later.
+- Deleting a FairShare account deletes the sign-in at Keycloak with it, through
+  the provider in [`keycloak-theme/sign-up-limit`](keycloak-theme/sign-up-limit).
+  On a Keycloak without it, or when Keycloak doesn't answer, the sign-in stays:
+  the API refuses its older tokens, and creates a fresh, empty account if the
+  person signs in again later. They can delete the sign-in on Keycloak's own
+  page, which the realm must allow
+  ([steps](docs/HOSTING.md#letting-people-delete-their-sign-in)).
+- The local realm lets people change their email. The new address counts once it
+  is confirmed, and the old one is told.
 
 ### Sign-in pages
 
-People sign in, register and reset their password on Keycloak's own pages.
-[`keycloak-theme/`](keycloak-theme) gives those pages the FairShare look. It is
-a small React project built with [Keycloakify](https://www.keycloakify.dev),
-and `compose.yaml` builds it into the local Keycloak. The theme covers only the
-pages: Keycloak's emails and settings are not part of it.
+People sign in, register, reset their password, change their email and delete
+their sign-in on Keycloak's own pages. [`keycloak-theme/`](keycloak-theme) gives
+those pages, and Keycloak's emails, the FairShare look. It is a small React
+project built with [Keycloakify](https://www.keycloakify.dev), and
+`compose.yaml` builds it into the local Keycloak.
 
-To use it on another Keycloak (26 or later):
+The image also has a small Keycloak provider,
+[`sign-up-limit`](keycloak-theme/sign-up-limit). It limits how many accounts are
+created and password links asked for, and deletes a sign-in together with its
+account. [Limits on sign-ups](docs/HOSTING.md#limits-on-sign-ups) says how to
+set the limits.
 
-1. Build the JAR. This needs only Docker, and writes `keycloak-theme/dist_keycloak/fairshare-theme.jar`:
+To use the look on another Keycloak (26 or later):
+
+1. Build the JAR. This needs only Docker, and writes `fairshare-theme.jar` and
+   `common-passwords.txt` to `keycloak-theme/dist_keycloak/`:
 
    ```bash
    docker build --target jar --output keycloak-theme/dist_keycloak keycloak-theme
    ```
 
-2. Copy the JAR into Keycloak's `providers/` folder. Restart Keycloak, running
+2. Copy the JAR into Keycloak's `providers/` folder, and the list of common
+   passwords into `data/password-blacklists/`. Restart Keycloak, running
    `kc.sh build` first if it starts with `--optimized`.
-3. In Realm settings > Themes, set **Login theme** to `fairshare`.
+3. In Realm settings > Themes, set **Login theme** and **Email theme** to
+   `fairshare`.
 4. In Realm settings > General, set **Display name** to "FairShare".
 5. In Realm settings > Login, turn on **User registration**, **Email as
    username**, **Forgot password**, **Remember me** and **Verify email**.
-6. In Authentication > Policies > Password policy, add **Minimum length** 8.
+6. In Authentication > Policies > Password policy, set the same rules as the
+   local realm: 15 to 128 characters, not the email, and not in
+   `common-passwords.txt`.
 7. In Realm settings > User profile, set the display name of `firstName` to
    "Your name". For `lastName`, turn off **Required field** and leave only
    **Admin** under who can edit and view.
@@ -245,14 +284,14 @@ local Keycloak with `docker compose up -d --build keycloak`.
 ## Architecture
 
 ### 1. Feature-based modular monolith
-The code is organised by feature (`users`, `groups`, `expenses`, `settlements`, `notifications`, `currencies`, `audit`, `shared`) rather than by layer. Each feature keeps its own controllers, services, repositories and DTOs.
+The code is organised by feature (`users`, `groups`, `expenses`, `settlements`, `comments`, `notifications` and so on, with `shared` for what they have in common) rather than by layer. Each feature keeps its own controllers, services, repositories and DTOs.
 
 ### 2. Primary keys (UUID v7)
 Entities use time-ordered **UUID v7** (`UUIDv7.kt`) primary keys, which keep PostgreSQL's B-tree indexes compact compared with random UUID v4 while staying globally unique.
 
 ### 3. Security and token sync
 - Built on **Spring Security OAuth2 Resource Server**.
-- `InternalJwtAuthenticationConverter` syncs the token's claims into the local `User` and `ExternalIdentity` on every request.
+- `InternalJwtAuthenticationConverter` syncs the token's claims into the local `User` and `ExternalIdentity`. `KnownTokens` remembers for a minute whose token it is, by the token's hash, so the requests that open one page don't each ask the database. A new name or email comes with a new token, and deleting an account forgets it at once.
 - Every endpoint needs a bearer token except the health probes, the email unsubscribe link, and the API description where it is switched on. The signature, expiry, issuer and audience (`aud` must include `fairshare-api`) are checked against the configured Keycloak realm, and a token without a subject (`sub`) or a usable email is rejected.
 - Unknown identities are linked to an existing account by email, or provisioned, only when the token carries `email_verified: true`; otherwise the request gets `401`. See [Keycloak realm requirements](#keycloak-realm-requirements).
 - `401` means the token is missing or was rejected. `403` means the user is signed in but not allowed to do this, for example because they aren't a member of the group.
@@ -269,12 +308,14 @@ Paging and sorting go through `PageableSanitizer`, which caps the page size and 
 Text people type is shown to others, in the app and in emails. One-line values (titles, categories, group and display names, payment references) refuse every control character, line breaks included (`@SingleLine`); notes, descriptions and dispute reasons keep line breaks and tabs but refuse other control characters (`@NoControlCharacters`). A name from the sign-in token has its control characters turned into spaces.
 
 ### 6. Scheduled jobs, locking and caching
-- **ShedLock** makes each job run on one instance at a time, using a JDBC lock table. The jobs: recurring expenses (daily), the email outbox (every minute), balance reminders (weekly), expired idempotency keys (hourly), audit log partitions (at startup and monthly), and shared rate limit buckets (every 10 minutes, with `RATE_LIMIT_STORE=postgres`).
+- **ShedLock** makes each job run on one instance at a time, using a JDBC lock table. The jobs: recurring expenses (daily), the email outbox (every minute), balance reminders (weekly), expired idempotency keys (hourly), audit log partitions (at startup and monthly), old IP addresses in the audit log (daily), and shared rate limit buckets (every 10 minutes, with `RATE_LIMIT_STORE=postgres`).
 - **Outbox**: emails are written to `email_outbox` in the same transaction as the change, then sent by the job with retries (1, 2, 4, 8 and 16 minutes). A failed send never undoes the change.
 - **Caffeine** caches exchange rates and the supported currency list. Today's and recent rates are kept for `EXCHANGE_RATE_CACHE_TTL_MIN`; a rate for a date more than two days ago never changes, so it's kept 30 days. The currency list is kept 24 hours and loaded at startup.
 
 ### 7. Error handling
 `GlobalExceptionHandler` turns every error into the same JSON shape, `{"error": {"code", "message", "details"}}`, with field-level `details` for validation errors. Errors Spring raises before a controller runs keep their 4xx status: a body that can't be read is a 400 `VALIDATION_ERROR` naming the field (for example `splits[1].amount`), and an unknown path, wrong method or wrong content type is a 404 `NOT_FOUND`, 405 `METHOD_NOT_ALLOWED` or 415 `UNSUPPORTED_MEDIA_TYPE`. Responses never include parser messages, and client errors are logged as warnings.
+
+Every request and every run of a job has a short reference, such as `7KQ2-MX9D`, on all its log lines. It is in the `X-Request-Reference` header of every answer, and in the body of an unexpected error (`500`).
 
 ### 8. Invite links
 Group invites follow a Discord-style model:
@@ -285,7 +326,7 @@ Group invites follow a Discord-style model:
 - **Listing** returns only live invites (active and unexpired), at most one per preset, shortest first. A preset missing from the list has no working link.
 - **No usage cap.** `useCount` is tracked for display only. `effectivelyActive` in responses is `active && expiresAt > now`.
 - Only group `ADMIN`s can list, activate or deactivate invites. Joining requires an active, unexpired invite and an `ACTIVE` group.
-- **Looking before joining**: `GET /invites/{code}` tells anyone signed in who has the link the group's name, how many active members it has and whether an admin must approve them (`approvalRequired`); a member also gets the `groupId`. It refuses the links joining refuses, doesn't use the link, and doesn't count towards the join limit. The code is part of this address, so the API keeps unknown addresses out of its log.
+- **Looking before joining**: `GET /invites/{code}` tells anyone signed in who has the link the group's name, how many active members it has whether it is full (`groupFull`) and whether an admin must approve them (`approvalRequired`); a member also gets the `groupId`. It refuses the links joining refuses, doesn't use the link, and doesn't count towards the join limit. The code is part of this address, so the API keeps unknown addresses out of its log.
 - **Join approval**: with the group's `joinApprovalRequired` on, joining answers `202` with a pending request for an admin to approve or reject. Someone an admin removed always needs approval to come back; someone who left can rejoin like anyone else. The person who asked sees their requests under `GET /account/join-requests` and can withdraw a pending one (`CANCELLED`), then ask again.
 
 ## Tech stack
@@ -316,10 +357,14 @@ fair-share-api/
 ├── Dockerfile                      # Production image
 ├── compose.yaml                    # Local stack: Postgres, Keycloak, LocalStack, Mailpit
 ├── docker/                         # Keycloak dev realm, LocalStack bucket script
-├── keycloak-theme/                 # FairShare look for Keycloak's sign-in pages
+├── hosting/                        # Fly settings, deploy and backup, with their tests
+├── keycloak-theme/                 # FairShare look for Keycloak's pages and emails
+│   ├── production/                 # The realm of the hosted Keycloak
+│   └── sign-up-limit/              # Keycloak provider: limits, and deleting a sign-in
 ├── docs/
 │   ├── api/openapi.json            # Committed API description, checked by a test
 │   ├── DEPLOYMENT.md               # Running the stack and the image
+│   ├── HOSTING.md                  # The API and Keycloak online: setup, releases, backups
 │   ├── MANUAL_TESTING.md           # Walkthrough of the API by hand
 │   ├── SECURITY_REVIEW.md
 │   └── security/ZAP_SCAN.md
@@ -329,14 +374,17 @@ fair-share-api/
     ├── main/
     │   ├── kotlin/com/devspace/fairshareapi/
     │   │   ├── audit/              # Audit log, group audit endpoint, partition job
+    │   │   ├── comments/           # Comments on expenses and settlements
     │   │   ├── currencies/         # Supported currencies, exchange rates and cache
     │   │   ├── expenses/           # Expenses and their photos
     │   │   │   ├── balances/       # Balances, debt simplification, reminder job
+    │   │   │   ├── objections/     # Objections, and what is on hold because of them
     │   │   │   └── recurring/      # Recurring expenses and their daily job
     │   │   ├── groups/             # Groups, members, invites, join requests
     │   │   ├── notifications/      # In-app notifications, email outbox, senders, unsubscribe
+    │   │   ├── paymentdetails/     # Where people get paid, and who may see it
     │   │   ├── settlements/        # Settlements and their proof
-    │   │   ├── shared/             # Config, errors, idempotency, OpenAPI, rate limits, search, security, storage
+    │   │   ├── shared/             # Config, errors, idempotency, logging, OpenAPI, rate limits, search, security, storage
     │   │   ├── todo/               # What is waiting for a person, across their groups
     │   │   └── users/              # Account, identity sync, account deletion
     │   └── resources/
@@ -349,7 +397,7 @@ fair-share-api/
 
 ## Database migrations
 
-The schema is versioned with Flyway (`src/main/resources/db/migration/`), and Hibernate only validates it. There are 38 migrations, `V1` to `V38`.
+The schema is versioned with Flyway (`src/main/resources/db/migration/`), and Hibernate only validates it. There are 46 migrations, `V1` to `V46`.
 
 <details>
 <summary>Every migration</summary>
@@ -394,13 +442,22 @@ The schema is versioned with Flyway (`src/main/resources/db/migration/`), and Hi
 | `V36` | `V36__expense_photos.sql` | An expense's photos, with who added each and when |
 | `V37` | `V37__move_receipts_and_proofs_to_photos.sql` | Moves receipts and payer proofs into the photos |
 | `V38` | `V38__expense_photo_fingerprint.sql` | A SHA-256 per photo, so the same file isn't on an expense twice |
+| `V39` | `V39__edit_versions.sql` | A version on expenses and recurring expenses, to refuse an outdated edit |
+| `V40` | `V40__audit_ip_address_index.sql` | Index for the job that removes old IP addresses |
+| `V41` | `V41__user_seen.sql` | The tour and hints a person has been shown |
+| `V42` | `V42__expense_objections.sql` | Objections, and what is on hold in each share and payment |
+| `V43` | `V43__one_payment_per_dispute.sql` | Earlier proofs of a payment, and when a dispute was closed |
+| `V44` | `V44__phone_numbers_and_payment_details.sql` | Phone numbers, who sees them, and where people get paid |
+| `V45` | `V45__comments.sql` | Comments, and the notifications that gather them |
+| `V46` | `V46__drop_unused_indexes.sql` | Removes indexes that nothing used |
 
 </details>
 
 ## Testing
 
 ```bash
-# Unit and integration tests against real Postgres and LocalStack containers (Docker must be running)
+# Unit and integration tests against real Postgres and LocalStack containers (Docker must be running).
+# They run in two JVMs, each with its own Postgres; CI spreads them over two machines
 ./gradlew ktlintCheck test
 
 # Coverage report: build/reports/jacoco/test/html/index.html
@@ -430,8 +487,13 @@ npx newman run postman/FairShare.postman_collection.json \
 | --- | --- | --- |
 | Token validation | Checks signature, expiry, issuer, audience, subject and email; failures get `401` | `SecurityConfig`, `IdentitySyncService` |
 | Verified email linking | Stops someone from taking over an account by registering its email address | `IdentitySyncService` |
-| Deleted accounts | Tokens issued before an account was deleted are refused; only a hash of the identity is kept | `DeletedIdentities` |
-| Group access | Group data is limited to active members, and managing the group, its members, invites and audit log to admins; other requests are refused, normally with `403` | `GroupService`, `GroupInviteService`, `ExpenseService`, `SettlementService` |
+| Deleted accounts | Deleting needs a sign-in of the last 5 minutes. Tokens issued before are refused; only a hash of the identity is kept | `AccountDeletionService`, `DeletedIdentities` |
+| Passwords | 15 to 128 characters, not the email or a common password. Wrong tries lock an account for a short time, never for good | the realm files |
+| Sign-ups and password links | Limited per network and hour, and sign-ups also per day; asking for a link doesn't tell whether an account exists | `keycloak-theme/sign-up-limit` |
+| Phone numbers and payment details | A number is seen only in the groups it is shown to, and payment details only by someone who owes that person. The owner gets an email when their payment details change | `GroupService`, `PaymentDetailService` |
+| Limits on groups | People in a group and groups for a person, counted under a lock so requests at once can't pass them | `MAX_GROUP_MEMBERS`, `MAX_GROUPS_PER_PERSON` |
+| Logs | No typed text, addresses with a code in them, or numbers of phones and accounts. IP addresses leave the audit log after 90 days, and Keycloak keeps its sign-in events as long | `RequestReferenceFilter`, `application.properties` |
+| Group access | Group data is limited to active members, and managing the group, its members and invites to admins; other requests are refused, normally with `403` | `GroupService`, `GroupInviteService`, `ExpenseService`, `SettlementService` |
 | Upload checks | 5 MB limit; JPEG, PNG or WebP, detected from the file's content rather than the client's claim; metadata such as the GPS position removed without re-encoding, and damaged files refused; stored under a folder the server picks, and shown only through short-lived presigned links | `StorageService`, `ImageSanitizer`, `ImageUrls` |
 | Invite codes | Random 128-bit codes that expire and can be revoked, and are kept out of the audit log | `GroupInviteService` |
 | Rate limits | 300 requests a minute per address, 120 per user, 10 join attempts an hour; then `429 RATE_LIMITED` with `Retry-After`. Counts are kept in memory, or in Postgres to share them between instances (`RATE_LIMIT_STORE=postgres`) | `RateLimiter`, `RateLimitFilters` |
@@ -452,6 +514,9 @@ Automated checks on GitHub:
 - The **container scan** builds the image without cache and runs **Trivy** on
   its OS packages, on every pull request and weekly. It lists every known
   vulnerability and fails on high or critical ones that already have a fix.
+- The hosting scripts run against throwaway services: a deploy that fails goes
+  back, and a backup is made, encrypted and restored. No workflow that runs for
+  a pull request can reach a secret.
 - **Dependabot** proposes Gradle, GitHub Actions and Docker base image updates
   weekly. Kotlin minor and major versions are upgraded by hand.
 - `develop` and `main` accept changes only through pull requests with signed
@@ -466,13 +531,14 @@ ZAP, follow the [ZAP guide](docs/security/ZAP_SCAN.md).
 
 Work is tracked as GitHub issues, and every change goes through a pull request into `develop`.
 
-- `main`: Production release branch.
+- `main`: What is online. Merging into it deploys the API, Keycloak or both; see [Releases](docs/HOSTING.md#releases). Only `develop` may be merged into it.
 - `develop`: Primary integration branch. All feature branches cut from and merged back to `develop`.
 - Branch naming convention:
   - Feature: `feature/FS-xxx-short-description`
   - Bugfix: `bugfix/FS-xxx-short-description`
   - Refactor: `refactor/FS-xxx-short-description`
-  - Housekeeping: `chore/short-description`
+  - Others: `chore/`, `docs/`, `build/` or `test/`, then `short-description`
+  - A check refuses a pull request into `develop` from any other branch.
 - Commit messages follow [`.github/git-commit-instructions.md`](.github/git-commit-instructions.md).
 - One branch and pull request per issue; the pull request closes it.
 - Before pushing, run `./gradlew ktlintCheck test`. Fixes start with a test that fails without them.

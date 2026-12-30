@@ -22,7 +22,8 @@ import java.time.Instant
  * Bridges external IdP identities (Keycloak, Auth0, etc.) with internal user records.
  *
  * On every authenticated request, this service:
- * 1. Resolves the JWT's `iss` + `sub` claims to a local [User] via [ExternalIdentity].
+ * 1. Resolves the JWT's `iss` + `sub` claims to a local [User] via [ExternalIdentity]. Someone who
+ *    signs in another way for the first time, such as with Google, has the same `sub`: it is the same person.
  * 2. If no mapping exists, links the identity to the local user with the same email,
  *    or JIT-provisions a new user. Both require a verified email (`email_verified: true`);
  *    otherwise anyone who registers an address at the IdP could take over, or squat on,
@@ -86,9 +87,17 @@ class IdentitySyncService(
                 .findByProviderNameAndExternalSubject(actualProvider, externalSubject)
 
         val profile = extractProfile(jwt)
+        // By `sub` and not by email, which may have changed since: a new account would hide all their groups
+        val knownUser =
+            existingIdentity?.user
+                ?: externalIdentityRepository.findFirstByExternalSubject(externalSubject)?.user?.also {
+                    it.addExternalIdentity(
+                        ExternalIdentity(user = it, providerName = actualProvider, externalSubject = externalSubject),
+                    )
+                }
 
-        return if (existingIdentity != null) {
-            syncProfile(existingIdentity.user, profile, actualProvider)
+        return if (knownUser != null) {
+            syncProfile(knownUser, profile, actualProvider)
         } else {
             // A token from before the account was deleted; a later sign-in starts afresh
             if (deletedIdentities.isRevoked(actualProvider, externalSubject, jwt.issuedAt)) {

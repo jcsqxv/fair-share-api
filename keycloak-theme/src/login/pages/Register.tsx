@@ -1,8 +1,13 @@
+import type { ReactNode } from 'react'
+
+import { AppLink } from '../../components/AppLink'
 import { Field } from '../../components/Field'
 import { Html } from '../../components/Html'
 import { Notice } from '../../components/Notice'
 import { Page } from '../../components/Page'
 import type { PageContext } from '../KcContext'
+import { useEmailForm } from '../emailForm'
+import { WaysIn } from '../WaysIn'
 
 type RegisterContext = PageContext<'register.ftl'>
 
@@ -25,6 +30,27 @@ export function Register({ kcContext }: { kcContext: RegisterContext }) {
   const nameError = messagesPerField.getFirstError('firstName')
   const emailError = messagesPerField.getFirstError('email')
   const startAtEmail = Boolean(emailError) && !nameError
+
+  const providers = kcContext.social?.providers ?? []
+  const { isOpen, cameBack, open, close } = useEmailForm({
+    hasChoice: providers.length > 0,
+    startsOpen: messagesPerField.existsError('firstName', 'email', 'global'),
+  })
+  const webApp = kcContext.client.baseUrl
+  const signIn = (
+    <p className="row">
+      Already have an account? <a href={url.loginUrl}>Sign in</a>
+    </p>
+  )
+
+  if (!isOpen)
+    return (
+      <Page kcContext={kcContext} title="Create your account">
+        <WaysIn providers={providers} cameBack={cameBack} onEmail={open} />
+        <Terms webApp={webApp}>Either way,</Terms>
+        {signIn}
+      </Page>
+    )
 
   return (
     <Page kcContext={kcContext} title="Create your account">
@@ -57,32 +83,36 @@ export function Register({ kcContext }: { kcContext: RegisterContext }) {
           We’ll send you a link to confirm your email. Then you choose a
           password.
         </p>
-        <Terms webApp={kcContext.client.baseUrl} />
+        <Terms webApp={webApp}>By creating an account,</Terms>
         <button type="submit" className="button is-main">
           Create account
         </button>
       </form>
-      <p className="row">
-        Already have an account? <a href={url.loginUrl}>Sign in</a>
-      </p>
+      {providers.length > 0 ? (
+        <p className="row">
+          <button type="button" className="link" onClick={close}>
+            Other ways to sign up
+          </button>
+        </p>
+      ) : (
+        signIn
+      )}
     </Page>
   )
 }
 
-/** In a new tab, so that nothing typed here is lost. */
-function Terms({ webApp }: { webApp?: string }) {
-  const link = (path: string, text: string) =>
-    webApp ? (
-      <a href={new URL(path, webApp).href} target="_blank" rel="noreferrer">
-        {text}
-      </a>
-    ) : (
-      text
-    )
+function Terms({ webApp, children }: { webApp?: string; children: ReactNode }) {
   return (
     <p className="help">
-      By creating an account, you agree to the {link('/terms', 'terms')}. The{' '}
-      {link('/privacy', 'privacy policy')} says what we do with your data.
+      {children} you agree to the{' '}
+      <AppLink webApp={webApp} path="/terms">
+        terms
+      </AppLink>
+      . The{' '}
+      <AppLink webApp={webApp} path="/privacy">
+        privacy policy
+      </AppLink>{' '}
+      says what we do with your data.
     </p>
   )
 }

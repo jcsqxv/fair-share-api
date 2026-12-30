@@ -122,12 +122,15 @@ done
 In the Cloudflare dashboard, open **R2 object storage**.
 
 1. Create the two buckets. Leave public access off.
-2. Open **Manage API tokens** and create two tokens with the permission **Object Read & Write**, each for
-   **one bucket only**. Save the access key ID and the secret access key of each: they are shown once.
+2. Open **Manage API tokens** and create three tokens, each for **one bucket only**. Save the access key ID and the
+   secret access key of each in your password manager: they are shown once.
+   - The photos: **Object Read & Write**, for the API.
+   - The backups: **Object Read & Write**, for the nightly backup.
+   - The backups again: **Object Read only**, for your computer, to look at the copies and restore one.
 3. Save the S3 endpoint shown there, `https://<account id>.r2.cloudflarestorage.com`, without a bucket
    name at the end, in `~/.fairshare-hosting`. A bucket with a jurisdiction, such as the EU, has its own endpoint.
 
-**Check:** `aws configure --profile r2-backups` asks for the keys of the backups token; use `auto` as the
+**Check:** `aws configure --profile r2-backups` asks for the keys of the token that only reads; use `auto` as the
 region. The first command below then works, and the second is refused, because the token is only for the
 backups:
 
@@ -424,8 +427,8 @@ been restored.
 | `KEYCLOAK_DB_PASSWORD`        | GitHub, `backup`     | The same as `KC_DB_PASSWORD` at Fly              |
 | `R2_ENDPOINT`                 | GitHub, `backup`     | The same as `AWS_S3_ENDPOINT` at Fly             |
 | `BACKUP_BUCKET`               | GitHub, `backup`     | You chose it: `~/.fairshare-hosting`             |
-| `BACKUP_ACCESS_KEY`           | GitHub, `backup`     | The R2 token for the backups                     |
-| `BACKUP_SECRET_KEY`           | GitHub, `backup`     | The R2 token for the backups                     |
+| `BACKUP_ACCESS_KEY`           | GitHub, `backup`     | The R2 token that writes the backups             |
+| `BACKUP_SECRET_KEY`           | GitHub, `backup`     | The R2 token that writes the backups             |
 | `BACKUP_PUBLIC_KEY`           | GitHub, `backup`     | `age-keygen -y`, from your backup key            |
 
 GitHub also has the variable `HOSTING_ENABLED`, which isn't secret. The private half of the backup key is only in
@@ -462,28 +465,21 @@ web app. The other way round, the new web app would call things that the API doe
 
 ## An urgent fix
 
-For a fix that can't wait for what is on `develop`:
+Only `develop` may be merged into `main`, so an urgent fix takes the same way, and is released at once:
 
 ```bash
 git fetch origin
-git switch -c fix/short-name origin/main
+git switch -c bugfix/short-name origin/develop
 # make the fix and commit it
-git push -u origin fix/short-name
-gh pr create --base main --title "fix: what it fixes" --body "Why it can't wait"
+git push -u origin bugfix/short-name
+gh pr create --base develop --title "fix: what it fixes" --body "Why it can't wait"
 gh pr checks --watch
 gh pr merge --merge
 ```
 
-It goes online like a release. Then bring it back into `develop` at once, or the next release may undo it:
-
-```bash
-gh pr create --base develop --head main --title "chore: bring the urgent fix into develop" --body "From main"
-gh pr checks --watch main
-gh pr merge main --merge
-```
-
-If this has conflicts, make a branch from `develop`, run `git merge origin/main` in it, solve them, and open the
-pull request from that branch. Don't delete `main` when GitHub offers it.
+Then make a [release](#releases). It puts everything online that is on `develop`. If something there isn't ready,
+revert its pull request on `develop` first. Until the fix is ready, you can
+[go back to an older version](#going-back-to-an-older-version).
 
 ## Going back to an older version
 
@@ -520,8 +516,19 @@ Every night at 01:40 UTC encrypted copies of both databases go to R2, where they
 Restoring needs age 1.3.0 or newer (`age --version`): older versions can't open a copy made for a
 post-quantum key.
 
-Run `source ~/.fairshare-hosting`, and save the backup key from your password manager as
-`~/fairshare-backup-key.txt`.
+Run `source ~/.fairshare-hosting`. Then put the backup key from your password manager into a file. First make the
+file, which only you can read, and open it:
+
+```bash
+touch ~/fairshare-backup-key.txt && chmod 600 ~/fairshare-backup-key.txt && open -e ~/fairshare-backup-key.txt
+```
+
+Copy the key only now, because copying the command replaces what is on the clipboard. Paste it into the editor and
+save. Never make the key part of a command: the shell keeps those in its history.
+
+**Check:** `grep -c '^AGE-SECRET-KEY-' ~/fairshare-backup-key.txt` says `1`. It doesn't show the key.
+
+The commands below use the profile `r2-backups` from [step 3](#3-the-buckets), whose token can only read the copies.
 
 1. Choose the database, look at its copies, and download one:
 
@@ -549,7 +556,7 @@ age --decrypt -i ~/fairshare-backup-key.txt ~/copy.dump.age \
 psql "$(db "$NAME" "${NAME}_restored")"
 ```
 
-   For the API, `SELECT count(*), max(created_at) FROM audit_logs;` says how far the copy goes. If this was only a
+   For the API, `SELECT count(*), max(timestamp) FROM audit_logs;` says how far the copy goes. If this was only a
    test, stop here: `psql "$(db "$DB_ADMIN" "$DB_FIRST")" -c "DROP DATABASE ${NAME}_restored"`, and delete both files.
 
 4. Put it in place of the one in use. What was saved after the copy is no longer in the app. The old database is
@@ -617,6 +624,39 @@ console, choose the realm `fairshare`, then:
 
 **Check:** with a test account, delete the account in the app. Keycloak asks for the password again, then shows
 **Delete your sign-in**. After that, signing in with it no longer works, and its email can sign up again.
+
+### Signing in with Google
+
+Do this after the release that has the page **You already have an account**. Nobody sees anything of it before step 8.
+
+At Google, in the [Google Cloud console](https://console.cloud.google.com):
+
+1. Create a project, open **Google Auth Platform**, press **Get started** and choose the audience **External**.
+2. **Branding**: enter the web app's address as the home page, its `/privacy` and `/terms`, and your domain under
+   **Authorized domains**.
+3. **Data Access**: add only `openid`, `userinfo.email` and `userinfo.profile`.
+4. **Clients** → **Create client**: choose **Web application**. The redirect URI is Keycloak's address followed by
+   `/realms/fairshare/broker/google/endpoint`. Google shows the secret only once: keep it in your password manager.
+5. **Audience**: press **Publish app**. Until then, people see a warning.
+
+In Keycloak's admin console, realm `fairshare`. A realm made from the current file has steps 6 and 7 already:
+
+6. **Clients** → `fairshare-api` → **Client scopes** → `fairshare-api-dedicated` → **Add mapper** → **By
+   configuration** → **User Session Note**. Enter the name `how they signed in`, and `identity_provider` both as
+   **User Session Note** and as **Token Claim Name**. Leave **Add to access token** on, and press **Save**.
+7. **Authentication** → `first broker login`: in the row **Confirm link existing account**, choose **Disabled**. The
+   page that asks for the password says the same.
+8. **Identity providers** → **Google**. Leave the alias `google`, enter the client ID and the secret, enter
+   `select_account` as **Prompt**, and press **Add**. Without the prompt, Google may refuse when someone creates an
+   account or confirms that it's them.
+9. In the settings that open now, under **Advanced settings**, turn **Trust Email** on and press **Save**. With it off,
+   people from Google have to confirm their email first.
+
+**Check:** sign in with a Google account that is new to the app, and with one whose email has an account already: it asks
+for that account's password once. Then start to delete the new account, and confirm with Google.
+
+To switch it off, turn **Enabled** off in the provider's settings. People who only have Google can then choose a
+password with **Forgot your password?**
 
 ## Limits on sign-ups
 
