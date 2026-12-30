@@ -26,6 +26,7 @@ import com.devspace.fairshareapi.groups.repository.GroupListRow
 import com.devspace.fairshareapi.groups.repository.GroupMemberRepository
 import com.devspace.fairshareapi.groups.repository.GroupRepository
 import com.devspace.fairshareapi.groups.repository.GroupSearch
+import com.devspace.fairshareapi.groups.repository.GroupStanding
 import com.devspace.fairshareapi.notifications.domain.NotificationType
 import com.devspace.fairshareapi.notifications.domain.ResourceType
 import com.devspace.fairshareapi.notifications.service.NotificationService
@@ -101,7 +102,7 @@ class GroupService(
             )
 
         auditLog(group, AuditAction.GROUP_CREATED, null, group.toSnapshot())
-        return group.toDetailDTO(listOf(member), imageUrls)
+        return group.toDetailDTO(listOf(member), user.id, imageUrls, groupLimits.memberLimit)
     }
 
     @Transactional(readOnly = true)
@@ -146,14 +147,14 @@ class GroupService(
     @Transactional(readOnly = true)
     fun getGroup(groupId: UUID): GroupDetailDTO {
         val userId = userService.getAuthenticatedUserId()
-        val activeMembers = internalGetActiveGroupMembers(groupId)
+        val members = groupMemberRepository.findAllWithUserByGroupIdSorted(groupId)
 
-        if (activeMembers.none { it.user.id == userId }) {
+        if (members.none { it.user.id == userId && it.status == MemberStatus.ACTIVE }) {
             throw UnauthorizedException("You do not have access to view this group.")
         }
 
         val group = groupRepository.findByIdWithCreatedBy(groupId) ?: throw GroupNotFoundException(groupId)
-        return group.toDetailDTO(activeMembers, imageUrls)
+        return group.toDetailDTO(members, userId, imageUrls, groupLimits.memberLimit)
     }
 
     @Transactional
@@ -167,8 +168,8 @@ class GroupService(
             return getGroup(groupId)
         }
 
-        val activeMembers = internalGetActiveGroupMembers(groupId)
-        validateAdminFromMembers(activeMembers, userId)
+        val members = groupMemberRepository.findAllWithUserByGroupIdSorted(groupId)
+        validateAdminFromMembers(members.filter { it.status == MemberStatus.ACTIVE }, userId)
         val group = groupRepository.findByIdWithCreatedBy(groupId) ?: throw GroupNotFoundException(groupId)
         group.requireNotArchived()
 
@@ -182,7 +183,7 @@ class GroupService(
         val updatedGroup = groupRepository.save(group)
         auditLog(group, AuditAction.GROUP_UPDATED, beforeSnapshot, updatedGroup.toSnapshot())
 
-        return updatedGroup.toDetailDTO(activeMembers, imageUrls)
+        return updatedGroup.toDetailDTO(members, userId, imageUrls, groupLimits.memberLimit)
     }
 
     @Transactional
@@ -513,6 +514,12 @@ class GroupService(
     /** Only the status, so no group entity is loaded before [internalLockGroup]; call after the access check. */
     internal fun internalIsArchived(groupId: UUID): Boolean =
         (groupRepository.findStatusById(groupId) ?: throw GroupNotFoundException(groupId)) == GroupStatus.ARCHIVED
+
+    /** Where the person stands in the group, in one query, for reading only; null unless they are an active member. */
+    internal fun internalGetStanding(
+        groupId: UUID,
+        userId: UUID,
+    ): GroupStanding? = groupRepository.findStanding(groupId, userId)
 
     /** Active now or in the past (left or removed); invitations that were never accepted don't count. */
     internal fun internalHasBeenMember(

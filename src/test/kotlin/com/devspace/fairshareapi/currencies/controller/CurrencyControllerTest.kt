@@ -3,6 +3,7 @@ package com.devspace.fairshareapi.currencies.controller
 import com.devspace.fairshareapi.currencies.dto.Currency
 import com.devspace.fairshareapi.currencies.service.ExchangeRateService
 import com.devspace.fairshareapi.shared.exception.GlobalExceptionHandler
+import com.devspace.fairshareapi.users.security.KnownTokens
 import com.devspace.fairshareapi.users.service.IdentitySyncService
 import org.junit.jupiter.api.Test
 import org.mockito.kotlin.whenever
@@ -24,7 +25,7 @@ import java.time.LocalDate
 
 @WebMvcTest(controllers = [CurrencyController::class])
 @AutoConfigureMockMvc(addFilters = false)
-@Import(GlobalExceptionHandler::class, CurrencyControllerTest.TestSecurityConfig::class)
+@Import(GlobalExceptionHandler::class, KnownTokens::class, CurrencyControllerTest.TestSecurityConfig::class)
 class CurrencyControllerTest {
     @Autowired
     lateinit var mockMvc: MockMvc

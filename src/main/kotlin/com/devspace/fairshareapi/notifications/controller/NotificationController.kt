@@ -1,5 +1,6 @@
 package com.devspace.fairshareapi.notifications.controller
 
+import com.devspace.fairshareapi.notifications.domain.NotificationType
 import com.devspace.fairshareapi.notifications.dto.MarkAllReadDTO
 import com.devspace.fairshareapi.notifications.dto.NotificationDTO
 import com.devspace.fairshareapi.notifications.dto.UnreadCountDTO
@@ -43,8 +44,16 @@ class NotificationController(
         @PathVariable notificationId: UUID,
     ): NotificationDTO = notificationService.markRead(notificationId)
 
+    @Operation(
+        description =
+            "Marks the caller's unread notifications read: all of them, or only one group's. Within a group, `resourceId` " +
+                "(such as an expense or a payment, its comments included) and `type`, which can be repeated, narrow it down " +
+                "together; without `groupId` they are refused with `GROUP_ID_REQUIRED`.",
+    )
     @PatchMapping("/read-all")
     fun markAllRead(
         @RequestParam(required = false) groupId: UUID?,
-    ): MarkAllReadDTO = notificationService.markAllRead(groupId)
+        @RequestParam(required = false) resourceId: UUID?,
+        @RequestParam(required = false) type: List<NotificationType>?,
+    ): MarkAllReadDTO = notificationService.markAllRead(groupId, resourceId, type)
 }

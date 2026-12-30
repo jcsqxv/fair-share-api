@@ -165,6 +165,8 @@ class JoinRequestService(
     ) {
         request.decide(decision, decidedBy)
         joinRequestRepository.save(request)
+        // No admin has to look at it any more
+        notificationService.markReadForEveryone(NotificationType.JOIN_REQUESTED, request.id)
         auditLogService.log(
             groupId = request.groupId,
             action = action,

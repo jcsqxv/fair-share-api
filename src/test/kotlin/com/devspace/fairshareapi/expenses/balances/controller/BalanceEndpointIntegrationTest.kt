@@ -339,6 +339,21 @@ class BalanceEndpointIntegrationTest : ApiSecurityTestBase() {
         assertThat(queriesForTotals(group)).isEqualTo(queriesForTotals(small))
     }
 
+    @Test
+    fun `reading balances takes few queries`() {
+        spendAndSettle()
+        // Remembers who the token belongs to, so signing in isn't counted below
+        summary(ama)
+
+        val balances = entityManagerFactory.countQueries { summary(ama).andExpect { status { isOk() } } }
+        val totals = queriesForTotals(group)
+        println("Queries to read: balances $balances, totals $totals")
+        println()
+
+        assertThat(balances).isLessThanOrEqualTo(5)
+        assertThat(totals).isLessThanOrEqualTo(3)
+    }
+
     /** Kofi and Yaw pay the rent between them; Ama pays for dinner; Yaw has paid Kofi back 100. */
     private fun spendAndSettle() {
         addExpense(paidBy = listOf(kofi to 700, yaw to 300), shares = listOf(ama to 334, kofi to 333, yaw to 333))

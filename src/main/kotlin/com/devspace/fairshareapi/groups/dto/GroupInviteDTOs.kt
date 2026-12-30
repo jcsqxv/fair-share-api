@@ -2,6 +2,7 @@ package com.devspace.fairshareapi.groups.dto
 
 import com.devspace.fairshareapi.groups.domain.InviteCodeDuration
 import com.devspace.fairshareapi.users.dto.UserSummaryDTO
+import io.swagger.v3.oas.annotations.media.Schema
 import jakarta.validation.constraints.NotBlank
 import jakarta.validation.constraints.NotNull
 import java.time.Instant
@@ -32,6 +33,8 @@ data class InvitePreviewDTO(
     val approvalRequired: Boolean,
     val groupFull: Boolean,
     val groupId: UUID?,
+    @field:Schema(description = "The most people in a group. Null means no limit.")
+    val memberLimit: Int? = null,
 )
 
 data class InviteDurationRequest(

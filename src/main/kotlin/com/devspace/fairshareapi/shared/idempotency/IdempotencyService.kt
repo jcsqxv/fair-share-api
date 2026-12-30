@@ -55,24 +55,21 @@ class IdempotencyService(
         if (key == null) return IdempotentResult(action(), replayed = false)
 
         val hash = sha256(objectMapper.writeValueAsString(request))
-        // An expired key is free again, even before the clean-up job deletes it
-        jdbcTemplate.update(
-            "DELETE FROM idempotency_keys WHERE user_id = ? AND idempotency_key = ? AND created_at < ?",
-            userId,
-            key,
-            Timestamp.from(expiry()),
-        )
+        // One statement: it claims a new key, or an expired one that the clean-up job hasn't deleted yet.
         // Waits here if another transaction has claimed the same key and not yet committed
         val claimed =
             jdbcTemplate.update(
                 """
                 INSERT INTO idempotency_keys (user_id, idempotency_key, scope, request_hash)
-                VALUES (?, ?, ?, ?) ON CONFLICT (user_id, idempotency_key) DO NOTHING
+                VALUES (?, ?, ?, ?) ON CONFLICT (user_id, idempotency_key) DO UPDATE
+                SET scope = EXCLUDED.scope, request_hash = EXCLUDED.request_hash, response = NULL, created_at = now()
+                WHERE idempotency_keys.created_at < ?
                 """.trimIndent(),
                 userId,
                 key,
                 scope.name,
                 hash,
+                Timestamp.from(expiry()),
             ) == 1
 
         if (!claimed) return IdempotentResult(storedResult(userId, key, scope, hash, resultType), replayed = true)
@@ -104,9 +101,8 @@ class IdempotencyService(
                     { rs, _ -> Triple(rs.getString("scope"), rs.getString("request_hash"), rs.getString("response")) },
                     userId,
                     key,
-                ).firstOrNull()
-                // Deleted by the clean-up job between the claim and this read: rare, and safe to retry
-                ?: throw IllegalStateException("Idempotency key $key vanished while being read; retry the request")
+                    // The claim locked the row even without changing it, so the clean-up job can't have deleted it
+                ).single()
 
         val (storedScope, storedHash, response) = stored
         if (storedScope != scope.name || storedHash != hash) throw IdempotencyKeyReusedException()

@@ -145,6 +145,7 @@ class GroupInviteService(
             approvalRequired = needsApproval(group, membership),
             groupFull = groupLimits.isFull(group.id),
             groupId = group.id.takeIf { membership?.status == MemberStatus.ACTIVE },
+            memberLimit = groupLimits.memberLimit,
         )
     }
 
@@ -179,7 +180,9 @@ class GroupInviteService(
         invite.useCount++
         groupInviteRepository.save(invite)
 
-        return JoinResult.Joined(invite.group.toDetailDTO(existingActiveMembers + member, imageUrls))
+        // Read again: the answer has everyone, in the member list's order
+        val members = groupMemberRepository.findAllWithUserByGroupIdSorted(invite.group.id)
+        return JoinResult.Joined(invite.group.toDetailDTO(members, user.id, imageUrls, groupLimits.memberLimit))
     }
 
     /**

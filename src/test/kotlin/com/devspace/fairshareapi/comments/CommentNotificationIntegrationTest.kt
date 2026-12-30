@@ -194,11 +194,30 @@ class CommentNotificationIntegrationTest : CommentTestBase() {
     }
 
     @Test
+    fun `opening an expense reads its notifications and its comments, and no others`() {
+        val lunch = group.add(kofi, listOf(kofi to 100L), listOf(ama to 100L))
+        group.said(esi, taxi, "One")
+        group.said(esi, expense(lunch), "Two")
+        val ofKofi = unread(kofi)
+        assertThat(unreadAbout(ama, taxiId)).containsExactlyInAnyOrder("EXPENSE_ADDED", "COMMENT_ADDED")
+        val aboutLunch = unreadAbout(ama, lunch)
+        assertThat(aboutLunch).contains("EXPENSE_ADDED")
+
+        val answer = send(HttpMethod.PATCH, ama, "/notifications/read-all?groupId=${group.id}&resourceId=$taxiId").ok()
+
+        assertThat(answer.json.read<Int>("$.updated")).isEqualTo(2)
+        assertThat(unreadAbout(ama, taxiId)).isEmpty()
+        assertThat(unreadAbout(ama, lunch)).isEqualTo(aboutLunch)
+        assertThat(unread(kofi)).isEqualTo(ofKofi).isPositive()
+    }
+
+    @Test
     fun `marking read what a comment changes at the same moment leaves it unread`() {
         listOf<(UUID) -> Answer>(
             { send(HttpMethod.PATCH, ama, "/notifications/$it/read") },
             { send(HttpMethod.PATCH, ama, "/notifications/read-all") },
             { send(HttpMethod.PATCH, ama, "/notifications/read-all?groupId=${group.id}") },
+            { send(HttpMethod.PATCH, ama, "/notifications/read-all?groupId=${group.id}&resourceId=$taxiId&type=COMMENT_ADDED") },
         ).forEachIndexed { i, markRead ->
             clear()
             group.said(esi, taxi, "One")
@@ -256,6 +275,17 @@ class CommentNotificationIntegrationTest : CommentTestBase() {
             Int::class.java,
             person.id,
         )!!
+
+    private fun unreadAbout(
+        person: TestUser,
+        resource: UUID,
+    ): List<String?> =
+        jdbcTemplate.queryForList(
+            "SELECT type FROM notifications WHERE user_id = ? AND resource_id = ? AND NOT read ORDER BY type",
+            String::class.java,
+            person.id,
+            resource,
+        )
 
     private fun told(): List<TestUser> = listOf(ama, kofi, esi, yaw).filter { unread(it) > 0 }
 

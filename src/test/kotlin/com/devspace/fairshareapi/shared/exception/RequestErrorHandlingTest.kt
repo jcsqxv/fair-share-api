@@ -1,6 +1,7 @@
 package com.devspace.fairshareapi.shared.exception
 
 import com.devspace.fairshareapi.groups.service.GroupService
+import com.devspace.fairshareapi.users.security.KnownTokens
 import com.devspace.fairshareapi.users.service.IdentitySyncService
 import org.hamcrest.Matchers.containsString
 import org.junit.jupiter.api.Assertions.assertFalse
@@ -44,6 +45,7 @@ import java.util.UUID
 @WebMvcTest(controllers = [RequestErrorHandlingTest.TestController::class])
 @Import(
     GlobalExceptionHandler::class,
+    KnownTokens::class,
     RequestErrorHandlingTest.TestSecurityConfig::class,
     // Spring Boot 4.2 no longer scans controllers nested in test classes.
     RequestErrorHandlingTest.TestController::class,

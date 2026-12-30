@@ -35,7 +35,16 @@ class UserServiceTest {
     @BeforeEach
     fun setup() {
         service =
-            UserService(userRepository, exchangeRateService, currentUserProvider, ImageUrls(mock()), mock(), userSeenRepository, mock())
+            UserService(
+                userRepository,
+                exchangeRateService,
+                currentUserProvider,
+                ImageUrls(mock()),
+                mock(),
+                userSeenRepository,
+                mock(),
+                mock(),
+            )
         whenever(currentUserProvider.getAuthenticatedUserId()).thenReturn(authenticatedUserId)
         whenever(userSeenRepository.lockAccount(authenticatedUserId)).thenReturn(true)
     }
