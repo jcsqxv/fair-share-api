@@ -1,6 +1,6 @@
 """Tries the limits on sign-ups and password links, confirming who one is, deleting a sign-in, and joining Google to an
-account, in a running Keycloak, as a browser and the API would. It uses networks of its own, and expects these limits: 3 sign-ups and 3 password links
-an hour, 18 sign-ups a day, and 15 seconds from signing in to deleting the sign-in.
+account, in a running Keycloak, as a browser and the API would. It uses networks of its own, and expects these limits:
+3 sign-ups and 3 password links an hour, 18 sign-ups a day, and 15 seconds from signing in to deleting the sign-in.
 KEYCLOAK_URL is reached as if through the proxy, and DIRECT_URL from an address that isn't the proxy's.
 
     KEYCLOAK_URL=http://127.0.0.1:... DIRECT_URL=http://127.0.0.1:... VISITOR_ADDRESS_HEADER=... REALM=... APP_URL=https://... MAIL_URL=http://127.0.0.1:... ADMIN=... ADMIN_PASSWORD=... \
@@ -395,6 +395,8 @@ admin("POST", "", {
 issuer = json.loads(send(KEYCLOAK, "GET", "/realms/stand-in/.well-known/openid-configuration",
                          [("X-Forwarded-Proto", "https")])[1])["issuer"]
 admin("DELETE", "identity-provider/instances/google")
+# A realm that requires HTTPS takes no provider without it
+admin("PUT", "", {"sslRequired": "none"})
 admin("POST", "identity-provider/instances", {
     "alias": "google", "displayName": "Google", "providerId": "oidc", "enabled": True, "trustEmail": True,
     "firstBrokerLoginFlowAlias": "first broker login",
