@@ -77,6 +77,23 @@ const { useI18n, ofTypeI18n } = i18nBuilder
       cookieNotFoundMessage:
         'This page is no longer in use. Sign in again. If that doesn’t help, allow cookies for this site.',
 
+      // About Google. The link is confirmed in another browser than it began in,
+      // and only there these show.
+      identityProviderUnexpectedErrorMessage:
+        'Google isn’t answering. Try again in a moment, or use your email.',
+      identityProviderAuthenticationFailedMessage:
+        'Google isn’t answering. Try again in a moment, or use your email.',
+      confirmAccountLinking: 'Add Google to your account?',
+      confirmAccountLinkingBody:
+        'You can then sign in with the Google account {0}. Only go on if you asked for this yourself.',
+      identityProviderLinkSuccessHeader: 'That’s confirmed',
+      identityProviderLinkSuccess:
+        'Go back to the page where you started, and press “I’ve opened the link” there.',
+      identityProviderLinkConfirmedAlreadyMessageHeader:
+        'You’ve opened this link already',
+      identityProviderLinkConfirmedAlreadyMessage:
+        'Carry on where you started, or sign in again.',
+
       userDeletedSuccessfully: 'Your sign-in is deleted',
       errorDeletingAccount: 'We couldn’t delete your sign-in. Try again.',
       deletingAccountForbidden: 'Your sign-in can’t be deleted here.',

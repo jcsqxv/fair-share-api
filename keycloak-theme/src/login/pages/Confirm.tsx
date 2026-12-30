@@ -2,6 +2,7 @@ import { Field } from '../../components/Field'
 import { Html } from '../../components/Html'
 import { Notice } from '../../components/Notice'
 import { Page } from '../../components/Page'
+import { ProviderButton } from '../../components/ProviderButton'
 import type { PageContext } from '../KcContext'
 import type { I18n } from '../i18n'
 
@@ -83,13 +84,11 @@ export function Confirm({ kcContext, i18n }: ConfirmProps) {
         </form>
       )}
       {providers.map((provider) => (
-        <a
+        <ProviderButton
           key={provider.alias}
-          className={asksForPassword ? 'button' : 'button is-main'}
-          href={provider.loginUrl}
-        >
-          Continue with {provider.displayName}
-        </a>
+          provider={provider}
+          isMain={!asksForPassword}
+        />
       ))}
       {/* Keycloak then answers the app with error=access_denied. A form of its
           own, so that Enter in the password field never cancels. */}

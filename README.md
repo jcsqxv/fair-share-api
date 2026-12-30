@@ -205,11 +205,15 @@ users (see [Testing by hand](docs/MANUAL_TESTING.md)).
   last name. The local realm asks people for the first name only, labelled
   "Your name", and hides the last name from them. An account that has a last
   name keeps it.
-- For the Google identity provider, Keycloak uses Google's own
-  `email_verified` claim. **Trust Email** only sets the default when that
-  claim is missing, and it applies on later logins only with sync mode
-  `FORCE`. Brokered Google accounts with a verified Gmail or Workspace
-  address arrive verified without extra settings.
+- For the Google identity provider, turn on **Trust Email**: Keycloak then takes
+  over Google's own `email_verified` claim. With it off, everyone who comes with
+  Google has to confirm their email first. Set **Prompt** to `select_account`,
+  as Google refuses what the app asks of Keycloak, such as `login`
+  ([steps](docs/HOSTING.md#signing-in-with-google)).
+- Give the client a **User Session Note** mapper from the note
+  `identity_provider` to a claim of the same name, in the access token. It says
+  who signed in with Google; without it, `linkedProviders` never has `google`.
+  The imported realm already has it.
 - Keep **Direct access grants** off on a real realm's client. The local
   realm turns it on so test tokens can be fetched with `curl`.
 - Deleting a FairShare account deletes the sign-in at Keycloak with it, through

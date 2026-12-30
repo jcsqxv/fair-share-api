@@ -17,6 +17,7 @@ test('each email with a button has its words, and takes the lifetime from Keyclo
     ['email-verification', 'fairshareVerify'],
     ['password-reset', 'fairshareReset'],
     ['email-update-confirmation', 'fairshareNewEmail'],
+    ['identity-provider-link', 'fairshareLink'],
   ]) {
     const template = read(`src/email/html/${page}.ftl`)
     for (const part of ['Title', 'Text', 'Button']) {

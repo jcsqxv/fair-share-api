@@ -1,6 +1,7 @@
 import type { ExtendKcContext } from 'keycloakify/login'
 import type { PasswordPolicies } from 'keycloakify/login/KcContext'
 
+import type { Provider } from '../components/ProviderButton'
 import type { KcEnvName, ThemeName } from '../kc.gen'
 
 export type KcContextExtension = {
@@ -9,10 +10,20 @@ export type KcContextExtension = {
 }
 
 export type KcContextExtensionPerPage = {
-  // From sign-up-limit, about someone who has to confirm that it's them.
-  'login.ftl': { hasNoPassword?: boolean }
+  // The first two come from sign-up-limit: about someone who has to confirm that
+  // it's them, and the email of the account that Google is about to join.
+  'login.ftl': {
+    hasNoPassword?: boolean
+    joinsAccount?: string
+    client: { baseUrl?: string }
+  }
+  // Both from sign-up-limit.
+  'login-idp-link-email.ftl': { joinsAccount?: string; hasPassword?: boolean }
   // Keycloak sends all of these, but Keycloakify's types leave them out.
-  'register.ftl': { client: { baseUrl?: string } }
+  'register.ftl': {
+    client: { baseUrl?: string }
+    social?: { providers?: Provider[] }
+  }
   'login-verify-email.ftl': {
     client: { baseUrl?: string }
     url: { loginResetCredentialsUrl: string }

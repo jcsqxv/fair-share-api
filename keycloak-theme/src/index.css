@@ -390,6 +390,31 @@ input[type='radio'] {
 .button.is-main:active {
   opacity: 0.75;
 }
+/* The ways to sign in, one under the other. */
+.ways {
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--spacing) * 3);
+}
+.button:has(svg) {
+  gap: calc(var(--spacing) * 3);
+}
+.button svg {
+  flex: none;
+  width: calc(var(--spacing) * 5.5);
+}
+/* Google allows its logo on these two backgrounds. */
+.button.is-google:not(.is-main) {
+  background: light-dark(#ffffff, #131314);
+}
+.button.is-google:not(.is-main):hover {
+  background: color-mix(in srgb, currentcolor 9%, light-dark(#ffffff, #131314));
+}
+.button.is-google.is-main svg {
+  box-sizing: content-box;
+  padding: calc(var(--spacing) * 1);
+  background: #ffffff;
+}
 .options {
   display: flex;
   flex-direction: column;

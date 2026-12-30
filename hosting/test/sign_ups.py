@@ -1,5 +1,5 @@
-"""Tries the limits on sign-ups and password links, confirming who one is, and deleting a sign-in, in a running Keycloak,
-as a browser and the API would. It uses networks of its own, and expects these limits: 3 sign-ups and 3 password links
+"""Tries the limits on sign-ups and password links, confirming who one is, deleting a sign-in, and joining Google to an
+account, in a running Keycloak, as a browser and the API would. It uses networks of its own, and expects these limits: 3 sign-ups and 3 password links
 an hour, 18 sign-ups a day, and 15 seconds from signing in to deleting the sign-in.
 KEYCLOAK_URL is reached as if through the proxy, and DIRECT_URL from an address that isn't the proxy's.
 
@@ -70,13 +70,17 @@ class Browser:
         self.cookies = {}
         self.page = self.left_to = ""
 
+    def cookies_for(self, path):
+        """Each realm has its own, by the same names."""
+        return "; ".join(f"{name}={value}" for (name, start), value in self.cookies.items() if path.startswith(start))
+
     def go(self, address, form=None):
         for _ in range(10):
             if address.startswith(APP):
                 self.left_to = address
                 return self
             parts = urllib.parse.urlsplit(address)
-            headers = [*self.headers, ("Cookie", "; ".join(f"{k}={v}" for k, v in self.cookies.items()))]
+            headers = [*self.headers, ("Cookie", self.cookies_for(parts.path))]
             body = None
             if form is not None:
                 headers.append(("Content-Type", "application/x-www-form-urlencoded"))
@@ -85,7 +89,8 @@ class Browser:
             answer, self.page = send(self.base, "GET" if form is None else "POST", path, headers, body)
             for cookie in answer.headers.get_all("Set-Cookie") or []:
                 name, value = cookie.split(";")[0].split("=", 1)
-                self.cookies[name] = value
+                path = re.search(r"path=([^;]+)", cookie, re.IGNORECASE)
+                self.cookies[name, path[1] if path else "/"] = value
             if answer.status not in (302, 303):
                 self.page = html.unescape(self.page)
                 return self
@@ -124,13 +129,13 @@ def ask_for_link(visitor, email):
     return browser.send_form(username=email)
 
 
-def admin(method, path, body=None):
+def admin(method, path, body=None, realm=REALM):
     # A token lasts a minute, so each call gets its own
     _, tokens = token("master", client_id="admin-cli", grant_type="password", username=os.environ["ADMIN"],
                       password=os.environ["ADMIN_PASSWORD"])
     headers = [("Authorization", f"Bearer {tokens['access_token']}"), ("Content-Type", "application/json"),
                ("X-Forwarded-Proto", "https")]
-    answer, text = send(KEYCLOAK, method, f"/admin/realms/{REALM}/{path}".rstrip("/"), headers, body and json.dumps(body))
+    answer, text = send(KEYCLOAK, method, f"/admin/realms/{realm}/{path}".rstrip("/"), headers, body and json.dumps(body))
     check(f"{method} {path} answers {answer.status}", answer.status < 300)
     return json.loads(text) if text else None
 
@@ -261,9 +266,13 @@ def delete_sign_in(access_token=None):
     return send(KEYCLOAK, "DELETE", f"/realms/{REALM}/fairshare-sign-in", headers)[0].status
 
 
-def signed_in_at(tokens):
+def claims_in(tokens):
     payload = tokens["access_token"].split(".")[1]
-    return json.loads(base64.urlsafe_b64decode(payload + "=" * (-len(payload) % 4))).get("auth_time")
+    return json.loads(base64.urlsafe_b64decode(payload + "=" * (-len(payload) % 4)))
+
+
+def signed_in_at(tokens):
+    return claims_in(tokens).get("auth_time")
 
 
 def confirms(browser):
@@ -374,3 +383,84 @@ check("the link to Google is gone", admin("GET", f"users/{back}/federated-identi
 check("an old token doesn't delete the new person", delete_sign_in(again["access_token"]) == 204 and exists(back))
 check("the other one still gets tokens", signed_in_at(refreshed(others)))
 print("ok: it goes with its sessions and its link to Google, once, however often it is asked")
+
+# Another realm of the same Keycloak stands in for Google
+stand_in = "/realms/stand-in/protocol/openid-connect"
+newcomers = {"join@example.com": "Joining", "bylink@example.com": "Link", "left@example.com": "Left", "new@example.com": "New"}
+admin("POST", "", {
+    "realm": "stand-in", "enabled": True, "sslRequired": "none", "loginTheme": "fairshare",
+    "clients": [{"clientId": "check", "secret": "check", "redirectUris": ["*"]}],
+    "users": [{"username": email, "email": email, "emailVerified": True, "enabled": True, "firstName": name, "lastName": "Google",
+               "credentials": [{"type": "password", "value": password}]} for email, name in newcomers.items()]}, realm="")
+issuer = json.loads(send(KEYCLOAK, "GET", "/realms/stand-in/.well-known/openid-configuration",
+                         [("X-Forwarded-Proto", "https")])[1])["issuer"]
+admin("DELETE", "identity-provider/instances/google")
+admin("POST", "identity-provider/instances", {
+    "alias": "google", "displayName": "Google", "providerId": "oidc", "enabled": True, "trustEmail": True,
+    "firstBrokerLoginFlowAlias": "first broker login",
+    "config": {"clientId": "check", "clientSecret": "check", "clientAuthMethod": "client_secret_post",
+               "defaultScope": "openid email profile", "prompt": "select_account", "issuer": issuer,
+               "authorizationUrl": f"{KEYCLOAK}{stand_in}/auth", "tokenUrl": f"http://localhost:8080{stand_in}/token",
+               "jwksUrl": f"http://localhost:8080{stand_in}/certs", "useJwksUrl": "true", "validateSignature": "true",
+               "disableUserInfo": "true"}})
+
+
+def from_google(email):
+    browser = Browser("198.51.100.5").open()
+    button = re.search(r'"(/[^"]*/broker/google/login[^"]*)"', browser.page.replace("\\/", "/"))
+    return browser.go(button[1]).send_form(username=email, password=password)
+
+
+def claims_of(browser):
+    return claims_in(tokens_of(browser))
+
+
+def asks_to_join(browser, email):
+    return browser.is_on("login") and f'"joinsAccount": "{email}"' in browser.page
+
+
+sent = emails()
+claims = claims_of(from_google("new@example.com"))
+check("someone new is in at once", (claims["name"], claims["email_verified"]) == ("New Google", True) and emails() == sent)
+check("the token says that they came with Google", claims.get("identity_provider") == "google")
+
+joining = new_person("join@example.com")
+browser = from_google("join@example.com")
+check("an account with a password asks for it", asks_to_join(browser, "join@example.com") and not browser.left_to)
+browser.send_form(username="join@example.com", password="not the password")
+check("a wrong password joins nothing", asks_to_join(browser, "join@example.com"))
+check("no email until it is asked for", emails() == sent)
+browser.send_form(byEmail="true")
+check("then one", browser.is_on("login-idp-link-email") and emails() == sent + 1)
+browser.send_form(byPassword="true")
+check("back to the password", asks_to_join(browser, "join@example.com"))
+browser.send_form(byEmail="true")
+check("changing over and back sends no second one", browser.is_on("login-idp-link-email") and emails() == sent + 1)
+browser.send_form(byPassword="true")
+check("nothing is joined yet", admin("GET", f"users/{joining}/federated-identity") == [])
+browser.send_form(username="join@example.com", password=password)
+check("the right password joins them", claims_of(browser)["sub"] == joining)
+check("the next time Google is enough", claims_of(from_google("join@example.com"))["sub"] == joining)
+again = claims_in(signed_in("join@example.com")[1])
+check("and so is the password", again["sub"] == joining and "identity_provider" not in again)
+print("ok: Google joins an account only once its password is right, and then both work")
+
+linking = new_person("bylink@example.com")
+browser = from_google("bylink@example.com").send_form(byEmail="true")
+text = json.loads(send(MAIL, "GET", "/api/v1/message/latest")[1])["Text"]
+link_in_email = re.search(r"https?://\S+/action-token\S+", text)[0]
+elsewhere = Browser("198.51.100.5").go(link_in_email)
+check("another browser asks first", elsewhere.is_on("info") and admin("GET", f"users/{linking}/federated-identity") == [])
+elsewhere.go(elsewhere.address("actionUri"))
+check("the link signs nobody in there", elsewhere.is_on("info") and not elsewhere.left_to)
+browser.go(browser.address("firstBrokerLoginUrl"))
+check("where it began, it goes on", claims_of(browser)["sub"] == linking)
+print("ok: a link in an email joins them as well, and only where it was asked for")
+
+admin("POST", "users", {"username": "left@example.com", "email": "left@example.com", "enabled": True, "firstName": "Somebody",
+                        "requiredActions": ["VERIFY_EMAIL", "UPDATE_PASSWORD"]})
+left, sent = admin("GET", "users?email=left@example.com")[0]["id"], emails()
+claims = claims_of(from_google("left@example.com"))
+check("a sign-up that was left makes way", claims["sub"] != left and claims["name"] == "Left Google" and not exists(left))
+check("without an email", emails() == sent)
+print("ok: a sign-up that nobody finished doesn't stand in the way of Google")
