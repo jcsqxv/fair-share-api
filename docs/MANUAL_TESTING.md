@@ -162,6 +162,23 @@ as dev POST $G/expenses/$EXP/restore | jq '{title, deleted, deletedBy}'
 - Alex neither added it nor is an admin, so restoring it is refused:
   `ACCESS_DENIED`. Dev restores it, and it counts again.
 
+Alex says that the groceries aren't right, and leaves a comment:
+
+```bash
+V=$(as alex GET $G/expenses/$EXP | jq .version)
+OBJ=$(asj alex POST $G/expenses/$EXP/objections -d "{\"reason\":\"I was away\",\"version\":$V}" | jq -r '.objections[0].id')
+as alex GET $G/balances | jq '{totalOwing, onHold: [.onHold[] | {title, amount}]}'
+asj dev POST $G/expenses/$EXP/objections/$OBJ/answer -d '{"answer":"You ate with us on Sunday"}' | jq '.objections[0].status'
+as alex POST $G/expenses/$EXP/objections/$OBJ/insist | jq '.objections[0].status'
+as alex POST $G/expenses/$EXP/objections/$OBJ/accept | jq '{status: .objections[0].status, groupAmountOnHold}'
+asj alex POST $G/expenses/$EXP/comments -d '{"text":"The receipt is on the fridge"}' | jq '{text, author: .author.displayName}'
+```
+
+- Alex's share of 10000 is on hold and counts in no balance.
+- Dev's answer makes the objection `ANSWERED`, and Alex insists: `INSISTED`.
+- Then Alex accepts (`ACCEPTED`), nothing is on hold any more, and the balances
+  are as before. The comment changes none of this.
+
 ## 5. Balances
 
 ```bash
@@ -218,46 +235,75 @@ as dev POST $G/settlements/$S1/confirm | jq .status
 - Only the recipient can confirm (`ACCESS_DENIED` for Alex), and Dev's
   confirmation makes it `CONFIRMED`.
 
-A disputed one and a cancelled one:
+A disputed one, with new proof, and a cancelled one:
 
 ```bash
 S2=$(asj alex POST $G/settlements -d "{\"recipientId\":\"$DEV\",\"amount\":1000,\"proofReference\":\"MOMO-778\"}" | jq -r .id)
 asj dev POST $G/settlements/$S2/dispute -d '{"reason":"No transfer arrived"}' | jq '{status, disputeReason}'
+asj alex POST $G/settlements/$S2/proof -d '{"proofReference":"MOMO-781"}' | jq '{status, history: [.history[].type]}'
+asj dev POST $G/settlements/$S2/dispute -d '{"reason":"Still not there"}' | jq .status
 S3=$(asj alex POST $G/settlements -d "{\"recipientId\":\"$DEV\",\"amount\":500,\"proofReference\":\"MOMO-779\"}" | jq -r .id)
 as alex POST $G/settlements/$S3/cancel | jq .status
 as sam GET "$G/settlements?status=CONFIRMED" | jq '.content[] | {amount, proofType, proofImageUrl}'
 as dev GET $G/balances | jq '[.simplified[] | "\(.payerDisplayName) pays \(.recipientDisplayName) \(.amount)"]'
 ```
 
-- The dispute is `DISPUTED` with the reason; the cancelled one is
+- The dispute is `DISPUTED` with the reason. New proof makes it `PENDING` again,
+  with a history of `PROOF`, `DISPUTE`, `PROOF`, and Dev disputes that too.
+- The payment recorded after it closes the disputed one, and is then
   `CANCELLED`. Neither changes the balance.
 - Sam, who isn't part of it, can still see the confirmed settlement and its
   photo.
 - Only the confirmed 2000 counts: Alex now pays Dev 3000, and Sam still pays
   Dev 9000.
 
+Where Dev gets paid, which only someone who owes Dev can see, and Dev's phone
+number, which only the groups it is shown to can see:
+
+```bash
+asj dev POST /account/payment-details -d '{"kind":"MOBILE_MONEY","service":"MTN MoMo",
+  "number":"+233 24 000 0001","accountName":"Dev User"}' | jq '{service, number, changedRecently}'
+as alex GET $G/members/$DEV/payment-details | jq '.[] | {service, number}'
+as dev GET $G/members/$ALEX/payment-details | jq .error.code
+asj dev PATCH /account -d '{"phoneNumber":"+233 24 000 0001"}' | jq .phoneNumber
+as alex GET $G/members | jq '[.[].phoneNumber]'
+asj dev PUT $G/members/me/phone-number -d '{"shown":true}'
+as alex GET $G/members | jq '[.[].phoneNumber]'
+```
+
+- Alex owes Dev, so Alex sees Dev's account. Dev owes nothing and gets
+  `ACCESS_DENIED`. Dev gets an email about the new payment details within
+  a few minutes.
+- The number is saved without spaces. Alex sees it only after Dev shows it to
+  the group (`204`).
+
 ## 7. Notifications, email and the audit log
 
 ```bash
 as alex GET /notifications/unread-count
 as alex GET "/notifications?size=50" | jq '[.content[].type]'
+as alex PATCH "/notifications/read-all?groupId=$GROUP&resourceId=$S1"
 as alex PATCH /notifications/read-all
 as dev GET "$G/audit-logs?size=100" | jq '[.content[].action] | unique'
 as dev GET "$G/audit-logs?q=groceries&actorId=$DEV" | jq '[.content[].action]'
-as alex GET $G/audit-logs | jq .error.code
+as alex GET "$G/audit-logs?size=100" | jq '[.content[].resourceType] | unique'
 ```
 
-- Alex has notifications for the expenses others added, Sam joining, and the
-  confirmed and disputed settlements. The `read-all` call marks them read and
+- Alex has notifications for the expenses others added, Sam joining, the answer
+  to the objection, and the confirmed and disputed settlements. The first
+  `read-all` marks only those about one payment, the second all others. Each
   says how many it changed.
 - Nobody is told about something they did themselves.
-- The search finds what Dev did to Groceries, newest first: `EXPENSE_RESTORED`,
-  `EXPENSE_DELETED`, `EXPENSE_CREATED`.
-- Only the admin can read the audit log: Alex gets `ACCESS_DENIED`.
+- The search finds what Dev did to Groceries, newest first:
+  `EXPENSE_OBJECTION_ANSWERED`, `EXPENSE_RESTORED`, `EXPENSE_DELETED`,
+  `EXPENSE_CREATED`.
+- Alex can read the audit log too, but without `INVITE` and `JOIN_REQUEST`,
+  which are for admins.
 
-Open Mailpit at <http://localhost:8025>. Within a minute of each action
-there's an email for it, such as "Alex User paid you GHS 20.00" for Dev, or
-"Dev User disputed your payment of GHS 10.00" for Alex. Each email has an
+Open Mailpit at <http://localhost:8025>. Within a minute there are emails
+about the payments, the objection and the request to join, such as "Alex User
+says GHS 20.00 is paid" for Dev, or "Dev User says your GHS 10.00 didn't
+arrive" for Alex. Expenses and comments are told in the app only. Each email has an
 unsubscribe link in the footer and in its `List-Unsubscribe` header. Sending
 that link with `POST` turns that kind of email off for the person:
 
@@ -274,9 +320,15 @@ The answer is `{"unsubscribed":"ACTIVITY"}`. A changed token gets
 as alex DELETE /account | jq .error
 ```
 
-Alex still owes money, so deletion is refused: `ACCOUNT_DELETION_BLOCKED`,
-with one line per group saying what to sort out first. A person who has
-settled up in every group can delete their account, which answers `204`.
+Deletion is refused. It needs a token that says when the person signed in, at
+most 5 minutes ago. A token fetched with a password, as here, may not say it:
+the answer is then `FRESH_SIGN_IN_REQUIRED` (`403`). With one from the app's own
+sign-in it is `ACCOUNT_DELETION_BLOCKED` (`400`), because Alex still owes money,
+with one line per group saying what to sort out first.
+
+A person who has settled up in every group can delete their account in the app.
+The API deletes their sign-in at Keycloak with it, and answers `200` with
+`{"signInDeleted": true}`.
 
 ## 9. Rate limit
 

@@ -1,6 +1,6 @@
 # Postman collection
 
-`FairShare.postman_collection.json` holds every endpoint of the API (58, in 85 requests), each with
+`FairShare.postman_collection.json` holds every endpoint of the API (76, in 106 requests), each with
 what it does, who may call it, its fields, its errors and an example response. It runs against the
 Docker stack.
 
@@ -42,7 +42,7 @@ npx newman run postman/FairShare.postman_collection.json \
 Each request checks its status and the key fields of its answer, so a broken rule shows up as a
 failed check.
 
-Each run creates new groups, so it can be repeated, within the API's rate limits. A run makes about 50
+Each run creates new groups, so it can be repeated, within the API's rate limits. A run makes about 65
 calls as `dev` (the limit is 120 a minute) and 3 joins as `sam` (the limit is 10 an hour). Wait a
 minute between runs, and after three runs in an hour restart the API, which keeps its counts in
 memory:

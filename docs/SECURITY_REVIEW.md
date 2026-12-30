@@ -59,8 +59,8 @@ leakage or hardening.
   are documented in the README.
 - **Commits:** `aa56df4`, `de7f542` (#69).
 - **Accounts linked before the fix:** no database with real users ran the
-  code from before `aa56df4` (17 December 2026): the API has not been
-  deployed, and only development databases with test users exist. A
+  code from before `aa56df4` (17 December 2026): the API was
+  first deployed later, and only development databases with test users existed. A
   database that did run it can be checked with this query. It lists every
   account with more than one identity, or with an identity linked more than
   a minute after the account was made, among identities linked before the
@@ -282,7 +282,8 @@ limits. Local instance only; no other system was scanned.
   a stored result is replayed.
 - **Recurring job.** It creates expenses as the creator only while the creator
   and everyone on the template are still active members and the group is open.
-- **Audit log.** Admins only. It never shows IP addresses, and the recorded
+- **Audit log.** Admins only at the time; members can now read it too, without
+  invite links and requests to join. It never shows IP addresses, and the recorded
   states hold IDs and amounts, not emails.
 - **Production exposure.** Only `/actuator/health` (no details), and the API
   docs are off.
