@@ -13,4 +13,7 @@ interface ExternalIdentityRepository : JpaRepository<ExternalIdentity, UUID> {
         providerName: String,
         externalSubject: String,
     ): ExternalIdentity?
+
+    @EntityGraph(attributePaths = ["user"])
+    fun findFirstByExternalSubject(externalSubject: String): ExternalIdentity?
 }

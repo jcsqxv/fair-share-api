@@ -625,6 +625,39 @@ console, choose the realm `fairshare`, then:
 **Check:** with a test account, delete the account in the app. Keycloak asks for the password again, then shows
 **Delete your sign-in**. After that, signing in with it no longer works, and its email can sign up again.
 
+### Signing in with Google
+
+Do this after the release that has the page **You already have an account**. Nobody sees anything of it before step 8.
+
+At Google, in the [Google Cloud console](https://console.cloud.google.com):
+
+1. Create a project, open **Google Auth Platform**, press **Get started** and choose the audience **External**.
+2. **Branding**: enter the web app's address as the home page, its `/privacy` and `/terms`, and your domain under
+   **Authorized domains**.
+3. **Data Access**: add only `openid`, `userinfo.email` and `userinfo.profile`.
+4. **Clients** → **Create client**: choose **Web application**. The redirect URI is Keycloak's address followed by
+   `/realms/fairshare/broker/google/endpoint`. Google shows the secret only once: keep it in your password manager.
+5. **Audience**: press **Publish app**. Until then, people see a warning.
+
+In Keycloak's admin console, realm `fairshare`. A realm made from the current file has steps 6 and 7 already:
+
+6. **Clients** → `fairshare-api` → **Client scopes** → `fairshare-api-dedicated` → **Add mapper** → **By
+   configuration** → **User Session Note**. Enter the name `how they signed in`, and `identity_provider` both as
+   **User Session Note** and as **Token Claim Name**. Leave **Add to access token** on, and press **Save**.
+7. **Authentication** → `first broker login`: in the row **Confirm link existing account**, choose **Disabled**. The
+   page that asks for the password says the same.
+8. **Identity providers** → **Google**. Leave the alias `google`, enter the client ID and the secret, enter
+   `select_account` as **Prompt**, and press **Add**. Without the prompt, Google may refuse when someone creates an
+   account or confirms that it's them.
+9. In the settings that open now, under **Advanced settings**, turn **Trust Email** on and press **Save**. With it off,
+   people from Google have to confirm their email first.
+
+**Check:** sign in with a Google account that is new to the app, and with one whose email has an account already: it asks
+for that account's password once. Then start to delete the new account, and confirm with Google.
+
+To switch it off, turn **Enabled** off in the provider's settings. People who only have Google can then choose a
+password with **Forgot your password?**
+
 ## Limits on sign-ups
 
 Keycloak limits how many accounts are created from one network in an hour and by everyone in a day, and how many password

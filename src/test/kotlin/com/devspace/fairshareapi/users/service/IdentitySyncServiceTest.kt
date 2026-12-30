@@ -107,6 +107,25 @@ class IdentitySyncServiceTest {
     }
 
     @Test
+    fun `syncUser knows someone who signs in another way for the first time, whatever their email`() {
+        val jwt =
+            mockJwt(
+                subject = "sub-123",
+                claims = mapOf("email" to "new@example.com", "name" to "Test User", "identity_provider" to "google"),
+            )
+        val user = buildUser()
+        user.addExternalIdentity(ExternalIdentity(user, defaultProviderName, "sub-123"))
+        whenever(externalIdentityRepository.findFirstByExternalSubject("sub-123"))
+            .thenReturn(user.externalIdentities.single())
+
+        val result = service.syncUser(jwt)
+
+        assertThat(result.id).isEqualTo(user.id)
+        assertThat(result.externalIdentities.map { it.providerName }).containsExactlyInAnyOrder("keycloak", "google")
+        verify(userRepository, never()).save(any())
+    }
+
+    @Test
     fun `syncUser provisions new user when no identity and no matching email`() {
         val jwt =
             mockJwt(

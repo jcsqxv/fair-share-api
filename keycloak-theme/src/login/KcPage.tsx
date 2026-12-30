@@ -6,6 +6,8 @@ import { useI18n } from './i18n'
 import { Confirm } from './pages/Confirm'
 import { DeleteAccount } from './pages/DeleteAccount'
 import { Info } from './pages/Info'
+import { JoinAccount } from './pages/JoinAccount'
+import { JoinByEmail } from './pages/JoinByEmail'
 import { Login } from './pages/Login'
 import { ErrorPage, PageExpired } from './pages/Problem'
 import { asksOnlyForNameAndEmail, Register } from './pages/Register'
@@ -13,6 +15,7 @@ import { ResetPassword } from './pages/ResetPassword'
 import { UpdateEmail } from './pages/UpdateEmail'
 import { UpdatePassword } from './pages/UpdatePassword'
 import { VerifyEmail } from './pages/VerifyEmail'
+import { lacksOnlyAName, YourName } from './pages/YourName'
 import Template from './Template'
 
 const DefaultPage = lazy(() => import('keycloakify/login/DefaultPage'))
@@ -27,6 +30,13 @@ export default function KcPage({ kcContext }: { kcContext: KcContext }) {
     case 'login.ftl':
       // Keycloak's page has the passkey script, which this design doesn't.
       if (kcContext.enableWebAuthnConditionalUI) break
+      if (kcContext.joinsAccount)
+        return (
+          <JoinAccount
+            kcContext={{ ...kcContext, joinsAccount: kcContext.joinsAccount }}
+            i18n={i18n}
+          />
+        )
       // Hidden, because Keycloak knows already who it is.
       if (kcContext.usernameHidden)
         return <Confirm kcContext={kcContext} i18n={i18n} />
@@ -34,6 +44,11 @@ export default function KcPage({ kcContext }: { kcContext: KcContext }) {
     case 'register.ftl':
       if (!asksOnlyForNameAndEmail(kcContext)) break
       return <Register kcContext={kcContext} />
+    case 'login-idp-link-email.ftl':
+      return <JoinByEmail kcContext={kcContext} />
+    case 'idp-review-user-profile.ftl':
+      if (!lacksOnlyAName(kcContext)) break
+      return <YourName kcContext={kcContext} />
     case 'login-verify-email.ftl':
       return <VerifyEmail kcContext={kcContext} i18n={i18n} />
     case 'login-reset-password.ftl':

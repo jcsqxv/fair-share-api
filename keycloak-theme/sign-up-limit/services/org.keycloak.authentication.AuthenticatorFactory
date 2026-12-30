@@ -1,2 +1,4 @@
 com.devspace.fairshare.keycloak.LimitedPasswordLink
 com.devspace.fairshare.keycloak.PasswordForm$Factory
+com.devspace.fairshare.keycloak.LinkByEmail$Factory
+com.devspace.fairshare.keycloak.LinkByPassword$Factory

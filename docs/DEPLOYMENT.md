@@ -42,7 +42,8 @@ curl -s http://localhost:8080/realms/fairshare-dev/protocol/openid-connect/token
 [Testing by hand](MANUAL_TESTING.md) walks through the API as these three
 people. Signing up in the realm sends the verification email to Mailpit; a password needs 15
 characters. The realm
-has no Google login; add an identity provider in the admin console if needed.
+has no Google login; add an identity provider in the admin console if needed
+([steps](HOSTING.md#signing-in-with-google)).
 
 To run the image itself against the stack, in the `prod` profile on port 8186:
 

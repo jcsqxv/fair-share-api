@@ -2,6 +2,7 @@ package com.devspace.fairshareapi.users.security
 
 import com.devspace.fairshareapi.shared.security.ApiSecurityTestBase
 import org.assertj.core.api.Assertions.assertThat
+import org.hamcrest.Matchers.containsInAnyOrder
 import org.junit.jupiter.api.Test
 import org.mockito.kotlin.whenever
 import org.springframework.beans.factory.annotation.Autowired
@@ -26,6 +27,7 @@ class TokenEmailIntegrationTest : ApiSecurityTestBase() {
         email: String?,
         name: String = "Someone",
         issuedAt: Instant = Instant.now(),
+        provider: String? = null,
     ): String {
         val value = "token-${UUID.randomUUID()}"
         val builder =
@@ -39,6 +41,7 @@ class TokenEmailIntegrationTest : ApiSecurityTestBase() {
                 .issuedAt(issuedAt)
                 .expiresAt(issuedAt.plusSeconds(300))
         email?.let { builder.claim("email", it) }
+        provider?.let { builder.claim("identity_provider", it) }
         whenever(jwtDecoder.decode(value)).thenReturn(builder.build())
         return value
     }
@@ -148,6 +151,26 @@ class TokenEmailIntegrationTest : ApiSecurityTestBase() {
 
         account(token(ama.subject, "ama-new-${UUID.randomUUID()}@example.com", name = "First Name"))
         account(token(ama.subject, ama.email, name = "Second Name")).andExpect { jsonPath("$.displayName") { value("Second Name") } }
+    }
+
+    @Test
+    fun `someone who starts to use Google keeps their account, also with a new email`() {
+        val ama = person("ama")
+        val newEmail = "ama-new-${UUID.randomUUID()}@example.com"
+        val withGoogle = token(ama.subject, newEmail, provider = "google")
+
+        // The app sends several requests at once after signing in
+        val statuses =
+            Executors.newFixedThreadPool(6).use { pool ->
+                pool.invokeAll(List(6) { Callable { account(withGoogle).andReturn().response.status } }).map { it.get() }
+            }
+
+        assertThat(statuses).containsOnly(200)
+        account(withGoogle).andExpect {
+            jsonPath("$.id") { value(ama.id.toString()) }
+            jsonPath("$.email") { value(newEmail) }
+            jsonPath("$.linkedProviders") { value(containsInAnyOrder("google", "keycloak")) }
+        }
     }
 
     private data class Person(
