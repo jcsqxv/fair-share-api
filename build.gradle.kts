@@ -62,8 +62,8 @@ dependencies {
 
     // --- Caffeine ---
     implementation("com.github.ben-manes.caffeine:caffeine")
-    implementation("com.bucket4j:bucket4j_jdk17-core:8.23.0")
-    implementation("com.bucket4j:bucket4j_jdk17-postgresql:8.23.0")
+    implementation("com.bucket4j:bucket4j_jdk17-core:8.24.0")
+    implementation("com.bucket4j:bucket4j_jdk17-postgresql:8.24.0")
 
     // --- ShedLock ---
     implementation("net.javacrumbs.shedlock:shedlock-spring:$shedLockVersion")
@@ -80,7 +80,7 @@ dependencies {
     testImplementation("org.testcontainers:testcontainers-localstack")
     testImplementation("org.testcontainers:testcontainers-junit-jupiter")
     testImplementation("net.javacrumbs.shedlock:shedlock-test-support:$shedLockVersion")
-    testImplementation("com.icegreen:greenmail-junit5:2.1.18")
+    testImplementation("com.icegreen:greenmail-junit5:2.1.19")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
 }
 
